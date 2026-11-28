@@ -95,10 +95,10 @@ test("the mobile brand keeps its wordmark without the marked SVG", () => {
   assert.doesNotMatch(mobileBrand, /PulseMark/);
 });
 
-test("Auto reports server-confirmed daily stop states without presenting them as errors", () => {
-  assert.match(source, /snapshot\.execution\?\.daily_loss_target_reached/);
-  assert.match(source, /Auto entries are paused for today because the protective daily loss limit was reached\./);
-  assert.match(source, /Today's Auto goal is reached\. New entries are paused until the next session\./);
+test("Auto only reports a daily stop after the scheduled UTC trades are complete", () => {
+  assert.match(source, /snapshot\.execution\?\.daily_execution_locked/);
+  assert.match(source, /Today's scheduled trades are complete\. Auto remains enabled and resumes with the next UTC session\./);
+  assert.doesNotMatch(source, /Auto entries are paused for today because the protective daily loss limit was reached\./);
   assert.match(source, /syntheticAutoOn && dailyExecutionPause && <p className="synthetic-auto-hint" role="status">/);
   assert.doesNotMatch(source, /A protective loss-streak check is blocking new entries/);
 });
