@@ -172,7 +172,15 @@ type PaymentMarkName =
   | "base"
   | "arbitrum"
   | "polygon"
-  | "solana";
+  | "solana"
+  | "bitcoin"
+  | "litecoin"
+  | "doge"
+  | "tron"
+  | "ton"
+  | "avalanche"
+  | "dash"
+  | "monero";
 const paymentMarkNames: Record<string, PaymentMarkName> = {
   USDT: "usdt",
   USDC: "usdc",
@@ -182,6 +190,7 @@ const paymentMarkNames: Record<string, PaymentMarkName> = {
   "BNB Testnet": "bnb",
   BNB_TESTNET: "bnb",
   MATIC: "polygon",
+  POL: "polygon",
   "Polygon Amoy": "polygon",
   POLYGON_AMOY: "polygon",
   SOL: "solana",
@@ -201,12 +210,27 @@ const paymentMarkNames: Record<string, PaymentMarkName> = {
   POLYGON: "polygon",
   Solana: "solana",
   SPL: "solana",
+  TRX: "tron",
+  TON: "ton",
+  GRAM: "ton",
+  BTC: "bitcoin",
+  LTC: "litecoin",
+  DOGE: "doge",
+  AVAX: "avalanche",
+  DASH: "dash",
+  XMR: "monero",
+  "TRX-TRC20": "tron",
   "Base Sepolia": "base",
   BASE_SEPOLIA: "base",
 };
+const paymentMarkSources: Partial<Record<PaymentMarkName, string>> = {
+  bitcoin: "/icons/crypto/bitcoin.svg",
+  litecoin: "/icons/crypto/litecoin.svg",
+  doge: "/icons/crypto/doge.svg",
+};
 export function PaymentMark({ asset, compact = false }: { asset: string; compact?: boolean }) {
   const name = paymentMarkNames[asset] || "base";
-  const isAsset = ["USDT", "USDC", "ETH", "BNB", "MATIC", "SOL"].includes(asset);
+  const isAsset = ["USDT", "USDC", "ETH", "BNB", "MATIC", "POL", "SOL", "TRX", "TON", "GRAM", "BTC", "LTC", "DOGE", "AVAX", "DASH", "XMR"].includes(asset);
   return (
     <span
       className={isAsset ? "coin-mark" : "network-mark"}
@@ -224,7 +248,7 @@ export function PaymentMark({ asset, compact = false }: { asset: string; compact
       <img
         aria-hidden="true"
         alt=""
-        src={`/icons/${name}.svg`}
+        src={paymentMarkSources[name] || `/icons/${name}.svg`}
         style={{
           display: "block",
           width: compact ? 16 : 18,

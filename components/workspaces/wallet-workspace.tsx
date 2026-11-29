@@ -37,6 +37,9 @@ type DepositRouteOption = {
   network: string;
   confirmations: number;
   available: boolean;
+  provider?: string;
+  deposit_available?: boolean;
+  withdrawal_available?: boolean;
 };
 
 const depositStatusLabel = (
@@ -70,6 +73,16 @@ const depositAssetNames: Record<string, string> = {
   BNB: "BNB",
   MATIC: "Polygon",
   SOL: "Solana",
+  TRX: "TRON",
+  POL: "Polygon",
+  TON: "TON",
+  GRAM: "TON",
+  BTC: "Bitcoin",
+  LTC: "Litecoin",
+  DASH: "Dash",
+  DOGE: "Dogecoin",
+  XMR: "Monero",
+  AVAX: "Avalanche",
 };
 
 const depositNetworkNames: Record<string, string> = {
@@ -80,6 +93,13 @@ const depositNetworkNames: Record<string, string> = {
   POLYGON: "Polygon",
   SPL: "Solana",
   TON: "TON",
+  TRX: "TRON",
+  AVAX: "Avalanche",
+  BTC: "Bitcoin",
+  LTC: "Litecoin",
+  DASH: "Dash",
+  DOGE: "Dogecoin",
+  XMR: "Monero",
   ETH_SEPOLIA: "Ethereum Sepolia",
   BNB_TESTNET: "BNB Smart Chain Testnet",
   BASE_SEPOLIA: "Base Sepolia",
@@ -340,14 +360,13 @@ function WalletWorkspaceBody({
     const latestIntent = data.deposits.find((row) => row.id === intent.id);
     if (latestIntent) setIntent(latestIntent);
   }, [data.deposits, intent?.id]);
-  const withdrawNetworks = [
-    ["ERC20", "Ethereum"],
-    ["BEP20", "BNB Chain"],
-    ["BASE", "Base"],
-    ["ARBITRUM", "Arbitrum"],
-    ["POLYGON", "Polygon"],
-    ["SPL", "Solana"],
-  ];
+  const withdrawRoutes = depositRoutes.filter((route) => route.withdrawal_available !== false && route.available !== false);
+  const withdrawAssets = Array.from(new Set(withdrawRoutes.map((route) => route.asset)));
+  const withdrawNetworks = Array.from(new Map(withdrawRoutes.map((route) => [route.chain, route.network])).entries());
+  useEffect(() => {
+    if (withdrawAssets.length && !withdrawAssets.includes(withdrawAsset)) setWithdrawAsset(withdrawAssets[0]);
+    if (withdrawNetworks.length && !withdrawNetworks.some(([value]) => value === withdrawChain)) setWithdrawChain(withdrawNetworks[0][0]);
+  }, [depositRoutes, withdrawAsset, withdrawChain, withdrawAssets.length, withdrawNetworks.length]);
   const reconcileDashboard = useCallback(async (operation: string) => {
     try {
       const latest = await request("/v1/dashboard", {}, environment);
@@ -449,7 +468,7 @@ function WalletWorkspaceBody({
   const isEvmAddress = (value: string) => /^0x[a-fA-F0-9]{40}$/.test(value);
   const isSolanaAddress = (value: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
   const isWithdrawalAddress = (value: string) =>
-    withdrawChain === "SPL" ? isSolanaAddress(value) : isEvmAddress(value);
+    ["SPL"].includes(withdrawChain) ? isSolanaAddress(value) : ["ERC20", "BEP20", "BASE", "ARBITRUM", "POLYGON", "AVAX"].includes(withdrawChain) ? isEvmAddress(value) : value.trim().length >= 10;
   const filteredLedger = data.ledger.filter((entry) => {
     if (historyFilter === "all") return true;
     const kind = entry.kind.toLowerCase();
@@ -1193,8 +1212,9 @@ function WalletWorkspaceBody({
               value={withdrawAsset}
               onChange={(event) => setWithdrawAsset(event.target.value)}
             >
-              <option>USDT</option>
-              <option>USDC</option>
+              {(withdrawAssets.length ? withdrawAssets : ["USDT", "USDC"]).map((value) => (
+                <option value={value} key={value}>{depositAssetNames[value] || value}</option>
+              ))}
             </select>
           </label>
           <label className="amount-field">

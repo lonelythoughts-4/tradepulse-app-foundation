@@ -31,8 +31,10 @@ fill so the existing card renderer can apply its established monochrome
 treatment. These marks identify only the selected market; their names and
 logos remain the property of their owners.
 
-Avalanche intentionally retains the ticker fallback because a production-use
-logo source and licence have not been verified.
+The TradePulse route-selector marks for TRON, TON, Avalanche, Dash, and Monero
+are original geometric SVG artwork created for this project on 2026-11-30.
+They are not copied from third-party logo files and are used only as compact
+asset identifiers in the payment selectors.
 
 The compact fallback badge is reserved for a newly eligible market whose logo
 has not been legally verified yet. It is not presented as an official logo.
