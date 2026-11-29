@@ -182,6 +182,10 @@ export type AdminOverview = {
     updated_at: number | null;
     message: string;
   };
+  operations_status?: {
+    state: "fresh" | "stale" | "unavailable";
+    updated_at: number | null;
+  };
   sweeps_enabled: boolean;
 };
 
@@ -1575,6 +1579,11 @@ export function AdminWorkspace({
           {admin.user_metrics_status?.updated_at
             ? `${admin.user_metrics_status.state === "stale" ? "Stale snapshot" : "Verified snapshot"} · ${new Date(admin.user_metrics_status.updated_at * 1000).toLocaleString()}${admin.user_metrics_status.message ? ` · ${admin.user_metrics_status.message}` : ""}`
             : admin.user_metrics_status?.message || "Statistics are unavailable until a verified snapshot is ready."}
+        </p>
+        <p className="mono" role="status" aria-live="polite">
+          {admin.operations_status?.updated_at
+            ? `Admin operations read model · ${admin.operations_status.state === "stale" ? "stale" : "fresh"} · ${new Date(admin.operations_status.updated_at * 1000).toLocaleString()}`
+            : "Admin operations read model is preparing its first verified snapshot."}
         </p>
         {admin.user_metrics_status?.state === "unavailable" || !admin.user_metrics ? (
           <p role="status">No verified statistics are available; totals are not being shown as zero.</p>
