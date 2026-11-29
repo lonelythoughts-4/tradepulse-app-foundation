@@ -6,7 +6,8 @@ import { localizeApiError, translateDesk, translateDeskPhrase } from "../lib/des
 test("desk navigation and account language strings follow the saved locale", () => {
   assert.equal(translateDesk("es", "nav.wallet"), "Cartera");
   assert.equal(translateDesk("ja", "account.language"), "言語");
-  assert.equal(translateDesk("ru", "activation.acceptError"), "Не удалось сохранить подтверждение условий.");
+  assert.equal(translateDesk("ru", "activation.completeError"), "Не удалось завершить активацию.");
+  assert.equal(translateDesk("en", "activation.readyTitle"), "Your desk is ready");
   assert.match(translateDesk("es", "admin.environmentChanged"), /administración cambió/);
 });
 

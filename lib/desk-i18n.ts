@@ -31,7 +31,12 @@ export type DeskMessageKey =
   | "activation.membershipPending"
   | "activation.membershipUnavailable"
   | "activation.channelIntro"
-  | "activation.acceptError"
+  | "activation.language"
+  | "activation.readyTitle"
+  | "activation.readyBody"
+  | "activation.openDesk"
+  | "activation.opening"
+  | "activation.completeError"
   | "telegram.bridgeFallback"
   | "error.request"
   | "error.timeout"
@@ -60,7 +65,9 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "activation.membershipPending": "Membership is not confirmed yet. Join @TradememoLabs, then check again.",
     "activation.membershipUnavailable": "We couldn't check membership right now. Please try again; your setup is saved.",
     "activation.channelIntro": "Join @TradememoLabs for TradeMemo updates, the latest news, and invitations to programmes and seminars. This is the only official channel we operate. After joining, return here and check again to continue.",
-    "activation.acceptError": "Could not save your terms acceptance.",
+    "activation.language": "Choose language", "activation.readyTitle": "Your desk is ready",
+    "activation.readyBody": "Open your desk to check your wallet and activity.", "activation.openDesk": "🌐 Open desk",
+    "activation.opening": "Opening desk…", "activation.completeError": "Could not finish activation.",
     "telegram.bridgeFallback": "Telegram did not provide sign-in data. Try again, or close this window and reopen the app from the TradeMemo bot.",
     "error.request": "TradeMemo could not complete this request. Please try again.",
     "error.timeout": "The request took too long. Please try again.",
@@ -84,7 +91,9 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "activation.membershipPending": "Участие ещё не подтверждено. Вступите в @TradememoLabs и проверьте снова.",
     "activation.membershipUnavailable": "Не удалось проверить участие. Попробуйте ещё раз; настройка сохранена.",
     "activation.channelIntro": "В @TradememoLabs публикуются новости TradeMemo, последние обновления и приглашения на программы и семинары. Это единственный официальный канал, который мы ведём. Вступите в него и вернитесь сюда для проверки.",
-    "activation.acceptError": "Не удалось сохранить подтверждение условий.",
+    "activation.language": "Выберите язык", "activation.readyTitle": "Кабинет готов",
+    "activation.readyBody": "Откройте кабинет, чтобы посмотреть кошелёк и активность.", "activation.openDesk": "🌐 Открыть кабинет",
+    "activation.opening": "Открываем кабинет…", "activation.completeError": "Не удалось завершить активацию.",
     "telegram.bridgeFallback": "Telegram не передал данные для входа. Попробуйте ещё раз или закройте окно и откройте приложение через бота TradeMemo.",
     "error.request": "Не удалось выполнить запрос. Попробуйте ещё раз.", "error.timeout": "Истекло время ожидания. Попробуйте ещё раз.",
     "error.network": "Не удалось подключиться к TradeMemo. Проверьте соединение и повторите попытку.",
@@ -108,7 +117,9 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "activation.membershipPending": "सदस्यता की पुष्टि नहीं हुई। @TradememoLabs से जुड़कर फिर जाँचें।",
     "activation.membershipUnavailable": "अभी सदस्यता की जाँच नहीं हो सकी। फिर कोशिश करें; आपका सेटअप सुरक्षित है।",
     "activation.channelIntro": "TradeMemo अपडेट, ताज़ा खबरों और कार्यक्रमों व सेमिनारों के निमंत्रण के लिए @TradememoLabs देखें। यह हमारा एकमात्र आधिकारिक चैनल है। जुड़ने के बाद यहाँ लौटकर आगे बढ़ने के लिए फिर जाँचें।",
-    "activation.acceptError": "नियमों की स्वीकृति सहेजी नहीं जा सकी।",
+    "activation.language": "भाषा चुनें", "activation.readyTitle": "आपका डेस्क तैयार है",
+    "activation.readyBody": "वॉलेट और गतिविधि देखने के लिए डेस्क खोलें।", "activation.openDesk": "🌐 डेस्क खोलें",
+    "activation.opening": "डेस्क खोला जा रहा है…", "activation.completeError": "सक्रियण पूरा नहीं हो सका।",
     "telegram.bridgeFallback": "Telegram ने साइन-इन जानकारी नहीं दी। फिर कोशिश करें या यह विंडो बंद करके TradeMemo बॉट से ऐप दोबारा खोलें।",
     "error.request": "अनुरोध पूरा नहीं हुआ। फिर से कोशिश करें।", "error.timeout": "अनुरोध में बहुत समय लगा। फिर से कोशिश करें।",
     "error.network": "TradeMemo से कनेक्ट नहीं हो सका। कनेक्शन जाँचकर फिर कोशिश करें।",
@@ -131,7 +142,9 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "activation.membershipPending": "Aún no se confirma la membresía. Únete a @TradememoLabs y vuelve a comprobarlo.",
     "activation.membershipUnavailable": "No pudimos comprobar tu membresía. Inténtalo de nuevo; tu configuración está guardada.",
     "activation.channelIntro": "En @TradememoLabs compartimos novedades de TradeMemo, las últimas noticias e invitaciones a programas y seminarios. Es el único canal oficial que tenemos. Únete y vuelve aquí para comprobarlo y continuar.",
-    "activation.acceptError": "No se pudo guardar la aceptación de los términos.",
+    "activation.language": "Elige idioma", "activation.readyTitle": "Tu escritorio está listo",
+    "activation.readyBody": "Abre el escritorio para consultar tu cartera y actividad.", "activation.openDesk": "🌐 Abrir escritorio",
+    "activation.opening": "Abriendo escritorio…", "activation.completeError": "No se pudo completar la activación.",
     "telegram.bridgeFallback": "Telegram no proporcionó los datos de acceso. Inténtalo de nuevo o cierra esta ventana y vuelve a abrir la app desde el bot de TradeMemo.",
     "error.request": "No se pudo completar la solicitud. Inténtalo de nuevo.", "error.timeout": "La solicitud tardó demasiado. Inténtalo de nuevo.",
     "error.network": "No se pudo conectar con TradeMemo. Revisa la conexión e inténtalo de nuevo.",
@@ -154,7 +167,9 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "activation.membershipPending": "Iscrizione non ancora confermata. Unisciti a @TradememoLabs e ricontrolla.",
     "activation.membershipUnavailable": "Non riusciamo a verificare l'iscrizione. Riprova; la configurazione è salvata.",
     "activation.channelIntro": "Su @TradememoLabs trovi aggiornamenti di TradeMemo, le ultime notizie e inviti a programmi e seminari. È l'unico canale ufficiale che gestiamo. Unisciti e torna qui per verificare e continuare.",
-    "activation.acceptError": "Impossibile salvare l'accettazione dei termini.",
+    "activation.language": "Scegli lingua", "activation.readyTitle": "Il tuo desk è pronto",
+    "activation.readyBody": "Apri il desk per controllare wallet e attività.", "activation.openDesk": "🌐 Apri il desk",
+    "activation.opening": "Apertura desk…", "activation.completeError": "Impossibile completare l'attivazione.",
     "telegram.bridgeFallback": "Telegram non ha fornito i dati di accesso. Riprova oppure chiudi questa finestra e riapri l'app dal bot TradeMemo.",
     "error.request": "Impossibile completare la richiesta. Riprova.", "error.timeout": "La richiesta ha impiegato troppo tempo. Riprova.",
     "error.network": "Impossibile connettersi a TradeMemo. Controlla la connessione e riprova.",
@@ -178,7 +193,9 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "activation.membershipPending": "尚未确认已加入。请加入 @TradememoLabs 后重新检查。",
     "activation.membershipUnavailable": "暂时无法检查成员身份。请重试；您的设置已保存。",
     "activation.channelIntro": "@TradememoLabs 会发布 TradeMemo 更新、最新消息，以及活动和研讨会邀请。这是我们唯一的官方频道。加入后返回此处检查并继续。",
-    "activation.acceptError": "无法保存您对条款的确认。",
+    "activation.language": "选择语言", "activation.readyTitle": "您的交易台已就绪",
+    "activation.readyBody": "打开交易台查看钱包和活动。", "activation.openDesk": "🌐 打开控制台",
+    "activation.opening": "正在打开交易台…", "activation.completeError": "无法完成激活。",
     "telegram.bridgeFallback": "Telegram 未提供登录信息。请重试，或关闭此窗口并从 TradeMemo 机器人重新打开应用。",
     "error.request": "无法完成请求，请重试。", "error.timeout": "请求超时，请重试。",
     "error.network": "无法连接 TradeMemo。请检查网络后重试。", "error.400": "请检查信息后重试。",
@@ -202,7 +219,9 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "activation.membershipPending": "参加を確認できません。@TradememoLabs に参加して再確認してください。",
     "activation.membershipUnavailable": "参加状況を確認できません。設定は保存されています。少ししてから再試行してください。",
     "activation.channelIntro": "@TradememoLabs では TradeMemo の更新や最新ニュース、プログラムやセミナーの案内をお届けします。運営している公式チャンネルはここだけです。参加後、ここに戻って確認し、続行してください。",
-    "activation.acceptError": "利用規約への同意を保存できませんでした。",
+    "activation.language": "言語を選択", "activation.readyTitle": "デスクの準備ができました",
+    "activation.readyBody": "デスクを開いてウォレットとアクティビティを確認してください。", "activation.openDesk": "🌐 デスクを開く",
+    "activation.opening": "デスクを開いています…", "activation.completeError": "アクティベーションを完了できませんでした。",
     "telegram.bridgeFallback": "Telegram からサインイン情報を取得できませんでした。再試行するか、このウィンドウを閉じて TradeMemo ボットからアプリを開き直してください。",
     "error.request": "リクエストを完了できませんでした。もう一度お試しください。",
     "error.timeout": "リクエストがタイムアウトしました。もう一度お試しください。",
@@ -226,7 +245,9 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "activation.membershipPending": "Înscrierea nu este încă confirmată. Alătură-te la @TradememoLabs și verifică din nou.",
     "activation.membershipUnavailable": "Nu am putut verifica înscrierea. Încearcă din nou; configurarea este salvată.",
     "activation.channelIntro": "Pe @TradememoLabs publicăm noutăți TradeMemo, cele mai recente informații și invitații la programe și seminare. Acesta este singurul nostru canal oficial. Alătură-te, apoi revino aici pentru verificare și continuare.",
-    "activation.acceptError": "Acceptarea termenilor nu a putut fi salvată.",
+    "activation.language": "Alege limba", "activation.readyTitle": "Biroul tău este gata",
+    "activation.readyBody": "Deschide biroul pentru a vedea portofelul și activitatea.", "activation.openDesk": "🌐 Deschide biroul",
+    "activation.opening": "Se deschide biroul…", "activation.completeError": "Activarea nu a putut fi finalizată.",
     "telegram.bridgeFallback": "Telegram nu a furnizat datele de conectare. Încearcă din nou sau închide această fereastră și redeschide aplicația din botul TradeMemo.",
     "error.request": "Solicitarea nu a putut fi finalizată. Încearcă din nou.",
     "error.timeout": "Solicitarea a durat prea mult. Încearcă din nou.",

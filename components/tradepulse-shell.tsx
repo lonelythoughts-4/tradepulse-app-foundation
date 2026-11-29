@@ -4523,69 +4523,26 @@ const activationLanguages: Array<{ code: LanguageCode; label: string; flag: stri
   { code: "ja", label: "日本語", flag: "locale-ja.svg" }, { code: "ro", label: "Română", flag: "locale-ro.svg" },
 ];
 
-const activationCopy: Record<LanguageCode, { language: string; title: string; intro: string; terms: string; body: string; accept: string; opening: string }> = {
-  en: { language: "Choose language", title: "Confirm your access", intro: "Review the terms and risk notice before opening your desk.", terms: "Terms & risk notice", body: "You are responsible for the network, address, and amount you submit. Deposits require on-chain confirmation. Bot controls and market analysis do not guarantee execution or profit.", accept: "Accept terms and open desk", opening: "Opening desk…" },
-  ru: { language: "Выберите язык", title: "Подтвердите доступ", intro: "Ознакомьтесь с условиями и рисками перед открытием кабинета.", terms: "Условия и уведомление о рисках", body: "Вы отвечаете за сеть, адрес и сумму, которые отправляете. Депозиты зачисляются только после подтверждения в сети. Боты и анализ рынка не гарантируют исполнение или прибыль.", accept: "Принять условия и открыть кабинет", opening: "Открываем кабинет…" },
-  hi: { language: "भाषा चुनें", title: "अपनी पहुंच की पुष्टि करें", intro: "अपना डेस्क खोलने से पहले नियम और जोखिम सूचना देखें।", terms: "नियम और जोखिम सूचना", body: "आपके द्वारा भेजे गए नेटवर्क, पते और राशि की जिम्मेदारी आपकी है। जमा राशि केवल ऑन-चेन पुष्टि के बाद जमा होती है। बॉट और मार्केट विश्लेषण निष्पादन या लाभ की गारंटी नहीं देते।", accept: "नियम स्वीकार करें और डेस्क खोलें", opening: "डेस्क खोला जा रहा है…" },
-  es: { language: "Elige idioma", title: "Confirma tu acceso", intro: "Revisa los términos y el aviso de riesgo antes de abrir tu escritorio.", terms: "Términos y aviso de riesgo", body: "Eres responsable de la red, dirección y cantidad que envíes. Los depósitos requieren confirmación en cadena. Los controles del bot y el análisis de mercado no garantizan ejecución ni ganancias.", accept: "Aceptar términos y abrir escritorio", opening: "Abriendo escritorio…" },
-  it: { language: "Scegli lingua", title: "Conferma l'accesso", intro: "Rivedi i termini e l'avviso sui rischi prima di aprire il desk.", terms: "Termini e avviso sui rischi", body: "Sei responsabile della rete, dell'indirizzo e dell'importo inviati. I depositi richiedono conferma on-chain. I controlli dei bot e l'analisi di mercato non garantiscono esecuzione o profitto.", accept: "Accetta i termini e apri il desk", opening: "Apertura desk…" },
-  zh: { language: "选择语言", title: "确认访问权限", intro: "打开交易台前，请阅读条款和风险提示。", terms: "条款与风险提示", body: "您对提交的网络、地址和金额负责。存款需要链上确认。机器人控制和市场分析不保证执行或盈利。", accept: "接受条款并打开交易台", opening: "正在打开交易台…" },
-  ja: { language: "言語を選択", title: "アクセスを確認", intro: "デスクを開く前に、利用規約とリスク通知をご確認ください。", terms: "利用規約とリスク通知", body: "送信するネットワーク、アドレス、金額はお客様の責任です。入金にはオンチェーン確認が必要です。ボット操作と市場分析は約定や利益を保証しません。", accept: "規約に同意してデスクを開く", opening: "デスクを開いています…" },
-  ro: { language: "Alege limba", title: "Confirmă accesul", intro: "Examinează termenii și informarea privind riscurile înainte de a deschide biroul.", terms: "Termeni și informare privind riscurile", body: "Sunteți responsabil pentru rețea, adresă și suma trimisă. Depozitele necesită confirmare on-chain. Controalele botului și analiza de piață nu garantează execuția sau profitul.", accept: "Acceptă termenii și deschide biroul", opening: "Se deschide biroul…" },
+const activationProgress: Record<LanguageCode, string> = {
+  en: "Activation 1 of 1",
+  ru: "Активация · 1 из 1",
+  hi: "सक्रियण · 1 में से 1",
+  es: "Activación · 1 de 1",
+  it: "Attivazione · 1 di 1",
+  zh: "激活 · 1 步中的第 1 步",
+  ja: "アクティベーション · 1 件中 1 件目",
+  ro: "Activare · 1 din 1",
 };
 
-const activationProgress: Record<LanguageCode, (step: number) => string> = {
-  en: (step) => `Activation ${step} of 5`,
-  ru: (step) => `Активация · ${step} из 5`,
-  hi: (step) => `सक्रियण · ${step} में से 5`,
-  es: (step) => `Activación · ${step} de 5`,
-  it: (step) => `Attivazione · ${step} di 5`,
-  zh: (step) => `激活 · 5 步中的第 ${step} 步`,
-  ja: (step) => `アクティベーション · 5 件中 ${step} 件目`,
-  ro: (step) => `Activare · ${step} din 5`,
-};
-
-const activationStories: Record<LanguageCode, Array<[string, string]>> = {
-  en: [
-    ["Your TradeMemo desk", "See your wallet, Memecoin, Synthetic, and account activity in one place."],
-    ["You stay in control", "Choose each allocation. Resume paused automation or close it at any time."],
-    ["Check every transfer", "Confirm the network, address, and amount. Digital assets and automated trading can lose value. Results are not guaranteed."],
-  ],
-  ru: [
-    ["Ваш кабинет TradeMemo", "Просматривайте кошелёк, Memecoin, Synthetic и активность аккаунта в одном месте."],
-    ["Вы всё контролируете", "Выбирайте распределение средств. Возобновляйте приостановленную автоматизацию или закрывайте её."],
-    ["Проверяйте каждый перевод", "Проверьте сеть, адрес и сумму. Цифровые активы и автоматическая торговля могут привести к убыткам."],
-  ],
-  hi: [
-    ["आपका TradeMemo डेस्क", "वॉलेट, Memecoin, Synthetic और खाते की गतिविधि एक जगह देखें।"],
-    ["नियंत्रण आपके पास है", "हर आवंटन चुनें। रुके हुए ऑटोमेशन को फिर शुरू करें या बंद करें।"],
-    ["हर ट्रांसफ़र जाँचें", "नेटवर्क, पता और राशि की पुष्टि करें। डिजिटल संपत्ति और ऑटोमेटेड ट्रेडिंग में नुकसान हो सकता है।"],
-  ],
-  es: [
-    ["Tu espacio TradeMemo", "Consulta tu cartera, Memecoin, Synthetic y la actividad de tu cuenta en un solo lugar."],
-    ["Tú mantienes el control", "Elige cada asignación. Reanuda la automatización pausada o ciérrala cuando quieras."],
-    ["Comprueba cada transferencia", "Confirma la red, la dirección y el importe. Los activos digitales y el trading automatizado pueden perder valor."],
-  ],
-  it: [
-    ["Il tuo desk TradeMemo", "Consulta portafoglio, Memecoin, Synthetic e attività dell'account in un unico posto."],
-    ["Il controllo è tuo", "Scegli ogni allocazione. Puoi riprendere l'automazione sospesa o chiuderla in qualsiasi momento."],
-    ["Controlla ogni trasferimento", "Verifica rete, indirizzo e importo. Gli asset digitali e il trading automatico possono perdere valore."],
-  ],
-  zh: [
-    ["您的 TradeMemo 工作台", "在一个位置查看钱包、Memecoin、Synthetic 和账户活动。"],
-    ["操作由您掌控", "自行选择每项配置。可恢复已暂停的自动化或随时关闭。"],
-    ["核对每笔转账", "确认网络、地址和金额。数字资产和自动交易可能造成损失。"],
-  ],
-  ja: [
-    ["TradeMemo デスク", "ウォレット、Memecoin、Synthetic、アカウントの動きを一か所で確認できます。"],
-    ["操作はいつでも自分で管理", "配分を選び、停止中の自動化を再開、またはいつでも終了できます。"],
-    ["送金内容を必ず確認", "ネットワーク、アドレス、金額を確認してください。デジタル資産と自動取引には損失のリスクがあります。"],
-  ],
-  ro: [
-    ["Spațiul tău TradeMemo", "Vezi portofelul, Memecoin, Synthetic și activitatea contului într-un singur loc."],
-    ["Tu deții controlul", "Alegi fiecare alocare. Poți relua automatizarea întreruptă sau o poți închide oricând."],
-    ["Verifică fiecare transfer", "Confirmă rețeaua, adresa și suma. Activele digitale și tranzacționarea automată pot genera pierderi."],
-  ],
+const activationStories: Record<LanguageCode, [string, string]> = {
+  en: ["Your TradeMemo desk", "See your wallet, Memecoin, Synthetic, and account activity in one place."],
+  ru: ["Ваш кабинет TradeMemo", "Просматривайте кошелёк, Memecoin, Synthetic и активность аккаунта в одном месте."],
+  hi: ["आपका TradeMemo डेस्क", "वॉलेट, Memecoin, Synthetic और खाते की गतिविधि एक जगह देखें।"],
+  es: ["Tu espacio TradeMemo", "Consulta tu cartera, Memecoin, Synthetic y la actividad de tu cuenta en un solo lugar."],
+  it: ["Il tuo desk TradeMemo", "Consulta portafoglio, Memecoin, Synthetic e attività dell'account in un unico posto."],
+  zh: ["您的 TradeMemo 工作台", "在一个位置查看钱包、Memecoin、Synthetic 和账户活动。"],
+  ja: ["TradeMemo デスク", "ウォレット、Memecoin、Synthetic、アカウントの動きを一か所で確認できます。"],
+  ro: ["Spațiul tău TradeMemo", "Vezi portofelul, Memecoin, Synthetic și activitatea contului într-un singur loc."],
 };
 
 function ActivationLanguageFlag({ language }: { language: LanguageCode }) {
@@ -4593,17 +4550,18 @@ function ActivationLanguageFlag({ language }: { language: LanguageCode }) {
   return <img className="language-flag" src={`/icons/${item.flag}`} alt="" aria-hidden="true" />;
 }
 
-function ActivationJourney({ data, request, onAccepted, onComplete, onNotice, onLanguageChange }: { data: LiveDashboard; request: (path: string, options?: RequestInit) => Promise<any>; onAccepted: () => void; onComplete: () => Promise<void>; onNotice: (message: string) => void; onLanguageChange: (language: LanguageCode) => Promise<void> }) {
-  const [step, setStep] = useState(Math.min(4, Math.max(0, data.user.onboarding?.step || 0)));
+function ActivationJourney({ data, request, onComplete, onNotice, onLanguageChange }: { data: LiveDashboard; request: (path: string, options?: RequestInit) => Promise<any>; onComplete: () => Promise<void>; onNotice: (message: string) => void; onLanguageChange: (language: LanguageCode) => Promise<void> }) {
   const [checking, setChecking] = useState(false);
-  const [accepting, setAccepting] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [ready, setReady] = useState(false);
   const initialLanguage = activationLanguages.some((item) => item.code === data.user.language_code) ? data.user.language_code as LanguageCode : "en";
   const [language, setLanguage] = useState<LanguageCode>(initialLanguage);
   const [languageError, setLanguageError] = useState("");
   useEffect(() => setLanguage(initialLanguage), [initialLanguage]);
   const [state, setState] = useState<string>(data.user.onboarding?.channel.verified ? "verified" : "");
   const channel = data.user.onboarding?.channel;
-  const pages = activationStories[language];
+  const page = activationStories[language];
   const chooseLanguage = (next: LanguageCode) => {
     if (next === language) return;
     const previousLanguage = language;
@@ -4611,25 +4569,32 @@ function ActivationJourney({ data, request, onAccepted, onComplete, onNotice, on
     setLanguageError("");
     void onLanguageChange(next).catch(() => {
       setLanguage(previousLanguage);
-      setLanguageError("");
-      onNotice("");
+      setLanguageError(translateDesk(previousLanguage, "error.request"));
     });
   };
-  const advance = async (next: number) => { setStep(next); try { await request("/v1/onboarding/step", { method: "POST", body: JSON.stringify({ step: Math.min(next, 4) }) }); } catch { onNotice(""); } };
-  const copy = activationCopy[language];
-  const verify = async () => { setChecking(true); try { const result = await request("/v1/onboarding/channel/check", { method: "POST", body: "{}" }); setState(result.state || "unavailable");   } catch { setState(""); onNotice(""); } finally { setChecking(false); } };
+  const verify = async () => { setChecking(true); try { const result = await request("/v1/onboarding/channel/check", { method: "POST", body: "{}" }); setState(result.state || "unavailable"); } catch { setState("unavailable"); onNotice(translateDesk(language, "activation.membershipUnavailable")); } finally { setChecking(false); } };
   const verified = Boolean(channel?.verified || state === "verified");
   const channelUrl = channel?.url || "https://t.me/TradememoLab";
-  const accept = async () => {
-    if (accepting) return;
-    setAccepting(true);
+  const complete = async () => {
+    if (completing) return;
+    setCompleting(true);
     try {
       await request("/v1/onboarding/accept", { method: "POST", body: "{}" });
-      onAccepted();
-      void onComplete();
+      setReady(true);
     } catch {
-      onNotice("");
-    } finally { setAccepting(false); }
+      onNotice(translateDesk(language, "activation.completeError"));
+    } finally { setCompleting(false); }
+  };
+  const openDesk = async () => {
+    if (opening) return;
+    setOpening(true);
+    try {
+      await onComplete();
+    } catch {
+      onNotice(translateDesk(language, "error.request"));
+    } finally {
+      setOpening(false);
+    }
   };
   if (!verified) {
     return (
@@ -4653,46 +4618,23 @@ function ActivationJourney({ data, request, onAccepted, onComplete, onNotice, on
       </DeskLocalized>
     );
   }
-  if (step < 4) {
-    const page = pages[step];
+  if (ready) {
     return (
       <DeskLocalized>
         <main className="activation-shell">
-          <section className="activation-stage" aria-labelledby="activation-title">
-            <p className="activation-progress">{activationProgress[language](step + 1)}</p>
-            <h1 id="activation-title">{page[0]}</h1>
-            <p>{page[1]}</p>
-            {step === 0 && (
-              <>
-                <fieldset className="activation-languages" aria-label={activationCopy[language].language}>
-                  <legend>{activationCopy[language].language}</legend>
-                  <div className="language-options">
-                    {activationLanguages.map((item) => (
-                      <button
-                        key={item.code}
-                        type="button"
-                        className={`language-option ${language === item.code ? "selected" : ""}`}
-                        aria-pressed={language === item.code}
-                        onClick={() => chooseLanguage(item.code)}
-                      >
-                        <ActivationLanguageFlag language={item.code} />
-                        <span>{item.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-                {languageError && <p role="alert">{languageError}</p>}
-              </>
-            )}
+          <section className="activation-stage activation-gate" aria-labelledby="activation-title">
+            <img
+              className="activation-ready-image"
+              src="/illustrations/onboarding-welcome.png"
+              alt="TradeMemo onboarding landscape"
+              decoding="async"
+            />
+            <h1 id="activation-title">{translateDesk(language, "activation.readyTitle")}</h1>
+            <p>{translateDesk(language, "activation.readyBody")}</p>
             <div className="activation-actions">
-              <button className="primary-action" onClick={() => advance(step + 1)}>
-                {translateDesk(language, "activation.continue")}
+              <button className="primary-action" type="button" disabled={opening} aria-busy={opening} onClick={openDesk}>
+                {opening ? translateDesk(language, "activation.opening") : translateDesk(language, "activation.openDesk")}
               </button>
-              {step > 0 && (
-                <button className="text-action" onClick={() => setStep(step - 1)}>
-                  {translateDesk(language, "activation.back")}
-                </button>
-              )}
             </div>
           </section>
         </main>
@@ -4703,13 +4645,30 @@ function ActivationJourney({ data, request, onAccepted, onComplete, onNotice, on
     <DeskLocalized>
       <main className="activation-shell">
         <section className="activation-stage activation-gate" aria-labelledby="activation-title">
-          <p className="activation-progress">{activationProgress[language](5)}</p>
-          <h1 id="activation-title">{copy.title}</h1>
-          <p>{copy.intro}</p>
-          <div className="activation-terms">
-            <p><strong>{copy.terms}</strong><br />{copy.body}</p>
-            <button className="primary-action" type="button" disabled={accepting} aria-busy={accepting} onClick={accept}>
-              {accepting ? copy.opening : copy.accept}
+          <p className="activation-progress">{activationProgress[language]}</p>
+          <h1 id="activation-title">{page[0]}</h1>
+          <p>{page[1]}</p>
+          <fieldset className="activation-languages" aria-label={translateDesk(language, "activation.language")}>
+            <legend>{translateDesk(language, "activation.language")}</legend>
+            <div className="language-options">
+              {activationLanguages.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  className={`language-option ${language === item.code ? "selected" : ""}`}
+                  aria-pressed={language === item.code}
+                  onClick={() => chooseLanguage(item.code)}
+                >
+                  <ActivationLanguageFlag language={item.code} />
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {languageError && <p role="alert">{languageError}</p>}
+          <div className="activation-actions">
+            <button className="primary-action" type="button" disabled={completing} aria-busy={completing} onClick={complete}>
+              {completing ? translateDesk(language, "activation.opening") : translateDesk(language, "activation.continue")}
             </button>
           </div>
         </section>
@@ -4930,7 +4889,7 @@ export type LiveDashboard = {
 };
 
 function dashboardFromSnapshot(snapshot: DashboardSnapshot): LiveDashboard {
-  const languageCode = Object.keys(activationCopy)
+  const languageCode = Object.keys(activationStories)
     .find((code): code is LanguageCode => code === snapshot.user.language_code) || "en";
   const avatarId = avatarOptions.find((option) => option.id === snapshot.user.avatar_id)?.id || null;
   return {
@@ -7384,7 +7343,7 @@ function LiveTradePulse() {
       }
       if (languageRevisionRef.current === languageRevisionAtRequest) {
         const serverLanguage = next.user.language_code;
-        languageRef.current = serverLanguage && serverLanguage in activationCopy
+        languageRef.current = serverLanguage && serverLanguage in activationStories
           ? serverLanguage
           : "en";
         persistedLanguageRef.current = languageRef.current;
@@ -7892,7 +7851,7 @@ function LiveTradePulse() {
   if (!data.user.onboarding_complete)
     return (
       <DeskLanguageProvider language={uiLanguage}>
-        <ActivationJourney data={data} request={request} onAccepted={() => updateDashboard((current) => current ? { ...current, user: { ...current.user, onboarding_complete: true } } : current)} onComplete={reloadDashboard} onNotice={setNotice} onLanguageChange={changeLanguage} />
+        <ActivationJourney data={data} request={request} onComplete={reloadDashboard} onNotice={setNotice} onLanguageChange={changeLanguage} />
       </DeskLanguageProvider>
     );
   const gasLow = data.wallet.tank < data.wallet.tank_capacity * 0.25;
