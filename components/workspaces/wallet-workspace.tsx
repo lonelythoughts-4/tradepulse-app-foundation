@@ -934,7 +934,7 @@ function WalletWorkspaceBody({
                       setDepositActionFeedback({
                         intentId: intent.id,
                         kind: "status",
-                        message: t("The {network} watcher is starting for this address. It will check automatically; your balance updates after confirmation and sweep completion.", {
+                        message: t("The {network} watcher is starting for this address. It will check automatically; your balance updates after confirmation and processing.", {
                           network: depositNetworkName(intent.chain),
                         }),
                       });
@@ -942,7 +942,7 @@ function WalletWorkspaceBody({
                       setDepositActionFeedback({
                         intentId: intent.id,
                         kind: "status",
-                        message: t("The {network} watcher is already active for this address. It will keep checking automatically; your balance updates after confirmation and sweep completion.", {
+                        message: t("The {network} watcher is already active for this address. It will keep checking automatically; your balance updates after confirmation and processing.", {
                           network: depositNetworkName(intent.chain),
                         }),
                       });
