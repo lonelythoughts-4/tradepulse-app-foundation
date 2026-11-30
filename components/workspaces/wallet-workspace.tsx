@@ -491,6 +491,7 @@ function WalletWorkspaceBody({
     if (!selectedRoute?.available) {
       void loadDepositRoutes();
       setStep(1);
+      onNotice(t("That asset/network route is not currently available. The route list has been refreshed."));
       return;
     }
     routeCreateInFlight.current = true;
