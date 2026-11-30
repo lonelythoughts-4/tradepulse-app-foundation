@@ -362,7 +362,7 @@ function WalletWorkspaceBody({
   }, [data.deposits, intent?.id]);
   const withdrawRoutes = depositRoutes.filter((route) => route.withdrawal_available !== false && route.available !== false);
   const withdrawAssets = Array.from(new Set(withdrawRoutes.map((route) => route.asset)));
-  const withdrawNetworks = Array.from(new Map(withdrawRoutes.map((route) => [route.chain, route.network])).entries());
+  const withdrawNetworks = Array.from(new Map(withdrawRoutes.filter((route) => route.asset === withdrawAsset).map((route) => [route.chain, route.network])).entries());
   useEffect(() => {
     if (withdrawAssets.length && !withdrawAssets.includes(withdrawAsset)) setWithdrawAsset(withdrawAssets[0]);
     if (withdrawNetworks.length && !withdrawNetworks.some(([value]) => value === withdrawChain)) setWithdrawChain(withdrawNetworks[0][0]);
