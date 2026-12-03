@@ -32,7 +32,9 @@ test("dashboard startup retries are bounded and requests fail promptly", () => {
   assert.equal(DASHBOARD_REQUEST_TIMEOUT_MS, 20_000);
   assert.equal(DASHBOARD_MAX_TRANSIENT_RETRIES, 3);
   assert.equal(shouldRetryDashboardRead(timeout, 0), true);
-  assert.equal(shouldRetryDashboardRead(timeout, 1), false);
+  assert.equal(shouldRetryDashboardRead(timeout, 1), true);
+  assert.equal(shouldRetryDashboardRead(timeout, 2), true);
+  assert.equal(shouldRetryDashboardRead(timeout, 3), false);
   assert.equal(shouldRetryDashboardRead(new DeskApiError("", 401), 0), false);
 });
 
@@ -192,7 +194,10 @@ test("saved browser dashboards hydrate before background auth and never bypass T
   assert.match(shell, /openedInsideTelegram\(\)\s*\|\|\s*\/Telegram\/i\.test\(userAgent\)\s*\|\|\s*hasTelegramWebAppLaunchParams/);
   assert.match(shell, /updateDashboard\(cachedDashboard\);\s*setLoading\(false\);\s*setSessionBootstrapComplete\(true\)/);
   assert.match(shell, /if \(next && verifiedDashboardRef\.current\) persistDashboardSnapshot\(next\)/);
-  assert.match(shell, /if \(response\.status === 401\) \{[\s\S]*?updateDashboard\(null\);[\s\S]*?setSessionHandoffRequired\(true\)/);
+  assert.match(
+    shell,
+    /if \(response\.status === 401\) \{\s*if \(path === "\/v1\/dashboard" \|\| path === "\/v1\/auth\/miniapp\/verify"\) \{[\s\S]*?setSessionHandoffRequired\(true\)/,
+  );
   assert.match(shell, /optimisticSnapshotHydratedRef\.current = true;\s*activeDashboardSnapshotScopeRef\.current = scope/);
   assert.match(shell, /const checkingSession = !data && !optimisticSnapshotHydratedRef\.current/);
 });
@@ -214,6 +219,6 @@ test("activation language rollback does not expose API error copy", async () => 
 
   assert.match(
     shell,
-    /onLanguageChange\(next\)\.catch\(\(\) => \{\s*setLanguage\(previousLanguage\);\s*setLanguageError\(""\);\s*onNotice\(""\);/s,
+    /void onLanguageChange\(next\)\.catch\(\(\) => \{\s*setLanguage\(previousLanguage\);\s*setLanguageError\(translateDesk\(previousLanguage, "error\.request"\)\);\s*\}\)/s,
   );
 });

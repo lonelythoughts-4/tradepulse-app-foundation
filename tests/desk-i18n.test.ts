@@ -57,13 +57,13 @@ test("dynamic phrases are translated without changing their values", () => {
     translateDeskPhrase("es", "The {network} watcher is starting for this address. It will check automatically; your balance updates after confirmation and sweep completion.", {
       network: "Ethereum",
     }),
-    "Se inicia el monitor de Ethereum para esta dirección. La comprobará automáticamente; el saldo se actualizará tras la confirmación y el procesamiento.",
+    "Se inicia el monitor de Ethereum para esta dirección. Comprobará automáticamente; el saldo se actualizará tras la confirmación y el procesamiento de la transferencia.",
   );
   assert.equal(
     translateDeskPhrase("es", "The {network} watcher is already active for this address. It will keep checking automatically; your balance updates after confirmation and sweep completion.", {
       network: "Ethereum",
     }),
-    "El monitor de Ethereum ya está activo para esta dirección. Seguirá comprobándola automáticamente; tu saldo se actualizará tras la confirmación y el procesamiento.",
+    "El monitor de Ethereum ya está activo para esta dirección. Seguirá comprobando automáticamente; el saldo se actualizará tras la confirmación y el procesamiento de la transferencia.",
   );
 });
 
