@@ -6,12 +6,12 @@ const shell = readFileSync(new URL("../components/tradepulse-shell.tsx", import.
 const auth = readFileSync(new URL("../components/auth-entry.tsx", import.meta.url), "utf8");
 const messages = readFileSync(new URL("../lib/desk-i18n.ts", import.meta.url), "utf8");
 
-test("first-run copy names the products and keeps users in control", () => {
+test("first-run copy names the products and provides a clear activation intro", () => {
   for (const source of [shell, auth]) {
     assert.match(source, /Memecoin/);
     assert.match(source, /Synthetic/);
   }
-  assert.match(shell, /Resume paused automation or close it at any time\./);
+  assert.match(shell, /Your TradeMemo desk/);
   assert.doesNotMatch(shell, /Pause, resume, or close automation at any time\./);
 });
 
@@ -28,24 +28,27 @@ test("first-run copy does not expose implementation or roadmap notes", () => {
   }
 });
 
-test("activation panels keep step counts without the TradePulse mark", () => {
-  assert.match(shell, /activationProgress\[language\]\(step \+ 1\)/);
-  assert.match(shell, /activationProgress\[language\]\(5\)/);
+test("activation shows its single step without the TradePulse mark", () => {
+  assert.match(shell, /activationProgress\[language\]/);
+  assert.match(shell, /en: "Activation 1 of 1"/);
   assert.doesNotMatch(shell, /className="activation-mark"/);
 });
 
-test("activation asks for a language only on the first step", () => {
+test("activation asks for a language after channel verification and before acceptance", () => {
   const start = shell.indexOf("function ActivationJourney");
   const end = shell.indexOf("export type LiveDashboard", start);
   const journey = shell.slice(start, end);
   const gateStart = journey.indexOf("if (!verified) {");
-  const gateEnd = journey.indexOf("if (step < 4)", gateStart);
-  const channelGate = journey.slice(gateStart, gateEnd);
+  const channelTitle = journey.indexOf('translateDesk(language, "activation.channelTitle")');
+  const channelIntro = journey.indexOf('translateDesk(language, "activation.channelIntro")');
+  const languageSelection = journey.indexOf('<fieldset className="activation-languages"');
+  const acceptance = journey.indexOf('translateDesk(language, "activation.continue")');
 
-  assert.match(journey, /\{step === 0 && \([\s\S]*<fieldset className="activation-languages"/);
-  assert.match(channelGate, /activation\.channelTitle/);
-  assert.match(channelGate, /activation\.channelIntro/);
-  assert.doesNotMatch(channelGate, /activation-languages|activation\.continue/);
+  assert.ok(gateStart >= 0);
+  assert.ok(channelTitle > gateStart);
+  assert.ok(channelIntro > channelTitle);
+  assert.ok(languageSelection > channelIntro);
+  assert.ok(acceptance > languageSelection);
 });
 
 test("the official channel gate is mandatory and uses the only configured channel", () => {

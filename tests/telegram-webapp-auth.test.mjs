@@ -115,7 +115,7 @@ test("an endpoint-specific 401 validates the dashboard before asking the user to
 
   assert.match(
     request,
-    /if \(response\.status === 401\) \{\s*if \(path === "\/v1\/dashboard" \|\| path === "\/v1\/auth\/miniapp\/verify"\) \{[\s\S]*?updateDashboard\(null\);[\s\S]*?setTelegramIdentityPending\(false\);[\s\S]*?setTelegramLaunchContext\(false\);[\s\S]*?setSessionHandoffRequired\(true\);[\s\S]*?setSessionBootstrapComplete\(true\);[\s\S]*?\} else \{[\s\S]*?sessionValidationRef\.current\?\.\(targetEnvironment\);[\s\S]*?\}\s*throw new DeskApiError/,
+    /if \(response\.status === 401\) \{\s*if \(path === "\/v1\/dashboard" \|\| path === "\/v1\/auth\/miniapp\/verify"\) \{[\s\S]*?dashboardAuthenticationRejectedRef\.current = true;[\s\S]*?setTelegramIdentityPending\(false\);[\s\S]*?setTelegramLaunchContext\(false\);[\s\S]*?setSessionHandoffRequired\(true\);[\s\S]*?setSessionBootstrapComplete\(true\);\s*\} else \{\s*sessionValidationRef\.current\?\.\(targetEnvironment\);\s*\}\s*throw new DeskApiError/,
   );
   assert.doesNotMatch(shell, /Reconnect your TradeMemo session/);
 });
