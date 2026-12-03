@@ -170,7 +170,7 @@ export function SyntheticSettlementList({ settlements, titleId = "synthetic-sett
         const reasonValue = String(settlement.close_reason || "");
         const derivedReason = /^(game_|auto_daily_)/i.test(reasonValue);
         const exitReason = hasNetPnl || !derivedReason
-          ? formatSettlementExitReason(reasonValue, netPnl)
+          ? formatSettlementExitReason(reasonValue, hasNetPnl ? netPnl : undefined)
           : "Exit reason unavailable";
         const margin = settlement.margin_usd;
         const marginLabel = typeof margin === "number" && Number.isFinite(margin)
