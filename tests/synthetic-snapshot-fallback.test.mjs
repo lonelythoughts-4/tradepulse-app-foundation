@@ -51,14 +51,14 @@ test("Synthetic uses the full allocation and keeps risk acknowledgement in bot c
 test("a dashboard outage does not send an existing browser session to sign-in", () => {
   const request = shellSource.slice(shellSource.indexOf("const request = useCallback"), shellSource.indexOf("const noticeCenter"));
   const load = shellSource.slice(shellSource.indexOf("const load = async"), shellSource.indexOf("const reloadDashboard"));
-  const dashboardRequest = load.indexOf('request("/v1/dashboard"');
+  const dashboardRequest = load.search(/request(?:<[^>]+>)?\("\/v1\/dashboard"/);
   const catchStart = load.indexOf("} catch (error) {", dashboardRequest);
   const catchEnd = load.indexOf("} finally", catchStart);
   const loadCatch = load.slice(catchStart, catchEnd);
   assert.match(request, /if \(response\.status === 401\) \{\s*if \(path === "\/v1\/dashboard" \|\| path === "\/v1\/auth\/miniapp\/verify"\) \{[\s\S]*?setSessionHandoffRequired\(true\)/);
   assert.ok(dashboardRequest >= 0);
   assert.ok(catchStart >= 0);
-  assert.match(load, /request\("\/v1\/dashboard", \{\}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS\)/);
+  assert.match(load, /request(?:<[^>]+>)?\("\/v1\/dashboard", \{\}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS\)/);
   assert.match(loadCatch, /if \(checkingSession && !dashboardAuthenticationRejectedRef\.current\) \{[\s\S]*?The desk (?:is temporarily busy|is taking longer than expected|could not connect)\./);
   assert.match(shellSource, /status=\{notice \|\| "Opening your desk…"\}/);
   assert.match(shellSource, /onRetry=\{notice \? \(\) => \{ void load\(\); \} : undefined\}/);

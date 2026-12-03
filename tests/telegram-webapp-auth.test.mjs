@@ -49,7 +49,8 @@ test("only a probable Telegram launch waits for a delayed bridge before browser-
   assert.match(shell, /const telegramContext = !telegramHandoffSessionRef\.current && \(\s*openedInsideTelegram\(\)\s*\|\| \(checkingSession && mayHaveDelayedTelegramBridge\(\) && await detectTelegramLaunch\(\)\)\s*\);/);
   assert.match(shell, /telegramWebApp\(\)\?\.platform/);
   const loadStart = shell.indexOf("const load = async");
-  const dashboardRequest = shell.indexOf('request("/v1/dashboard", {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS)', loadStart);
+  const dashboardRequestMatch = shell.slice(loadStart).match(/request(?:<[^>]+>)?\("\/v1\/dashboard", \{\}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS\)/);
+  const dashboardRequest = dashboardRequestMatch ? loadStart + dashboardRequestMatch.index : -1;
   assert.notEqual(dashboardRequest, -1, "initial load should request the dashboard after Telegram handoff checks");
   assert.match(
     shell.slice(loadStart, dashboardRequest),
@@ -99,7 +100,7 @@ test("Telegram Mini Apps recover to secure handoff after bridge detection or ses
   assert.match(shell, /<BrowserBotHandoff onComplete=\{async \(\) => \{[\s\S]*?telegramHandoffSessionRef\.current = true;[\s\S]*?const loaded = await load\(\);/);
   assert.doesNotMatch(handoff, /state === "error"/);
   assert.match(load, /if \(checkingSession && telegramContext && !telegramInitData\(\)\) \{\s*setTelegramIdentityPending\(false\);\s*setTelegramLaunchContext\(false\);\s*setSessionHandoffRequired\(true\);\s*setSessionBootstrapComplete\(true\);\s*return false;\s*\}/);
-  assert.ok(load.indexOf("if (checkingSession && telegramContext && !telegramInitData())") < load.indexOf('request("/v1/dashboard"'));
+  assert.ok(load.indexOf("if (checkingSession && telegramContext && !telegramInitData())") < load.search(/request(?:<[^>]+>)?\("\/v1\/dashboard"/));
   assert.match(shell, /onRetry=\{notice \? \(\) => \{ void load\(\); \} : undefined\}/);
 });
 

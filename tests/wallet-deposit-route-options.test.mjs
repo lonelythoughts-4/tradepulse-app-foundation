@@ -27,7 +27,7 @@ test("the wallet loads deposit asset/network pairs from the selected environment
   assert.match(shell, /Monitoring started\. The background watcher will check this address/);
   assert.match(shell, /const walletEnvironment = data\.user\.is_admin \? webEnvironment : "mainnet"/);
   assert.match(shell, /<WalletWorkspace[\s\S]*?environment=\{walletEnvironment\}/);
-  assert.match(shell, /poll=\{\(signal\) => request\("\/v1\/dashboard", \{ signal \}, walletEnvironment\)\}/);
+  assert.match(shell, /poll=\{\(signal\) => request(?:<[^>]+>)?\("\/v1\/dashboard", \{ signal \}, walletEnvironment\)\}/);
   for (const [assetOrNetwork, icon] of [
     ["ETH_SEPOLIA", "ethereum"],
     ["BNB_TESTNET", "bnb"],

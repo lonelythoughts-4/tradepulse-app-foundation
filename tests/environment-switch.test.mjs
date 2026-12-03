@@ -39,7 +39,7 @@ test("admin testnet selection persists across tabs while non-admin access return
   assert.doesNotMatch(switcher, /updateDashboard\(null\)/);
   assert.match(switcher, /environmentSwitchRevisionRef\.current/);
   assert.match(switcher, /setWebEnvironment\(priorEnvironment\)/);
-  assert.match(switcher, /const overviewRequest = request\("\/v1\/admin\/overview"/);
+  assert.match(switcher, /const overviewRequest = request(?:<[^>]+>)?\("\/v1\/admin\/overview"/);
   assert.match(switcher, /const dashboardRequest = load\(nextEnvironment\)/);
   assert.match(switcher, /loadedDashboard\?\.environment !== nextEnvironment/);
   assert.match(switcher, /Promise\.all\(\[overviewRequest, dashboardRequest\]\)/);
