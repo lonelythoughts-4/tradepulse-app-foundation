@@ -6931,6 +6931,13 @@ function LiveTradePulse() {
   }, [deskTheme, deskThemeReady]);
   useEffect(() => {
     const applyHash = () => {
+      const requestedWalletView = new URLSearchParams(window.location.search)
+        .get("tm_wallet_view");
+      if (requestedWalletView === "deposit") {
+        setWalletEntry("deposit");
+        setTab("Wallet");
+        return;
+      }
       const next = deskTabFromHash();
       if (next) setTab(next);
     };
