@@ -6,8 +6,8 @@
   place-items: center;
   overflow: auto;
   padding: 24px;
-  background: #070b12;
-  color: #f4efe3;
+  background: var(--background, #f3f6fb);
+  color: var(--foreground, #15253b);
 }
 
 .content {
@@ -18,26 +18,20 @@
 }
 
 .mark {
-  width: 80px;
-  height: 80px;
-  margin-bottom: 8px;
-  color: var(--tp-accent, #e8b650);
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  display: grid;
+  place-items: center;
+  width: clamp(128px, 20vw, 208px);
+  aspect-ratio: 1;
+  margin-bottom: 12px;
+  transform-origin: center;
 }
 
-.track { opacity: .22; }
+.mark img { width: 100%; height: 100%; object-fit: contain; }
 
-.trace {
-  stroke-dasharray: 28 72;
-  animation: pulse-trace 1.8s linear infinite;
+.markBusy {
+  animation: cube-breathe 3.2s cubic-bezier(.16, 1, .3, 1) infinite;
 }
-
-.traceIdle {
-  stroke-dasharray: none;
-}
+.markIdle { opacity: .82; }
 
 .name {
   margin: 0;
@@ -48,11 +42,11 @@
   letter-spacing: -.025em;
 }
 
-.name span { color: var(--tp-accent, #e8b650); }
+.name span { color: var(--primary, #2763d9); }
 
 .status {
   margin: 12px 0 0;
-  color: #a8b3c5;
+  color: var(--muted-foreground, #62748b);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -61,25 +55,26 @@
   min-height: 44px;
   margin-top: 20px;
   padding: 10px 16px;
-  border: 1px solid var(--tp-accent, #e8b650);
+  border: 1px solid var(--primary, #2763d9);
   border-radius: 7px;
-  color: #070b12;
-  background: var(--tp-accent, #e8b650);
+  color: var(--tp-primary-contrast, #ffffff);
+  background: var(--primary, #2763d9);
   cursor: pointer;
   font: inherit;
   font-weight: 600;
+  box-shadow: none;
+  transition: filter 150ms, transform 150ms;
 }
 
-.retry:hover { filter: brightness(1.06); }
-.retry:focus-visible { outline: 2px solid #f4efe3; outline-offset: 3px; }
+.retry:hover { background: var(--tp-accent-strong, #1f54bc); transform: translateY(-1px); }
+.retry:focus-visible { outline: 2px solid var(--primary, #2763d9); outline-offset: 3px; }
 
-.screen ::selection { background: #e8b650; color: #070b12; }
+.screen ::selection { background: color-mix(in srgb, var(--primary, #2763d9) 22%, transparent); color: var(--foreground, #15253b); }
 
-@keyframes pulse-trace {
-  from { stroke-dashoffset: 100; }
-  to { stroke-dashoffset: 0; }
-}
+@keyframes cube-breathe { 0%, 100% { transform: scale(.96) rotate(-1deg); } 50% { transform: scale(1.03) rotate(1deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .trace { animation: none; stroke-dasharray: none; }
+  .markBusy { animation: none; }
+  .retry { transition: none; }
+  .retry:hover { transform: none; }
 }

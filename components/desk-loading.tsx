@@ -13,10 +13,9 @@ export function DeskLoading({
   return (
     <main className={styles.screen} aria-label="TradeMemo" aria-busy={busy}>
       <div className={styles.content}>
-        <svg className={styles.mark} viewBox="0 0 40 40" fill="none" aria-hidden="true">
-          <path className={styles.track} d="M3 21h7l3-9 6 18 5-14 3 5h10" />
-          <path className={busy ? styles.trace : styles.traceIdle} pathLength="100" d="M3 21h7l3-9 6 18 5-14 3 5h10" />
-        </svg>
+        <div className={`${styles.mark} ${busy ? styles.markBusy : styles.markIdle}`} aria-hidden="true">
+          <img src="/brand/tradepulse-cube-logo.png" alt="" />
+        </div>
         <h1 className={styles.name}>Trade<span>Memo</span></h1>
         <p className={styles.status} role="status">{status}</p>
         {onRetry && (

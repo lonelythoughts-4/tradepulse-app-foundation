@@ -154,6 +154,13 @@ export function TelegramAuthPage({
     <main className={styles.page} data-theme={theme} id="top">
       <header className={styles.header}>
         <a className={styles.wordmark} href="#top" aria-label="TradeMemo home">
+          <img
+            src="/brand/tradepulse-cube-logo.png"
+            alt=""
+            width={28}
+            height={28}
+            decoding="async"
+          />
           <span>TradeMemo</span>
         </a>
         <nav className={styles.navigation} aria-label="Page">
@@ -324,6 +331,13 @@ export function TelegramAuthPage({
 
           <footer className={styles.footer}>
             <a className={styles.wordmark} href="#top" aria-label="TradeMemo home">
+              <img
+                src="/brand/tradepulse-cube-logo.png"
+                alt=""
+                width={24}
+                height={24}
+                decoding="async"
+              />
               <span>TradeMemo</span>
             </a>
             <span>Trading involves risk. Confirm sign-in requests only in Telegram.</span>

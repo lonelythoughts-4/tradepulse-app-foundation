@@ -404,23 +404,7 @@ function NavIcon({
 
 function PulseMark({ size = 34 }: { size?: number }) {
   return (
-    <svg
-      aria-label="TradeMemo mark"
-      role="img"
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
-      fill="none"
-    >
-      <path
-        d="M3 21h7l3-9 6 18 5-14 3 5h10"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="37" cy="21" r="1.7" fill="#34D399" />
-    </svg>
+    <img className="pulse-logo-mark" src="/brand/tradepulse-cube-logo.png" alt="TradeMemo mark" width={size} height={size} />
   );
 }
 
@@ -2664,6 +2648,9 @@ function BotDetail({
 function OnboardingScreen() {
   return (
     <div className="onboarding-screen">
+      <div className="onboarding-cube-mark" aria-hidden="true">
+        <img src="/brand/tradepulse-cube-logo.png" alt="" />
+      </div>
       <img
         src="/illustrations/onboarding-welcome.png"
         alt="TradeMemo onboarding landscape"

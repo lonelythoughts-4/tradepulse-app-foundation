@@ -30,6 +30,9 @@
 @media(min-width:700px){.dashboard-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}.balance-hero{grid-row:span 2}.stat-chips{grid-column:2}.bots-section,.price-strip,.activity-card,.demo-banner,.sync-time{grid-column:span 2}.bot-grid{grid-template-columns:repeat(2,1fr)}.price-strip{grid-template-columns:repeat(4,1fr)}}
 
 /* Keep transparent illustration edges on the same surface as the app shell. */
+.pulse-logo-mark{display:block;object-fit:contain;filter:none}
+.onboarding-cube-mark{display:grid;place-items:center;width:clamp(150px,23vw,250px);aspect-ratio:1;margin:0 auto 18px;overflow:hidden;border:1px solid var(--border);border-radius:20px;background:var(--card);box-shadow:0 8px 24px rgba(23,39,62,.08)}
+.onboarding-cube-mark img{width:116%;height:116%;object-fit:contain}
 .onboarding-hero{background:transparent;border-radius:0}
 .profile-avatar-button .pulse-avatar{width:38px;height:38px}
 
