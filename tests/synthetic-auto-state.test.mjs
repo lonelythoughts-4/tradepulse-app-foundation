@@ -48,7 +48,7 @@ test("Synthetic shows recent canonical settlements separately from open position
   assert.match(source, /function SyntheticSettlementList/);
   assert.match(source, /const recent = settlements\.slice\(0, 5\)/);
   assert.match(source, /settlement\.user_net_pnl_usd/);
-  assert.match(source, /formatSettlementExitReason\(reasonValue, netPnl\)/);
+  assert.match(source, /formatSettlementExitReason\(reasonValue, hasNetPnl \? netPnl : undefined\)/);
   assert.match(source, /Recent closed trades/);
   assert.doesNotMatch(source, /View full history|synthetic-settlement-action-region/);
   assert.match(source, /<SyntheticPositionList[\s\S]*?<SyntheticSettlementList/);
