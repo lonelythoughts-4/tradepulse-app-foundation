@@ -186,9 +186,12 @@ test("saved browser dashboards hydrate before background auth and never bypass T
     new URL("../components/tradepulse-shell.tsx", import.meta.url),
     "utf8",
   );
-  const cacheHydration = shell.indexOf("const snapshot = readDashboardSnapshot(window.localStorage, scope)");
-  const dashboardLoad = shell.indexOf('request("/v1/dashboard", {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS)');
+  const telegramVerification = shell.indexOf('"/v1/auth/miniapp/verify"');
+  const cacheHydration = shell.indexOf("snapshot = readDashboardSnapshot(window.localStorage, candidateScope)");
+  const dashboardLoad = shell.indexOf('request<LiveDashboard>("/v1/dashboard", {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS)');
 
+  assert.ok(telegramVerification >= 0);
+  assert.ok(cacheHydration > telegramVerification);
   assert.ok(cacheHydration >= 0);
   assert.ok(dashboardLoad > cacheHydration);
   assert.match(shell, /openedInsideTelegram\(\)\s*\|\|\s*\/Telegram\/i\.test\(userAgent\)\s*\|\|\s*hasTelegramWebAppLaunchParams/);
