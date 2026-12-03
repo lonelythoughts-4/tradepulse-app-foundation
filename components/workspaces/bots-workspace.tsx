@@ -631,7 +631,13 @@ export function BotsWorkspace({
   const updateCompound = async (percent: number) => {
     const botId = selected?.id;
     const actionKey = botId ? `bot:${botId}:compound:${percent}` : "";
-    if (!botId || isActionPending(actionKey)) return;
+    const compoundProduct =
+      selected?.product === "memecoin"
+        ? "memecoin"
+        : selected?.product === "synthetic"
+          ? "synthetic"
+          : null;
+    if (!botId || !compoundProduct || isActionPending(actionKey)) return;
     setCompoundErrors((current) => {
       if (!current[actionKey]) return current;
       const next = { ...current };
@@ -642,7 +648,7 @@ export function BotsWorkspace({
       setCompoundFeedback({
         context: "existing",
         botId,
-        product: selected.product,
+        product: compoundProduct,
         percent,
       });
       return;
@@ -661,7 +667,7 @@ export function BotsWorkspace({
       setCompoundFeedback({
         context: "existing",
         botId,
-        product: selected.product,
+        product: compoundProduct,
         percent,
       });
       return;

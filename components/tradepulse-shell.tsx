@@ -4822,7 +4822,7 @@ export type LiveDashboard = {
     pnl_summary?: { last_24h_usd: number; all_time_usd: number } | null;
     open_positions?: Array<{ id?: string; market?: string; mode?: string; direction?: string; margin_usd?: number; entry_price?: number; stop_price?: number; take_price?: number; contract_expires_at?: number }>;
     realized_pnl_usd?: number;
-    recent_settlements?: Array<{ id?: string; market?: string; mode?: string; direction?: string; margin_usd?: number; user_net_pnl_usd?: number; realized_pnl_usd?: number; close_reason?: string; closed_at?: number }>;
+    recent_settlements?: Array<{ id?: string; market?: string; mode?: string; direction?: string; margin_usd?: number; user_net_pnl_usd?: number | null; realized_pnl_usd?: number | null; close_reason?: string; closed_at?: number }>;
   };
   protection?: {
     programme?: string;
@@ -5063,6 +5063,20 @@ type LiveTradePulseAdmin = {
     status: "queued" | "delivering" | "completed";
     created_at: number;
   }>;
+  user_metrics: {
+    bot_started: number;
+    web_started: number;
+    deposits_settled: { count: number; amount_usd: number };
+    withdrawals_completed: { count: number; amount_usd: number };
+    investors: { users: number; amount_usd: number };
+    memecoin: { users: number; amount_usd: number };
+    synthetic: { users: number; amount_usd: number };
+  } | null;
+  user_metrics_status: {
+    state: "fresh" | "stale" | "unavailable";
+    updated_at: number | null;
+    message: string;
+  };
   sweeps_enabled: boolean;
 };
 
@@ -7112,12 +7126,12 @@ function LiveTradePulse() {
     "X-Telegram-Init-Data": telegramInitData(),
     "X-TradePulse-Environment": targetEnvironment,
   });
-  const request = useCallback(async (
+  const request = useCallback(async <T extends Record<string, any> = Record<string, any>,>(
     path: string,
     options: RequestInit = {},
     targetEnvironment = webEnvironment,
     timeoutMs = 15_000,
-  ) => {
+  ): Promise<T> => {
     const baseHeaders = { ...headers(targetEnvironment), ...(options.headers || {}) } as Record<string, string>;
     const performRequest = async (requestSignal?: AbortSignal) => {
       const controller = new AbortController();
@@ -7223,7 +7237,7 @@ function LiveTradePulse() {
           }
           throw new DeskApiError("", response.status, reference, responseMessage, responseBody);
         }
-        return body;
+        return body as T;
       } finally {
         window.clearTimeout(timeout);
         callerSignal?.removeEventListener("abort", abortFromCaller);
@@ -7329,11 +7343,11 @@ function LiveTradePulse() {
       }
       // Bound automatic retries so a transient API failure cannot strand
       // first-time visitors on the full-screen loader.
-      let next: Record<string, any> | null = null;
+      let next: LiveDashboard | null = null;
       let retryCount = 0;
       while (!next) {
         try {
-          next = await request("/v1/dashboard", {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
+          next = await request<LiveDashboard>("/v1/dashboard", {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
         } catch (error) {
           if (!shouldApplyEnvironmentProjection(targetEnvironment, selectedEnvironmentRef.current)) {
             return false;
@@ -7525,7 +7539,7 @@ function LiveTradePulse() {
     const controller = new AbortController();
     const selectedAtRequest = webEnvironment;
     setAdminLoadError("");
-    request("/v1/admin/overview", { signal: controller.signal }, selectedAtRequest, 45_000)
+    request<LiveTradePulseAdmin>("/v1/admin/overview", { signal: controller.signal }, selectedAtRequest, 45_000)
       .then((overview) => {
         if (active && shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) setAdmin(overview);
       })
@@ -7981,7 +7995,7 @@ function LiveTradePulse() {
     setAdmin(null);
     try {
       deskStore.applyResource("synthetic", null, Date.now());
-      const overviewRequest = request("/v1/admin/overview", {}, nextEnvironment, 45_000);
+      const overviewRequest = request<LiveTradePulseAdmin>("/v1/admin/overview", {}, nextEnvironment, 45_000);
       const dashboardRequest = load(nextEnvironment);
       const [overview, dashboardLoaded] = await Promise.all([overviewRequest, dashboardRequest]);
       if (!dashboardLoaded) throw new Error("Dashboard projection unavailable");
@@ -8038,7 +8052,7 @@ function LiveTradePulse() {
   };
   const refreshAdmin = async () => {
     const selectedAtRequest = selectedEnvironmentRef.current;
-    const overview = await request("/v1/admin/overview", {}, selectedAtRequest, 45_000);
+    const overview = await request<LiveTradePulseAdmin>("/v1/admin/overview", {}, selectedAtRequest, 45_000);
     if (shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) setAdmin(overview);
   };
   const retryAdminOverview = async () => {
@@ -8047,7 +8061,7 @@ function LiveTradePulse() {
     setAdminLoadError("");
     const selectedAtRequest = selectedEnvironmentRef.current;
     try {
-      const overview = await request("/v1/admin/overview", {}, selectedAtRequest, 45_000);
+      const overview = await request<LiveTradePulseAdmin>("/v1/admin/overview", {}, selectedAtRequest, 45_000);
       if (shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) setAdmin(overview);
     } catch {
       if (shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) {
@@ -8265,7 +8279,7 @@ function LiveTradePulse() {
           {tab === "Wallet" && (
             <WalletWorkspace
               store={deskStore}
-              poll={(signal) => request("/v1/dashboard", { signal }, walletEnvironment)}
+              poll={(signal) => request<LiveDashboard>("/v1/dashboard", { signal }, walletEnvironment)}
               request={request}
               environment={walletEnvironment}
               onWalletUpdate={({ wallet, withdrawal, deposits, bots }) =>

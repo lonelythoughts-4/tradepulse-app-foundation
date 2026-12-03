@@ -61,6 +61,7 @@ function autouserScheduleLabel(item: AutouserScheduleItem) {
 
 export type AdminOverview = {
   environment: string;
+  stale?: boolean;
   members: Array<{
     user_id: number;
     first_name?: string;
