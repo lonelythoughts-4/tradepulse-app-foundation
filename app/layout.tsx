@@ -13,8 +13,8 @@ const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space
 const jetBrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'TradeMemo — Telegram-confirmed trading desk',
-  description: 'Review your TradeMemo wallet, bot, and market controls through a secure Telegram-confirmed desk.',
+  title: 'TradeMemo — AI trading, powered by Tesseract',
+  description: 'Automated crypto strategies and a unified trading desk, powered by Tesseract.',
   icons: {
     icon: [{ url: '/icon.svg', type: 'image/svg+xml', sizes: 'any' }],
     apple: '/apple-icon.png',
