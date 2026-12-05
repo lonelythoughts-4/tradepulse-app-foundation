@@ -153,6 +153,7 @@ export function AccessibleDialog({
       <div
         ref={panelRef}
         className={`gradient-panel confirm-modal motion-dialog-panel ${className}`}
+        onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={labelledBy ? undefined : label}
