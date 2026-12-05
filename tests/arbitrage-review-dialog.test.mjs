@@ -21,7 +21,10 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
 
   assert.match(workspace, /checked=\{arbitrageDisclosureAcknowledged\}/);
   assert.match(workspace, /disabled=\{isActionPending\("bot:create"\)\} onChange=\{\(event\) => setArbitrageDisclosureAcknowledged/);
-  assert.match(workspace, /dismissible=\{!isActionPending\("bot:create"\)\}/);
+  assert.match(
+    workspace,
+    /dismissible=\{product !== "arbitrage" && !isActionPending\("bot:create"\)\}/,
+  );
   assert.match(workspace, /setArbitrageDisclosureAcknowledged\(event\.target\.checked\)/);
   assert.match(
     workspace,

@@ -1155,7 +1155,7 @@ export function BotsWorkspace({
             label={product === "synthetic" ? "Review Synthetic allocation" : product === "arbitrage" ? "Review Cross-Venue Arbitrage" : "Confirm allocation"}
             onClose={() => setReview(false)}
             className={product === "synthetic" ? "synthetic-auto-review-modal" : ""}
-            dismissible={!isActionPending("bot:create")}
+            dismissible={product !== "arbitrage" && !isActionPending("bot:create")}
           >
               {product === "synthetic" ? (
                 <div className="synthetic-review-heading">
