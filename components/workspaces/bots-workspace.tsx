@@ -86,6 +86,8 @@ type ArbitrageSnapshot = {
     sell_venue?: string;
     status?: string;
     fresh?: boolean;
+    usable?: boolean;
+    dex_quote_age_seconds?: number;
   }>;
   positions?: Array<{
     id?: string;
@@ -1299,13 +1301,16 @@ export function BotsWorkspace({
       ));
       const arbitrageAgents = currentArbitrageSnapshot?.agents || [];
       const arbitrageHasFreshQuote = arbitrageMarkets.some((market) => market.fresh === true);
+      const arbitrageHasUsableQuote = arbitrageMarkets.some((market) => market.usable === true);
       const arbitrageStatus = arbitrageSnapshotUnavailable
         ? "Scanner unavailable"
         : !currentArbitrageSnapshot
           ? "Connecting"
           : arbitrageHasFreshQuote
             ? "Quotes live"
-            : "Quotes stale";
+            : arbitrageHasUsableQuote
+              ? "Recent quotes"
+              : "Quotes stale";
     return (
       <DeskLocalized>
       <div className="bot-detail">
@@ -1463,7 +1468,7 @@ export function BotsWorkspace({
                     <div className="activity-info">
                       <strong>{market.asset_label || "Market"}{market.asset_symbol ? ` · ${market.asset_symbol}` : ""}</strong>
                       <small>{market.buy_venue || "Kraken Spot"} → {market.sell_venue || market.dex_venue || "DEX"} · {market.chain_label || "DEX"}</small>
-                      <small>Liquidity {money(Number(market.liquidity_usd || 0))} · {market.status || "Quote status unknown"}</small>
+                      <small>Liquidity {money(Number(market.liquidity_usd || 0))} · {market.status || "Quote status unknown"}{Number.isFinite(Number(market.dex_quote_age_seconds)) ? ` · DEX ${Number(market.dex_quote_age_seconds)}s old` : ""}</small>
                       <small>Gross {Number.isFinite(gross) ? `${gross >= 0 ? "+" : ""}${gross.toFixed(4)}%` : "—"} · Fees {money(Number(market.kraken_fee_estimate_usd || 0) + Number(market.dex_fee_estimate_usd || 0) + Number(market.hedge_estimate_usd || 0) + Number(market.slippage_estimate_usd || 0))} · MEV guard {money(Number(market.mev_guard_estimate_usd || 0))} · Gas {money(Number(market.gas_estimate_usd || 0))} · Net {Number.isFinite(net) ? `${net >= 0 ? "+" : ""}${net.toFixed(4)}%` : "—"}{Number.isFinite(costs) ? ` · Total ${money(costs)}` : ""}</small>
                     </div>
                   </div>;
