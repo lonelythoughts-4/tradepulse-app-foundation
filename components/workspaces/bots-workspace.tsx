@@ -1231,9 +1231,9 @@ export function BotsWorkspace({
               </label>}
               {product === "synthetic" && data.environment === "mainnet" && <p>Future Synthetic top-ups are also available to Auto.</p>}
               {product === "arbitrage" && <>
-                <p>Cross-Venue Arbitrage uses modeled multi-venue execution at 1:1 margin. Your USD allocation is reserved from available balance and returned when you close the strategy. Active bots follow the same shared daily market opportunities, route, timing, and modeled percentage yield. Results are for display only and never change allocated principal, bot balance, wallet, or ledger. Trading fees, MEV protection, slippage, and gas are estimates.</p>
+                <p>Trading fees, MEV protection, slippage, and gas are estimates.</p>
                 <label className="toggle-row">
-                  <span>I understand that this administrator-only strategy reserves my full allocation at 1:1, uses modeled execution, and displays results that do not change my allocated principal, bot balance, wallet, or ledger.</span>
+                  <span>I understand that this strategy uses modeled execution.</span>
                   <input type="checkbox" checked={arbitrageDisclosureAcknowledged} disabled={isActionPending("bot:create")} onChange={(event) => setArbitrageDisclosureAcknowledged(event.target.checked)} />
                   <i aria-hidden="true" />
                 </label>

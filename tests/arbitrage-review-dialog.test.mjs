@@ -28,9 +28,15 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
     /product === "arbitrage" && !arbitrageDisclosureAcknowledged/,
   );
   assert.match(workspace, /arbitrage_disclosure_acknowledged: arbitrageDisclosureAcknowledged/);
+  assert.match(workspace, /<p>Trading fees, MEV protection, slippage, and gas are estimates\.<\/p>/);
+  assert.match(workspace, /I understand that this strategy uses modeled execution\./);
   assert.match(workspace, /Trading fees, MEV protection, slippage, and gas are estimates\./);
   assert.doesNotMatch(
     workspace,
     /No exchange orders are submitted|Live spreads are observational|live CEX–DEX spread scanner|CEX vs\. DEX live spread matrix|OBSERVED KRAKEN AND DEX QUOTES/,
+  );
+  assert.doesNotMatch(
+    workspace,
+    /Cross-Venue Arbitrage uses modeled multi-venue execution at 1:1 margin|Your USD allocation is reserved from available balance|Active bots follow the same shared daily market opportunities, route, timing|Results are for display only/,
   );
 });
