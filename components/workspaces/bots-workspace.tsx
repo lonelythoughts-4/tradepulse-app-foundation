@@ -500,7 +500,7 @@ export function BotsWorkspace({
       setArbitrageSnapshotUnavailable(false);
       if (snapshot) onActionResult("/v1/arbitrage/snapshot", {}, { ...snapshot });
     },
-    5_000,
+    15_000,
     Boolean(!flashbackOnly && view === "detail" && data.user.is_admin && selected?.product === "arbitrage"),
     `arbitrage:${selected?.id || ""}`,
     (error) => {
