@@ -43,12 +43,88 @@ type SyntheticChartState = {
   historyUnavailable: boolean;
   feedError: boolean;
 };
+type ArbitrageLifecycle = {
+  state?: string;
+  elapsed_seconds?: number;
+  elapsed_ms?: number;
+  remaining_seconds?: number;
+  progress_percent?: number;
+  live_net_spread_percent?: number | null;
+  indicative_live_spread_pnl_usd?: number | null;
+  live_quote_fresh?: boolean;
+  pnl_disclaimer?: string;
+  timeline?: Array<{ state?: string; at?: number; status?: string }>;
+  agents?: Array<{ name?: string; status?: string }>;
+};
+type ArbitrageSnapshot = {
+  simulation_only?: boolean;
+  no_wallet_or_ledger_effect?: boolean;
+  daily_pnl_is_schedule_simulated?: boolean;
+  cycle_state?: string;
+  agents?: Array<{ name?: string; status?: string }>;
+  updated_at?: number;
+  bot?: { id?: string; state?: string; allocation_usd?: number } | null;
+  markets?: Array<{
+    asset_label?: string;
+    asset_symbol?: string;
+    dex_venue?: string;
+    chain_label?: string;
+    liquidity_usd?: number;
+    gross_spread_percent?: number | null;
+    estimated_costs_usd?: number | null;
+    gas_estimate_usd?: number | null;
+    mev_guard_estimate_usd?: number | null;
+    kraken_fee_estimate_usd?: number | null;
+    dex_fee_estimate_usd?: number | null;
+    hedge_estimate_usd?: number | null;
+    slippage_estimate_usd?: number | null;
+    net_spread_percent?: number | null;
+    buy_venue?: string;
+    sell_venue?: string;
+    status?: string;
+    fresh?: boolean;
+  }>;
+  positions?: Array<{
+    id?: string;
+    asset_label?: string;
+    asset_symbol?: string;
+    status?: string;
+    allocation_usd?: number;
+    leverage?: number;
+    gross_spread_percent?: number;
+    net_spread_percent?: number;
+    estimated_costs_usd?: number;
+    gas_estimate_usd?: number;
+    mev_guard_estimate_usd?: number;
+    fee_breakdown_usd?: { kraken?: number; dex_pool?: number; funding_hedge?: number; mev_guard?: number; slippage?: number; gas?: number };
+    simulated_net_pnl_usd?: number | null;
+    execution_latency_ms?: number;
+    route_hops?: Array<{ leg?: number; venue?: string; action?: string; status?: string }>;
+    route_path?: string[];
+    expires_at?: number;
+    close_after_seconds?: number;
+    exit_reason?: string;
+    leg_timestamps?: {
+      scanning_at?: number;
+      routing_at?: number;
+      leg_1_at?: number;
+      leg_2_at?: number;
+      settlement_at?: number;
+    };
+    execution_timeline?: Array<{ state?: string; at?: number; agent?: string }>;
+    agent_audit?: Array<{ agent?: string; state?: string; timestamp?: number; completed_at?: number; status?: string }>;
+    lifecycle?: ArbitrageLifecycle;
+    opened_at?: number;
+    settled_at?: number | null;
+  }>;
+  daily?: { settled_cycles?: number; simulated_net_pnl_usd?: number };
+};
 
 function BotProductCard({ name, description, selected, onClick }: { name: string; description: string; selected?: boolean; onClick: () => void }) {
   return <DeskLocalized><button className={`product-card ${selected ? "selected" : ""}`} onClick={onClick}><span><strong>{name}</strong><small>{description}</small></span><ChevronRight /></button></DeskLocalized>;
 }
-function EmptyBots({ onLaunch }: { onLaunch?: () => void }) {
-  return <DeskLocalized><GradientPanel className="empty-bots"><img src="/illustrations/empty-bots.png" alt="No bots running" className="illustration-empty-bots pointer-events-none select-none" draggable={false} decoding="async" loading="eager" /><span className="eyebrow">YOUR BOT FLEET</span><h2>Set up your first automation</h2><p>Choose Memecoin or Synthetic Indices when at least $20 is available.</p><button className="empty-bots-action" onClick={onLaunch}>Choose a strategy <ChevronRight size={14} /></button></GradientPanel></DeskLocalized>;
+function EmptyBots({ onLaunch, isAdmin = false }: { onLaunch?: () => void; isAdmin?: boolean }) {
+  return <DeskLocalized><GradientPanel className="empty-bots"><img src="/illustrations/empty-bots.png" alt="No bots running" className="illustration-empty-bots pointer-events-none select-none" draggable={false} decoding="async" loading="eager" /><span className="eyebrow">YOUR BOT FLEET</span><h2>Set up your first automation</h2><p>{isAdmin ? "Choose Memecoin, Synthetic Indices, or the admin-only modeled Arbitrage strategy when at least $20 is available." : "Choose Memecoin or Synthetic Indices when at least $20 is available."}</p><button className="empty-bots-action" onClick={onLaunch}>Choose a strategy <ChevronRight size={14} /></button></GradientPanel></DeskLocalized>;
 }
 
 const memecoinNames: Record<string, string> = {
@@ -182,11 +258,12 @@ export function BotsWorkspace({
   const [view, setView] = useState<"fleet" | "create" | "detail" | "flashback">(
     initialBotId ? "detail" : initialView,
   );
-  const [product, setProduct] = useState<"memecoin" | "synthetic">("memecoin");
+  const [product, setProduct] = useState<"memecoin" | "synthetic" | "arbitrage">("memecoin");
   const [amount, setAmount] = useState("20");
   const [review, setReview] = useState(false);
   const [syntheticRiskAcknowledged, setSyntheticRiskAcknowledged] = useState(false);
   const [memecoinRiskAcknowledged, setMemecoinRiskAcknowledged] = useState(false);
+  const [arbitrageDisclosureAcknowledged, setArbitrageDisclosureAcknowledged] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(initialBotId);
   // Pending state is scoped to the action and its resource. A slow request on
   // one bot must never make another bot, position, or Flashback control look
@@ -227,6 +304,9 @@ export function BotsWorkspace({
   const [memecoinMarket, setMemecoinMarket] = useState("DOGE");
   const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; name?: string; chain_label?: string }>>([]);
   const [memecoinSnapshot, setMemecoinSnapshot] = useState<{ symbol?: string; bot_id?: number | null; environment?: string; partial?: boolean; points?: MarketPoint[]; candles?: MarketCandle[]; latest?: { source?: string }; positions?: Array<{ id: string; symbol: string; direction: string; status: string; margin_usd: number; entry_price: number; mark_price?: number; unrealized_pnl?: number; realized_pnl?: number; close_reason?: string; stop_loss_price?: number; take_profit_price?: number; execution_type?: "automatic" | "manual"; idempotency_key?: string }> }>({});
+  const [arbitrageSnapshot, setArbitrageSnapshot] = useState<ArbitrageSnapshot | null>(null);
+  const [arbitrageSnapshotUnavailable, setArbitrageSnapshotUnavailable] = useState(false);
+  const [arbitrageClock, setArbitrageClock] = useState(() => Date.now());
   const [syntheticMarket, setSyntheticMarket] = useState<(typeof SYNTHETIC_MARKETS)[number]>("SYN-25");
   const [syntheticChart, setSyntheticChart] = useState<SyntheticChartState>({
     environment: null,
@@ -241,6 +321,7 @@ export function BotsWorkspace({
   }, [initialBotId, initialView]);
   const displayBots = data.bots
     .filter((bot) => !bot.demo_trial && !bot.demo_credit_only && !closedBotIds.includes(bot.id))
+    .filter((bot) => bot.product !== "arbitrage" || data.user.is_admin)
     .map((bot) => ({
       ...bot,
       state: stateOverrides[bot.id] ?? bot.state,
@@ -249,6 +330,13 @@ export function BotsWorkspace({
     }));
   const selected =
     displayBots.find((bot) => bot.id === selectedId) || displayBots[0];
+  useEffect(() => {
+    if (view !== "detail" || selected?.product !== "arbitrage") return;
+    const tick = () => setArbitrageClock(Date.now());
+    tick();
+    const clock = window.setInterval(tick, 1_000);
+    return () => window.clearInterval(clock);
+  }, [selected?.id, selected?.product, view]);
   const runningStrategies = displayBots.filter((bot) => bot.state === "running");
   const latestFlashback = data.flashback || null;
   const flashbackSessions = (data.flashback_sessions || (latestFlashback ? [latestFlashback] : []))
@@ -380,6 +468,24 @@ export function BotsWorkspace({
     shouldPollFlashbackStatus(view === "flashback", flashbackSessions),
     `flashback:${flashbackSessionIds}`,
     (error) => logDeskFailure("bots.flashback-refresh", error),
+    pollingWorkspace,
+  );
+  useResourcePoller<ArbitrageSnapshot>(
+    async (_token, signal) => request(
+      `/v1/arbitrage/snapshot?bot_id=${encodeURIComponent(selected?.id || "")}`,
+      { signal },
+    ),
+    (snapshot) => {
+      setArbitrageSnapshot(snapshot || null);
+      setArbitrageSnapshotUnavailable(false);
+    },
+    5_000,
+    Boolean(!flashbackOnly && view === "detail" && data.user.is_admin && selected?.product === "arbitrage"),
+    `arbitrage:${selected?.id || ""}`,
+    (error) => {
+      logDeskFailure("bots.arbitrage-snapshot", error);
+      setArbitrageSnapshotUnavailable(true);
+    },
     pollingWorkspace,
   );
   const refreshMemecoinCatalog = useCallback(async () => {
@@ -536,6 +642,8 @@ export function BotsWorkspace({
     }
     const position = path.match(/^\/v1\/memecoin\/positions\/([^/]+)\/close$/);
     if (position) return `memecoin-position:${position[1]}:close`;
+    const arbitragePosition = path.match(/^\/v1\/arbitrage\/positions\/([^/]+)\/close$/);
+    if (arbitragePosition) return `arbitrage-position:${arbitragePosition[1]}:close`;
     if (path === "/v1/flashback/start") return "flashback:start";
     if (path === "/v1/flashback/direction/start") return "flashback:direction:start";
     if (path === "/v1/flashback/reveal") return `flashback:reveal:${String(payload.session_id || "current")}`;
@@ -612,10 +720,15 @@ export function BotsWorkspace({
           }));
         }
       }
+      const isArbitrageCycleClose = /^\/v1\/arbitrage\/positions\/[^/]+\/close$/.test(path);
       setReviewError(
-        payload.action === "close"
-          ? "Close status is not confirmed yet. Your allocation remains protected until the bot state is verified."
-          : "",
+        isArbitrageCycleClose
+          ? error instanceof DeskApiError && error.responseMessage
+            ? error.responseMessage
+            : "Cycle close could not be confirmed. Refresh the cycle status before retrying."
+          : payload.action === "close"
+            ? "Close status is not confirmed yet. Your allocation remains protected until the bot state is verified."
+            : "",
       );
       void reload().catch((reloadError) => logDeskFailure("bots.dashboard-reconcile", reloadError));
       return false;
@@ -681,7 +794,7 @@ export function BotsWorkspace({
     });
   };
   const productLabel =
-    product === "memecoin" ? "Memecoin" : "Synthetic Indices";
+    product === "memecoin" ? "Memecoin" : product === "synthetic" ? "Synthetic Indices" : "Cross-Venue Arbitrage";
   const flashbackRemaining = flashback?.state === "sealed" && flashback.expires_at
     ? Math.max(0, Math.ceil((flashback.expires_at * 1000 - (flashbackNow + flashbackClockOffset)) / 1000))
     : 0;
@@ -933,8 +1046,9 @@ export function BotsWorkspace({
           <span className="eyebrow">NEW AUTOMATION</span>
           <h2>Choose a product</h2>
           <p>
-            Each account can operate one Memecoin bot and one Synthetic Indices
-            bot at the same time.
+            {data.user.is_admin
+              ? "Each account can operate one bot per strategy. Cross-Venue Arbitrage is visible only to administrators and runs as modeled multi-venue execution."
+              : "Each account can operate one Memecoin bot and one Synthetic Indices bot at the same time."}
           </p>
         </div>
         <div className="product-grid">
@@ -950,6 +1064,16 @@ export function BotsWorkspace({
             selected={product === "synthetic"}
             onClick={() => setProduct("synthetic")}
           />
+          {data.user.is_admin && <BotProductCard
+            name="Cross-Venue Arbitrage"
+            description="Live CEX–DEX spread scanner · modeled 1:1 cycles"
+            selected={product === "arbitrage"}
+            onClick={() => {
+              setProduct("arbitrage");
+              setInitialCompoundPercent(0);
+              setArbitrageDisclosureAcknowledged(false);
+            }}
+          />}
         </div>
         <div className="amount-input">
           <span>$</span>
@@ -970,7 +1094,7 @@ export function BotsWorkspace({
           Minimum allocation is $20.00. Your allocation cannot exceed your
           available balance.
         </p>
-        <fieldset className="initial-compound-choice">
+        {product !== "arbitrage" && <fieldset className="initial-compound-choice">
           <legend>Profit handling</legend>
           <p>Choose where net realized profit goes after high-water-mark fees. You can change this later.</p>
           <div className="initial-compound-options" role="radiogroup" aria-label="Initial profit handling" onKeyDown={handleBotChoiceKeyDown}>
@@ -982,14 +1106,18 @@ export function BotsWorkspace({
               <button key={percent} type="button" role="radio" aria-checked={initialCompoundPercent === percent} tabIndex={initialCompoundPercent === percent ? 0 : -1} className={initialCompoundPercent === percent ? "active" : ""} onClick={() => {
                 const selectedPercent = percent as number;
                 setInitialCompoundPercent(selectedPercent);
-                setCompoundFeedback({ context: "create", product, percent: selectedPercent });
+                setCompoundFeedback({
+                  context: "create",
+                  product: product === "memecoin" ? "memecoin" : "synthetic",
+                  percent: selectedPercent,
+                });
               }}>
                 <strong>{percent}% · {title}</strong><small>{description}</small>
               </button>
             ))}
           </div>
-        </fieldset>
-        {compoundFeedback?.context === "create" && (
+        </fieldset>}
+        {product !== "arbitrage" && compoundFeedback?.context === "create" && (
           <CompoundSelectionDialog
             product={compoundFeedback.product}
             percent={compoundFeedback.percent}
@@ -1007,7 +1135,7 @@ export function BotsWorkspace({
         </button>
         {review && (
           <AccessibleDialog
-            label={product === "synthetic" ? "Review Synthetic allocation" : "Confirm allocation"}
+            label={product === "synthetic" ? "Review Synthetic allocation" : product === "arbitrage" ? "Review Cross-Venue Arbitrage" : "Confirm allocation"}
             onClose={() => setReview(false)}
             className={product === "synthetic" ? "synthetic-auto-review-modal" : ""}
             dismissible={!isActionPending("bot:create")}
@@ -1022,6 +1150,22 @@ export function BotsWorkspace({
                     type="button"
                     className="modal-close"
                     aria-label="Close Synthetic allocation review"
+                    disabled={isActionPending("bot:create")}
+                    onClick={() => setReview(false)}
+                  >
+                    <X />
+                  </button>
+                </div>
+              ) : product === "arbitrage" ? (
+                <div className="synthetic-review-heading">
+                  <div>
+                    <h2>Review Cross-Venue Arbitrage</h2>
+                    <p>Admin-only modeled execution · first scheduled cycle within 1–2 minutes.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="modal-close"
+                    aria-label="Close Arbitrage review"
                     disabled={isActionPending("bot:create")}
                     onClick={() => setReview(false)}
                   >
@@ -1054,6 +1198,9 @@ export function BotsWorkspace({
                 {product === "memecoin" && <span>TRADING CAPACITY <b>100% OF ALLOCATION, INCLUDING TOP-UPS</b></span>}
                 {product === "memecoin" && <span>TRENCH MODE <b>ON · CORE TOKENS INCLUDED</b></span>}
                 {product === "synthetic" && <span>AUTO EXECUTION <b>{data.environment === "mainnet" ? "ON AFTER CREATION" : "NOT AVAILABLE IN TESTNET"}</b></span>}
+                {product === "arbitrage" && <span>EXECUTION <b>MODELED · 100% ALLOCATION · 1:1</b></span>}
+                {product === "arbitrage" && <span>MARKET INPUT <b>OBSERVED KRAKEN AND DEX QUOTES</b></span>}
+                {product === "arbitrage" && <span>MODELED RETURNS <b>SEPARATE FROM WALLET AND LEDGER</b></span>}
               </div>
               {product === "memecoin" && <>
                 <p>Future top-ups are included automatically.</p>
@@ -1069,10 +1216,18 @@ export function BotsWorkspace({
                 <i aria-hidden="true" />
               </label>}
               {product === "synthetic" && data.environment === "mainnet" && <p>Future Synthetic top-ups are also available to Auto.</p>}
+              {product === "arbitrage" && <>
+                <p>Cross-Venue Arbitrage runs as a modeled multi-venue strategy at 1:1 margin. Your USD allocation is locked from available balance and returned when you close the strategy. No exchange orders are submitted. Live spreads are observational; scheduled P&amp;L follows an independent 80/20 modeled daily roll and is not calculated from the displayed spread. Trading fees, MEV protection, slippage, and gas are estimates.</p>
+                <label className="toggle-row">
+                  <span>I understand that this is an administrator-only modeled strategy using my full allocation at 1:1, that no real exchange orders are placed, and that modeled returns or losses remain separate from my wallet and ledger.</span>
+                  <input type="checkbox" checked={arbitrageDisclosureAcknowledged} disabled={isActionPending("bot:create")} onChange={(event) => setArbitrageDisclosureAcknowledged(event.target.checked)} />
+                  <i aria-hidden="true" />
+                </label>
+              </>}
               {reviewError && <p className="security-feedback" role="alert">{reviewError}</p>}
               <button
                 className="primary-action"
-                disabled={isActionPending("bot:create") || (product === "synthetic" && data.environment === "mainnet" && !syntheticRiskAcknowledged) || (product === "memecoin" && !memecoinRiskAcknowledged)}
+                disabled={isActionPending("bot:create") || (product === "synthetic" && data.environment === "mainnet" && !syntheticRiskAcknowledged) || (product === "memecoin" && !memecoinRiskAcknowledged) || (product === "arbitrage" && !arbitrageDisclosureAcknowledged)}
                 aria-busy={isActionPending("bot:create")}
                 onClick={async () => {
                   const created = await run("/v1/bots", {
@@ -1081,6 +1236,7 @@ export function BotsWorkspace({
                     compound_percent: initialCompoundPercent,
                     ...(product === "memecoin" ? { live_risk_acknowledged: memecoinRiskAcknowledged } : {}),
                     ...(product === "synthetic" && data.environment === "mainnet" ? { live_risk_acknowledged: syntheticRiskAcknowledged } : {}),
+                    ...(product === "arbitrage" ? { arbitrage_disclosure_acknowledged: arbitrageDisclosureAcknowledged } : {}),
                   });
                   if (created) {
                     setReview(false);
@@ -1093,7 +1249,7 @@ export function BotsWorkspace({
                   ? `Creating ${productLabel} automation…`
                   : product === "synthetic"
                     ? data.environment === "mainnet" ? "Create Synthetic Auto" : "Create Synthetic bot"
-                    : "Create automation"} <Zap />
+                    : product === "arbitrage" ? "Create modeled strategy" : "Create automation"} <Zap />
               </button>
               <button className="ghost-action" disabled={isActionPending("bot:create")} onClick={() => setReview(false)}>
                 Go back
@@ -1111,6 +1267,31 @@ export function BotsWorkspace({
       const availableBalance = Number.isFinite(data.wallet.available) ? Math.max(0, data.wallet.available) : 0;
       const configuredMinimum = Number(data.min_bot_investment_usd);
       const minimumTopUp = Number.isFinite(configuredMinimum) && configuredMinimum > 0 ? configuredMinimum : 20;
+      const currentArbitrageSnapshot = arbitrageSnapshot?.bot?.id === selected.id ? arbitrageSnapshot : null;
+      const arbitrageMarkets = currentArbitrageSnapshot?.markets || [];
+      const arbitrageVenueNames = [...new Set(arbitrageMarkets.map((market) => market.dex_venue).filter((venue): venue is string => Boolean(venue)))];
+      const arbitragePositions = currentArbitrageSnapshot?.positions || [];
+      const activeArbitragePosition = arbitragePositions.find((position) => position.status === "open");
+      const activeLifecycle = activeArbitragePosition?.lifecycle;
+      const snapshotTime = Number(currentArbitrageSnapshot?.updated_at || 0);
+      const projectedElapsed = activeLifecycle && snapshotTime > 0
+        ? Number(activeLifecycle.elapsed_seconds || 0) + Math.max(0, Math.floor(arbitrageClock / 1_000 - snapshotTime))
+        : activeArbitragePosition?.opened_at
+          ? Math.floor(arbitrageClock / 1_000) - Number(activeArbitragePosition.opened_at)
+          : 0;
+      const elapsedCycleSeconds = Math.max(0, Math.min(
+        Number(activeArbitragePosition?.close_after_seconds || 30),
+        projectedElapsed,
+      ));
+      const arbitrageAgents = currentArbitrageSnapshot?.agents || [];
+      const arbitrageHasFreshQuote = arbitrageMarkets.some((market) => market.fresh === true);
+      const arbitrageStatus = arbitrageSnapshotUnavailable
+        ? "Scanner unavailable"
+        : !currentArbitrageSnapshot
+          ? "Connecting"
+          : arbitrageHasFreshQuote
+            ? "Quotes live"
+            : "Quotes stale";
     return (
       <DeskLocalized>
       <div className="bot-detail">
@@ -1119,7 +1300,7 @@ export function BotsWorkspace({
         </button>
         <GradientPanel className="detail-hero">
           <div>
-            <span className="eyebrow">{selected.name.toUpperCase()} BOT</span>
+            <span className="eyebrow">{selected.name.toUpperCase()} {selected.product === "arbitrage" ? "MODELED STRATEGY" : "BOT"}</span>
             <h2>{selected.name}</h2>
             <span className={`status-chip ${paused || awaitingAuthorization || isClosing ? "paused" : "running"}`}>
               <i />
@@ -1133,8 +1314,8 @@ export function BotsWorkspace({
             <strong>{money(selected.capital_usd)}</strong>
           </GradientPanel>
           <GradientPanel>
-            <span>COMPOUNDING</span>
-            <strong>{`${selected.compound_percent}%`}</strong>
+            <span>{selected.product === "arbitrage" ? "EXECUTION" : "COMPOUNDING"}</span>
+            <strong>{selected.product === "arbitrage" ? "MODELED · 1:1" : `${selected.compound_percent}%`}</strong>
           </GradientPanel>
           <GradientPanel>
             <span>HIGH-WATER MARK</span>
@@ -1234,7 +1415,154 @@ export function BotsWorkspace({
               />
             </GradientPanel>
           )}
-          {!isClosing && (
+          {selected.product === "arbitrage" && data.user.is_admin && (
+            <GradientPanel className="compound-panel">
+              <div className="synthetic-bot-chart-heading">
+                <div className="synthetic-bot-chart-title-region">
+                  <h3>CEX vs. DEX live spread matrix</h3>
+                  <p>Kraken Spot vs. {arbitrageVenueNames.length ? arbitrageVenueNames.join(" / ") : "available DEX pools"} · existing quote cache · estimates only</p>
+                </div>
+                <div className="synthetic-bot-chart-status-region">
+                  <span className={`status-chip ${arbitrageStatus === "Quotes live" ? "running" : "paused"}`} role="status" aria-live="polite">
+                    <i />
+                    {arbitrageStatus}
+                  </span>
+                </div>
+              </div>
+              <p>Market spreads are live observations. Scheduled cycle results are independently modeled and do not follow the displayed spread. No exchange orders are submitted; modeled P&amp;L remains separate from wallet and ledger balances.</p>
+              <div className="arbitrage-agent-strip" aria-label="Sub-agent activity">
+                {arbitrageAgents.map((agent) => (
+                  <div className="arbitrage-agent" key={agent.name}>
+                    <strong>{agent.name}</strong>
+                    <span className={`status-chip ${agent.status === "Executing" ? "running" : agent.status === "Scanning" ? "paused" : ""}`}>
+                      {agent.status || "Standby"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="support-ticket-list">
+                {arbitrageMarkets.length ? arbitrageMarkets.map((market, index) => {
+                  const gross = Number(market.gross_spread_percent);
+                  const net = Number(market.net_spread_percent);
+                  const costs = Number(market.estimated_costs_usd);
+                  return <div className="activity-row" key={`${market.asset_symbol || "asset"}:${market.dex_venue || "venue"}:${index}`}>
+                    <div className="activity-info">
+                      <strong>{market.asset_label || "Market"}{market.asset_symbol ? ` · ${market.asset_symbol}` : ""}</strong>
+                      <small>{market.buy_venue || "Kraken Spot"} → {market.sell_venue || market.dex_venue || "DEX"} · {market.chain_label || "DEX"}</small>
+                      <small>Liquidity {money(Number(market.liquidity_usd || 0))} · {market.status || "Quote status unknown"}</small>
+                      <small>Gross {Number.isFinite(gross) ? `${gross >= 0 ? "+" : ""}${gross.toFixed(4)}%` : "—"} · Fees {money(Number(market.kraken_fee_estimate_usd || 0) + Number(market.dex_fee_estimate_usd || 0) + Number(market.hedge_estimate_usd || 0) + Number(market.slippage_estimate_usd || 0))} · MEV guard {money(Number(market.mev_guard_estimate_usd || 0))} · Gas {money(Number(market.gas_estimate_usd || 0))} · Net {Number.isFinite(net) ? `${net >= 0 ? "+" : ""}${net.toFixed(4)}%` : "—"}{Number.isFinite(costs) ? ` · Total ${money(costs)}` : ""}</small>
+                    </div>
+                  </div>;
+                }) : <p>{arbitrageSnapshotUnavailable ? "Market data could not be refreshed. The scanner will retry." : "Waiting for fresh Kraken and DEX quotes."}</p>}
+              </div>
+              {activeArbitragePosition && activeLifecycle && (
+                <section className="arbitrage-cycle-live" aria-labelledby="arbitrage-cycle-live-title">
+                  <div className="synthetic-bot-chart-heading">
+                    <div className="synthetic-bot-chart-title-region">
+                      <h3 id="arbitrage-cycle-live-title">Active modeled cycle</h3>
+                      <p>{activeArbitragePosition.asset_label || "Market"} · {activeArbitragePosition.route_path?.join(" → ") || "Cross-venue route"}</p>
+                    </div>
+                    <div className="synthetic-bot-chart-status-region">
+                      <span className="status-chip running" role="status" aria-live="polite" aria-atomic="true">{activeLifecycle.state?.replace(/_/g, " ") || "SCANNING"}</span>
+                    </div>
+                  </div>
+                  <ol className="arbitrage-stepper" aria-label="Modeled cycle progress">
+                    {[
+                      { key: "leg1", label: "Leg 1 · CEX execution", complete: ["LEG_2_DEX_HOP", "SETTLED"].includes(activeLifecycle.state || ""), active: activeLifecycle.state === "LEG_1_CEX_FILL" },
+                      { key: "leg2", label: "Leg 2 · DEX pool hop", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" },
+                      { key: "leg3", label: "Leg 3 · Funding hedge", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" && Number(activeLifecycle.progress_percent || 0) >= 84 },
+                      { key: "settlement", label: "Settlement", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "SETTLED" },
+                    ].map((step) => (
+                      <li
+                        key={step.key}
+                        className={step.complete ? "complete" : step.active ? "active" : ""}
+                        aria-current={step.active ? "step" : undefined}
+                      >
+                        <span aria-hidden="true" />
+                        <strong>{step.label}</strong>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="arbitrage-live-metrics">
+                    <span>Elapsed <b>{elapsedCycleSeconds}s / {Number(activeArbitragePosition.close_after_seconds || 30)}s</b></span>
+                    <span>Execution latency <b>{Number(activeArbitragePosition.execution_latency_ms || 0)} ms</b></span>
+                    <span>Indicative live net spread P&amp;L <b>{activeLifecycle.indicative_live_spread_pnl_usd == null
+                      ? "Waiting for a fresh quote"
+                      : `${Number(activeLifecycle.indicative_live_spread_pnl_usd) >= 0 ? "+" : "−"}${money(Math.abs(Number(activeLifecycle.indicative_live_spread_pnl_usd)))}`}</b></span>
+                  </div>
+                  <p>{activeLifecycle.pnl_disclaimer || "Indicative market-spread estimate only; not the scheduled modeled settlement."}</p>
+                  <button
+                    type="button"
+                    className="small-action"
+                    disabled={isActionPending(`arbitrage-position:${activeArbitragePosition.id}:close`)}
+                    aria-busy={isActionPending(`arbitrage-position:${activeArbitragePosition.id}:close`)}
+                    onClick={() => void run(`/v1/arbitrage/positions/${encodeURIComponent(activeArbitragePosition.id || "")}/close`, {})}
+                  >
+                    {isActionPending(`arbitrage-position:${activeArbitragePosition.id}:close`)
+                      ? "Closing…"
+                      : activeLifecycle.state === "SETTLED"
+                        ? "Finalize settlement"
+                        : "Close cycle early"} <X />
+                  </button>
+                  {reviewError && <p className="security-feedback" role="alert">{reviewError}</p>}
+                  <p>Early close uses the cycle&apos;s scheduled modeled result so the protected daily roll and remaining cycles stay unchanged; the live spread mark is informational.</p>
+                </section>
+              )}
+              <div className="fact-block">
+                <span>MODELED CYCLES <b>{Number(currentArbitrageSnapshot?.daily?.settled_cycles || 0)}</b></span>
+                <span>SCHEDULED MODELED NET P&amp;L <b>{Number(currentArbitrageSnapshot?.daily?.simulated_net_pnl_usd || 0) >= 0 ? "+" : "−"}{money(Math.abs(Number(currentArbitrageSnapshot?.daily?.simulated_net_pnl_usd || 0)))}</b></span>
+              </div>
+              <div className="support-ticket-list">
+                {arbitragePositions.length ? arbitragePositions.slice(0, 8).map((position, index) => {
+                  const pnl = position.simulated_net_pnl_usd == null ? Number.NaN : Number(position.simulated_net_pnl_usd);
+                  const hops = (position.route_hops || []).map((hop) => `Leg ${Number(hop.leg || 0)} ${hop.action || "route"} · ${hop.venue || "venue"} · ${hop.status || "modeled"}`).join(" | ");
+                  const timeline = position.execution_timeline || [];
+                  const audit = position.agent_audit || [];
+                  const timeLabel = (value?: number) => value
+                    ? `${new Date(value * 1_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC" })} UTC`
+                    : "—";
+                  return <div className="activity-row" key={position.id || `${position.asset_symbol || "asset"}:${index}`}>
+                    <div className="activity-info">
+                      <strong>{position.asset_label || "Market"} · {position.status === "open" ? "cycle open" : "cycle settled"} · 1:1</strong>
+                      <small>{hops || "Three-leg route telemetry pending"} · {Number(position.execution_latency_ms || 0)} ms</small>
+                      <small>Gross {Number(position.gross_spread_percent || 0).toFixed(4)}% · Net spread {Number(position.net_spread_percent || 0).toFixed(4)}% · Fees {money(Number(position.fee_breakdown_usd?.kraken || 0) + Number(position.fee_breakdown_usd?.dex_pool || 0) + Number(position.fee_breakdown_usd?.funding_hedge || 0))} · MEV guard {money(Number(position.fee_breakdown_usd?.mev_guard || 0))} · Slippage {money(Number(position.fee_breakdown_usd?.slippage || 0))} · Gas {money(Number(position.fee_breakdown_usd?.gas || 0))}</small>
+                      <small>Modeled settlement: {Number.isFinite(pnl) ? `${pnl >= 0 ? "+" : "−"}${money(Math.abs(pnl))}` : "Pending settlement"} · Separate from wallet and ledger</small>
+                      {position.status === "closed" && (
+                        <details className="arbitrage-receipt">
+                          <summary>Execution receipt · {position.exit_reason === "user_close" ? "User close" : "Scheduled settlement"}</summary>
+                          <p>Route: {position.route_path?.join(" → ") || "—"}</p>
+                          <ol>{[
+                            ["Spread scan", position.leg_timestamps?.scanning_at],
+                            ["Route selection", position.leg_timestamps?.routing_at],
+                            ["CEX leg", position.leg_timestamps?.leg_1_at],
+                            ["DEX hop", position.leg_timestamps?.leg_2_at],
+                            ["Settlement", position.leg_timestamps?.settlement_at],
+                          ].map(([label, at], timestampIndex) => (
+                            <li key={`${String(label)}:${timestampIndex}`}>
+                              <strong>{String(label)}</strong>
+                              <span>{timeLabel(typeof at === "number" ? at : undefined)}</span>
+                            </li>
+                          ))}</ol>
+                          <ol>{timeline.map((item, stepIndex) => (
+                            <li key={`${item.state || "stage"}:${stepIndex}`}>
+                              <strong>{String(item.state || "Stage").replace(/_/g, " ")}</strong>
+                              <span>{timeLabel(item.at)}</span>
+                            </li>
+                          ))}</ol>
+                          <div>{audit.map((item, auditIndex) => (
+                            <p key={`${item.agent || "agent"}:${auditIndex}`}>
+                              <strong>{item.agent || "Sub-agent"}</strong> · {String(item.state || "Stage").replace(/_/g, " ")} · {timeLabel(item.timestamp)} · {item.status || "complete"}
+                            </p>
+                          ))}</div>
+                        </details>
+                      )}
+                    </div>
+                  </div>;
+                }) : <p>No Cross-Venue Arbitrage cycles have settled yet.</p>}
+              </div>
+            </GradientPanel>
+          )}
+          {!isClosing && selected.product !== "arbitrage" && (
             <GradientPanel className="compound-panel">
               <span className="eyebrow">COMPOUNDING</span>
               <div className="segment-control" role="radiogroup" aria-label="Compounding" onKeyDown={handleBotChoiceKeyDown}>
@@ -1270,7 +1598,7 @@ export function BotsWorkspace({
             />
           )}
           <div className="detail-actions">
-            {!isClosing && <>
+            {!isClosing && selected.product !== "arbitrage" && <>
               <div className="available-line bot-topup-available">
                 <span>FROM AVAILABLE BALANCE</span>
                 <strong>{money(availableBalance)}</strong>
@@ -1384,7 +1712,9 @@ export function BotsWorkspace({
             <AccessibleDialog label={`Close ${selected.name}`} onClose={() => setCloseReview(false)} dismissible={!isActionPending(`bot:${selected.id}:close`)}>
               <span className="eyebrow">FINAL REVIEW</span>
               <h2>Close {selected.name}?</h2>
-              <p>{isClosing
+              <p>{selected.product === "arbitrage"
+                ? "Closing stops future modeled cycles. Wait for any open cycle to settle, then retry; the original allocation returns to available balance and modeled P&L remains separate from wallet and ledger funds."
+                : isClosing
                 ? selected.product === "synthetic"
                   ? "Synthetic Auto is stopped. Close any remaining simulated positions in Synthetic, then finish closing here to return the remaining allocation."
                   : "No new Memecoin positions will open. Existing positions remain protected while the bot finishes closing them at executable market prices; the remaining allocation returns after settlement."
@@ -1404,6 +1734,7 @@ export function BotsWorkspace({
     );
   }
   const deployedCapital = displayBots.reduce((sum, bot) => sum + bot.capital_usd, 0);
+  const maxBotSlots = data.user.is_admin ? 3 : 2;
   return (
     <DeskLocalized>
     <div className="bots-screen">
@@ -1411,14 +1742,14 @@ export function BotsWorkspace({
         <div>
           <h2>
             Bot fleet{" "}
-            <small>{runningStrategies.length} active · {money(deployedCapital)} deployed · {displayBots.length} of 2 slots</small>
+            <small>{runningStrategies.length} active · {money(deployedCapital)} deployed · {displayBots.length} of {maxBotSlots} slots</small>
           </h2>
         </div>
         <div className="fleet-heading-actions">
           <button
             className="primary-action fleet-start-action"
             onClick={() => setView("create")}
-            disabled={displayBots.length >= 2}
+            disabled={displayBots.length >= maxBotSlots}
           >
             <Plus /> Start strategy
           </button>
@@ -1430,6 +1761,7 @@ export function BotsWorkspace({
             const status = bot.state === "awaiting_authorization" ? "activation pending" : bot.state.replace(/_/g, " ");
             const statusTone = bot.state === "running" ? "running" : "paused";
             const isSynthetic = bot.product === "synthetic";
+            const isArbitrage = bot.product === "arbitrage";
             const syntheticExecution = bot.state === "closing"
               ? "Closing simulation"
               : bot.state === "paused"
@@ -1448,7 +1780,7 @@ export function BotsWorkspace({
             const hasRecentSyntheticCustomerNet = recentSyntheticSettlements.length > 0
               && recentSyntheticNetAmounts.length === recentSyntheticSettlements.length;
             const latestSyntheticSettlement = isSynthetic ? data.synthetic?.recent_settlements?.[0] : undefined;
-            const latestMemecoinSettlement = !isSynthetic
+            const latestMemecoinSettlement = !isSynthetic && !isArbitrage
               ? data.memecoin?.recent_settlements?.find((position) => Number(position.bot_id) === Number(bot.id))
               : undefined;
             const latestMemecoinEngine = latestMemecoinSettlement
@@ -1461,12 +1793,16 @@ export function BotsWorkspace({
                 ? Number(latestMemecoinEngine.net_realized || 0) - Number(latestMemecoinEngine.fee_usd || 0)
                 : Number(latestMemecoinSettlement?.realized_pnl ?? 0);
             const recentMemecoinRuns = data.engine.filter((run) => Number(run.bot_id) === Number(bot.id));
-            const settledPnl = isSynthetic
+            const settledPnl = isArbitrage
+              ? 0
+              : isSynthetic
               ? realizedSynthetic
               : recentMemecoinRuns.length
                 ? recentMemecoinRuns.reduce((total, run) => total + Number(run.net_realized || 0) - Number(run.fee_usd || 0), 0)
                 : latestSettlementPnl;
-            const hasSettledPnl = isSynthetic
+            const hasSettledPnl = isArbitrage
+              ? false
+              : isSynthetic
               ? Boolean(latestSyntheticSettlement)
               : recentMemecoinRuns.length > 0 || Boolean(latestMemecoinSettlement);
             const rawSettlementMarket = latestSyntheticSettlement?.market || latestMemecoinSettlement?.symbol || "";
@@ -1482,7 +1818,7 @@ export function BotsWorkspace({
             const settlementDirection = latestSyntheticSettlement?.direction || latestMemecoinSettlement?.direction;
             const settlementReason = latestSyntheticSettlement?.close_reason || latestMemecoinSettlement?.close_reason;
             return (
-            <GradientPanel className={`fleet-bot-card reveal-card ${isSynthetic ? "fleet-synthetic-card" : "fleet-memecoin-card"}`} key={bot.id}>
+            <GradientPanel className={`fleet-bot-card reveal-card ${isSynthetic ? "fleet-synthetic-card" : isArbitrage ? "fleet-arbitrage-card" : "fleet-memecoin-card"}`} key={bot.id}>
               <div className="fleet-bot-head">
                 <div>
                   <div className="bot-title">
@@ -1500,17 +1836,19 @@ export function BotsWorkspace({
               </div>
               <div className="fleet-metrics">
                 <div>
-                  <span>{isSynthetic ? "EXECUTION" : "COMPOUND"}</span>
-                  <strong>{isSynthetic ? syntheticExecution : `${bot.compound_percent}%`}</strong>
+                  <span>{isArbitrage ? "EXECUTION" : isSynthetic ? "EXECUTION" : "COMPOUND"}</span>
+                  <strong>{isArbitrage ? "MODELED · 1:1" : isSynthetic ? syntheticExecution : `${bot.compound_percent}%`}</strong>
                 </div>
                 <div>
-                  <span>{isSynthetic ? "RECENT CUSTOMER NET" : "LATEST SETTLEMENT"}</span>
+                  <span>{isArbitrage ? "MARKET DATA" : isSynthetic ? "RECENT CUSTOMER NET" : "LATEST SETTLEMENT"}</span>
                   <strong className={isSynthetic
                     ? hasRecentSyntheticCustomerNet
                       ? recentSyntheticCustomerNet < 0 ? "down" : "up"
                       : ""
                     : statusTone === "running" ? "up" : "down"}>
-                    {isSynthetic
+                    {isArbitrage
+                      ? "Live scanner in detail"
+                      : isSynthetic
                       ? hasRecentSyntheticCustomerNet
                         ? `${recentSyntheticCustomerNet >= 0 ? "+" : "−"}${money(Math.abs(recentSyntheticCustomerNet))}`
                         : recentSyntheticSettlements.length ? "Net P&L unavailable" : "No settled positions"
@@ -1518,16 +1856,16 @@ export function BotsWorkspace({
                   </strong>
                 </div>
                 <div>
-                  <span>{isSynthetic ? "LATEST SETTLEMENT" : "RECENT CUSTOMER NET"}</span>
+                  <span>{isArbitrage ? "MODELED P&L" : isSynthetic ? "LATEST SETTLEMENT" : "RECENT CUSTOMER NET"}</span>
                   <strong className={latestSettlement ? (latestSettlementPnl >= 0 ? "up" : "down") : hasSettledPnl && settledPnl < 0 ? "down" : "up"}>
-                    {isSynthetic ? latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : "No settled positions" : hasSettledPnl ? `${settledPnl >= 0 ? "+" : "−"}${money(Math.abs(settledPnl))}` : "No settled positions"}
+                    {isArbitrage ? "Separate from wallet" : isSynthetic ? latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : "No settled positions" : hasSettledPnl ? `${settledPnl >= 0 ? "+" : "−"}${money(Math.abs(settledPnl))}` : "No settled positions"}
                   </strong>
                   {latestSettlement && <small>{formatSettlementExitReason(settlementReason, latestSettlementPnl)}</small>}
                 </div>
               </div>
               <div className="fleet-bot-actions">
                 <span className="compound-chip">
-                  {isSynthetic ? hasSettledPnl ? `${settledPnl >= 0 ? "ALL SETTLED P&L +" : "ALL SETTLED P&L −"}${money(Math.abs(settledPnl))}` : "NO SETTLED POSITIONS" : `COMPOUND ${bot.compound_percent}%`}
+                  {isArbitrage ? "MODELED RETURNS ONLY" : isSynthetic ? hasSettledPnl ? `${settledPnl >= 0 ? "ALL SETTLED P&L +" : "ALL SETTLED P&L −"}${money(Math.abs(settledPnl))}` : "NO SETTLED POSITIONS" : `COMPOUND ${bot.compound_percent}%`}
                 </span>
                 <button
                   className="small-action"
@@ -1545,7 +1883,7 @@ export function BotsWorkspace({
         </div>
       ) : (
         <>
-          <EmptyBots onLaunch={() => setView("create")} />
+          <EmptyBots onLaunch={() => setView("create")} isAdmin={data.user.is_admin} />
         </>
       )}
       {displayBots.some((bot) => bot.state === "paused") && (
