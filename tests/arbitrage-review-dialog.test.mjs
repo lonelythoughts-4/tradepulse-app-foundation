@@ -18,6 +18,10 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
     new URL("../components/workspaces/bots-workspace.tsx", import.meta.url),
     "utf8",
   );
+  const styles = await readFile(
+    new URL("../app/workspaces.css", import.meta.url),
+    "utf8",
+  );
 
   assert.match(workspace, /checked=\{arbitrageDisclosureAcknowledged\}/);
   assert.match(workspace, /disabled=\{isActionPending\("bot:create"\)\} onChange=\{\(event\) => setArbitrageDisclosureAcknowledged/);
@@ -25,6 +29,7 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
     workspace,
     /dismissible=\{product !== "arbitrage" && !isActionPending\("bot:create"\)\}/,
   );
+  assert.match(styles, /\.synthetic-review-heading \.modal-close\s*\{\s*position:\s*relative;/);
   assert.match(workspace, /setArbitrageDisclosureAcknowledged\(event\.target\.checked\)/);
   assert.match(
     workspace,
