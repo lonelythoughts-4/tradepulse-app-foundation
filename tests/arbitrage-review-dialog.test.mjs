@@ -37,7 +37,7 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
   );
   assert.match(workspace, /arbitrage_disclosure_acknowledged: arbitrageDisclosureAcknowledged/);
   assert.match(workspace, /<p>Trading fees, MEV protection, slippage, and gas are estimates\.<\/p>/);
-  assert.match(workspace, /I understand that this strategy uses modeled execution\./);
+  assert.match(workspace, /<span>I understand\.<\/span>/);
   assert.match(workspace, /Trading fees, MEV protection, slippage, and gas are estimates\./);
   assert.doesNotMatch(
     workspace,
