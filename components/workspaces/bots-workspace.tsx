@@ -158,7 +158,7 @@ function arbitrageRouteLegLabel(hop: { leg?: number; venue?: string }) {
   const venue = hop.venue || (hop.leg === 1 ? "CEX" : hop.leg === 2 ? "DEX" : "Funding Hedge");
   if (hop.leg === 1) return `Leg 1: ${venue} CEX route`;
   if (hop.leg === 2) return `Leg 2: ${venue} DEX pool route`;
-  return `Leg 3: ${venue} Funding Hedge & Atomic Settlement`;
+  return `Leg 3: ${venue}`;
 }
 
 function BotProductCard({ name, description, selected, onClick }: { name: string; description: string; selected?: boolean; onClick: () => void }) {
@@ -1578,7 +1578,18 @@ export function BotsWorkspace({
               <div className="support-ticket-list">
                 {arbitragePositions.length ? arbitragePositions.slice(0, 8).map((position, index) => {
                   const pnl = position.simulated_net_pnl_usd == null ? Number.NaN : Number(position.simulated_net_pnl_usd);
-                  const hops = (position.route_hops || []).map(arbitrageRouteLegLabel).join(" · ");
+                  const observedDexVenue = position.observed_dex_venue
+                    || position.observed_quote_path?.[1];
+                  const routePath = [...(position.route_path || [])];
+                  if (observedDexVenue && routePath.length > 1) {
+                    routePath[1] = observedDexVenue;
+                  }
+                  const hops = (position.route_hops || [])
+                    .map((hop) => hop.leg === 2 && observedDexVenue
+                      ? { ...hop, venue: observedDexVenue }
+                      : hop)
+                    .map(arbitrageRouteLegLabel)
+                    .join(" · ");
                   const timeline = position.execution_timeline || [];
                   const audit = position.agent_audit || [];
                   const receiptTimeline = arbitrageReceiptStages.map((stage, stepIndex) => {
@@ -1616,7 +1627,7 @@ export function BotsWorkspace({
                       {position.status === "closed" && (
                         <details className="arbitrage-receipt">
                           <summary>Execution receipt · {position.exit_reason === "user_close" ? "User close" : "Scheduled settlement"}</summary>
-                          <p>Route: {position.route_path?.join(" → ") || "—"}</p>
+                          <p>Route: {routePath.join(" → ") || "—"}</p>
                           {position.observed_quote_path?.length ? (
                             <p>Observed quotes: {position.observed_quote_path.join(" ↔ ")}</p>
                           ) : null}
