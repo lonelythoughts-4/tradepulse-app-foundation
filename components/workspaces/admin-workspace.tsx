@@ -48,6 +48,21 @@ type AutouserSchedule = {
   items: AutouserScheduleItem[];
 };
 
+type InvestorDirectoryRow = {
+  user_id: number;
+  name: string;
+  username: string;
+  balance: { available_usd: number; locked_usd: number; equity_usd: number };
+  total_deposited_usd: number;
+  deposit_count: number;
+  withdrawal_count: number;
+};
+
+type InvestorProfile = InvestorDirectoryRow & {
+  deposits: Array<{ id: number; asset?: string; chain?: string; amount_usd: number; status: string; created_at: number }>;
+  withdrawals: Array<{ id: string; asset?: string; chain?: string; amount_usd: number; status: string; created_at: number; updated_at?: number }>;
+};
+
 function autouserScheduleLabel(item: AutouserScheduleItem) {
   const labels: Record<string, string> = {
     deposit: "Simulated Testnet deposit",
@@ -310,6 +325,14 @@ export function AdminWorkspace({
   const autouserScheduleRefreshQueued = useRef(new Set<string>());
   const autouserScheduleForceServerTimes = useRef(new Set<string>());
   const [adminHelpOpen, setAdminHelpOpen] = useState(false);
+  const [investorDirectory, setInvestorDirectory] = useState<InvestorDirectoryRow[] | null>(null);
+  const [investorDirectoryStatus, setInvestorDirectoryStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
+  const [investorDirectoryPending, setInvestorDirectoryPending] = useState(false);
+  const [investorDirectoryError, setInvestorDirectoryError] = useState("");
+  const [investorFilter, setInvestorFilter] = useState("");
+  const [investorProfile, setInvestorProfile] = useState<InvestorProfile | null>(null);
+  const [investorProfileStatus, setInvestorProfileStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
+  const [investorProfilePending, setInvestorProfilePending] = useState(false);
   const [adminTicket, setAdminTicket] = useState<(AdminOverview["tickets"][number] & { messages?: Array<{ id: number; author_role: "user" | "admin"; body: string; created_at: number }> }) | null>(null);
   const [adminTicketReply, setAdminTicketReply] = useState("");
   const [ticketStatusOverrides, setTicketStatusOverrides] = useState<Record<string, string>>({});
@@ -373,6 +396,12 @@ export function AdminWorkspace({
   useEffect(() => {
     setWithdrawalReview(null);
     setWithdrawalError("");
+    setInvestorDirectory(null);
+    setInvestorDirectoryStatus(null);
+    setInvestorDirectoryError("");
+    setInvestorFilter("");
+    setInvestorProfile(null);
+    setInvestorProfileStatus(null);
   }, [environment]);
   const reviewWithdrawal = (row: AdminOverview["withdrawals"][number], action: "approve" | "reject" | "mark_paid") => {
     if (withdrawalSubmitting.current) return;
@@ -685,6 +714,38 @@ export function AdminWorkspace({
         delete next[actionKey];
         return next;
       });
+    }
+  };
+  const loadInvestorDirectory = async () => {
+    if (investorDirectoryPending || investorDirectory) return;
+    setInvestorDirectoryPending(true);
+    setInvestorDirectoryError("");
+    try {
+      const response = await request("/v1/admin/investors", {}, environment, 15_000);
+      setInvestorDirectory(Array.isArray(response.investors) ? response.investors : []);
+      setInvestorDirectoryStatus(response.status || null);
+    } catch (error) {
+      logDeskFailure("admin.investors", error);
+      setInvestorDirectoryError("The investor directory is temporarily unavailable. Close and reopen this section to retry.");
+    } finally {
+      setInvestorDirectoryPending(false);
+    }
+  };
+  const openInvestorProfile = async (row: InvestorDirectoryRow) => {
+    if (investorProfilePending) return;
+    setInvestorProfile({ ...row, deposits: [], withdrawals: [] });
+    setInvestorProfileStatus(null);
+    setInvestorProfilePending(true);
+    try {
+      const response = await request(`/v1/admin/investors/${row.user_id}`, {}, environment, 15_000);
+      setInvestorProfile(response.investor || null);
+      setInvestorProfileStatus(response.status || null);
+    } catch (error) {
+      logDeskFailure("admin.investor-profile", error);
+      setInvestorProfile(null);
+      onNotice("Investor history is temporarily unavailable.");
+    } finally {
+      setInvestorProfilePending(false);
     }
   };
   const closeAdminTicket = () => {
@@ -1533,6 +1594,32 @@ export function AdminWorkspace({
           }}>{isAdminActionPending(adminTicketReplyKey) ? "Sending…" : "Send reply"} <Send /></button>
         </>}
       </AccessibleDialog>}
+      {investorProfile && <AccessibleDialog
+        className="admin-investor-dialog"
+        label={`Investor history for ${investorProfile.name}`}
+        onClose={() => {
+          if (!investorProfilePending) {
+            setInvestorProfile(null);
+            setInvestorProfileStatus(null);
+          }
+        }}
+        dismissible={!investorProfilePending}
+      >
+        <div className="admin-investor-dialog-head">
+          <div><h3>{investorProfile.name}</h3><p>{investorProfile.username ? `@${investorProfile.username.replace(/^@/, "")}` : `Telegram ID ${investorProfile.user_id}`}</p></div>
+          <span>{investorProfileStatus?.updated_at ? `${investorProfileStatus.state === "stale" ? "Stale" : "Verified"} snapshot` : investorProfilePending ? "Loading…" : "Snapshot"}</span>
+        </div>
+        <div className="admin-investor-balance-grid">
+          <div><small>Available</small><strong>{money(investorProfile.balance.available_usd)}</strong></div>
+          <div><small>Locked</small><strong>{money(investorProfile.balance.locked_usd)}</strong></div>
+          <div><small>Balance</small><strong>{money(investorProfile.balance.equity_usd)}</strong></div>
+          <div><small>Total deposited</small><strong>{money(investorProfile.total_deposited_usd)}</strong></div>
+        </div>
+        {investorProfilePending ? <p role="status">Loading verified deposit and withdrawal history…</p> : <div className="admin-investor-history">
+          <section><h4>Deposit history</h4>{investorProfile.deposits.length ? investorProfile.deposits.map((item) => <div className="admin-investor-history-row" key={`deposit:${item.id}`}><div><strong>{money(item.amount_usd)}</strong><small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small></div><div><small>{new Date(item.created_at * 1000).toLocaleString()}</small><span>{item.status}</span></div></div>) : <p>No settled deposits in this environment.</p>}</section>
+          <section><h4>Withdrawal history</h4>{investorProfile.withdrawals.length ? investorProfile.withdrawals.map((item) => <div className="admin-investor-history-row" key={`withdrawal:${item.id}`}><div><strong>{money(item.amount_usd)}</strong><small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small></div><div><small>{new Date(item.created_at * 1000).toLocaleString()}</small><span>{item.status}</span></div></div>) : <p>No withdrawals in this environment.</p>}</section>
+        </div>}
+      </AccessibleDialog>}
       <div className="admin-head">
         <div>
           <h2>Operations desk</h2>
@@ -1599,6 +1686,48 @@ export function AdminWorkspace({
             <div className="admin-statistic"><span>Synthetic users</span><strong>{admin.user_metrics.synthetic.users}</strong><small>{money(admin.user_metrics.synthetic.amount_usd)} allocated</small></div>
           </div>
         )}
+      </details>
+      <details
+        className="admin-table admin-investor-directory"
+        aria-labelledby="admin-investor-directory-title"
+        onToggle={(event) => {
+          if (event.currentTarget.open) void loadInvestorDirectory();
+        }}
+      >
+        <summary className="signer-control-reserve-summary">
+          <div className="signer-control-header">
+            <div className="signer-control-title">
+              <h3 id="admin-investor-directory-title">Investor directory</h3>
+              <p>Read-only customer balances and settlement history from the Admin read model.</p>
+            </div>
+            <span className="signer-control-status">Expand</span>
+          </div>
+        </summary>
+        {investorDirectoryPending ? <p role="status">Loading the verified investor directory…</p> : investorDirectoryError ? <p role="status">{investorDirectoryError}</p> : investorDirectory ? <>
+          <div className="admin-investor-directory-meta" role="status" aria-live="polite">
+            <span>{investorDirectory.length} investors</span>
+            <span>{investorDirectoryStatus?.updated_at ? `${investorDirectoryStatus.state === "stale" ? "Stale" : "Verified"} · ${new Date(investorDirectoryStatus.updated_at * 1000).toLocaleString()}` : "Snapshot time unavailable"}</span>
+          </div>
+          <label className="admin-investor-filter">
+            Find an investor
+            <input value={investorFilter} onChange={(event) => setInvestorFilter(event.target.value)} placeholder="Name, @username, or Telegram ID" />
+          </label>
+          <div className="admin-investor-list" aria-live="polite">
+            {investorDirectory.filter((row) => {
+              const query = investorFilter.trim().toLowerCase();
+              return !query || `${row.name} ${row.username} ${row.user_id}`.toLowerCase().includes(query);
+            }).map((row) => <button className="admin-investor-row" key={row.user_id} onClick={() => void openInvestorProfile(row)} disabled={investorProfilePending}>
+              <span className="admin-investor-identity"><strong>{row.name}</strong><small>{row.username ? `@${row.username.replace(/^@/, "")}` : `ID ${row.user_id}`}</small></span>
+              <span className="admin-investor-value"><small>Balance</small><strong>{money(row.balance.equity_usd)}</strong></span>
+              <span className="admin-investor-value"><small>Deposited</small><strong>{money(row.total_deposited_usd)}</strong></span>
+              <span className="admin-investor-open">View history</span>
+            </button>)}
+            {!investorDirectory.filter((row) => {
+              const query = investorFilter.trim().toLowerCase();
+              return !query || `${row.name} ${row.username} ${row.user_id}`.toLowerCase().includes(query);
+            }).length && <p role="status">No investor matches that search.</p>}
+          </div>
+        </> : <p role="status">Open this section to load the verified investor directory.</p>}
       </details>
       <details className="admin-table signer-control" aria-labelledby="signer-control-title">
         <summary className="signer-control-reserve-summary">
