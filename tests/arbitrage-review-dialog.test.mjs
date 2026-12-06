@@ -36,7 +36,10 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
     /product === "arbitrage" && !arbitrageDisclosureAcknowledged/,
   );
   assert.match(workspace, /arbitrage_disclosure_acknowledged: arbitrageDisclosureAcknowledged/);
-  assert.match(workspace, /<p>Trading fees, MEV protection, slippage, and gas are estimates\.<\/p>/);
+  assert.match(
+    workspace,
+    /Simulated execution · 1:1 allocation · settled net results update TradeMemo wallet and bot balances\./,
+  );
   assert.match(workspace, /<span>I understand\.<\/span>/);
   assert.match(workspace, /Trading fees, MEV protection, slippage, and gas are estimates\./);
   assert.doesNotMatch(
@@ -45,6 +48,6 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
   );
   assert.doesNotMatch(
     workspace,
-    /Cross-Venue Arbitrage uses modeled multi-venue execution at 1:1 margin|Your USD allocation is reserved from available balance|Active bots follow the same shared daily market opportunities, route, timing|Results are for display only/,
+    /Cross-Venue Arbitrage uses modeled multi-venue execution at 1:1 margin|Your USD allocation is reserved from available balance|Results are for display only|Performance is display-only/,
   );
 });

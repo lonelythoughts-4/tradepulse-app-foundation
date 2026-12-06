@@ -58,9 +58,9 @@ type ArbitrageLifecycle = {
 };
 type ArbitrageSnapshot = {
   simulation_only?: boolean;
-  modeled_pnl_affects_wallet?: boolean;
+  settled_pnl_affects_wallet?: boolean;
   principal_reservation_affects_wallet?: boolean;
-  daily_pnl_is_schedule_simulated?: boolean;
+  daily_pnl_is_settled_account_result?: boolean;
   shared_schedule_id?: string;
   cycle_state?: string;
   agents?: Array<{ name?: string; status?: string }>;
@@ -104,6 +104,13 @@ type ArbitrageSnapshot = {
     fee_breakdown_usd?: { kraken?: number; dex_pool?: number; funding_hedge?: number; mev_guard?: number; slippage?: number; gas?: number };
     simulated_net_pnl_usd?: number | null;
     receipt_net_result_usd?: number | null;
+    wallet_settlement?: {
+      status?: string;
+      user_net_pnl_usd?: number;
+      net_realized_usd?: number;
+      performance_fee_usd?: number;
+      settled_at?: number;
+    };
     cycle_duration_seconds?: number;
     observed_dex_venue?: string;
     observed_quote_path?: string[];
@@ -130,7 +137,7 @@ type ArbitrageSnapshot = {
   }>;
   daily?: {
     settled_cycles?: number;
-    simulated_net_pnl_usd?: number;
+    settled_net_pnl_usd?: number;
     daily_target_percent?: number;
   };
 };
@@ -212,16 +219,10 @@ function CompoundSelectionDialog({
       ? "Split gains"
       : "Recompound gains";
   const effect = percent === 0
-    ? product === "arbitrage"
-      ? "Performance is display-only and never changes your available balance or ledger."
-      : "Net profit returns to your available balance."
+    ? "After fees, net profit returns to your available balance."
     : percent === 50
-      ? product === "arbitrage"
-        ? "Performance is display-only and never changes your balance, bot capital, or ledger."
-        : "Half of net profit returns to your balance; half stays in bot capital."
-      : product === "arbitrage"
-        ? "Performance is display-only and never changes your bot capital or ledger."
-        : "Net profit stays in bot capital.";
+      ? "Half of net profit returns to your balance; half stays in bot capital."
+      : "Net profit stays in bot capital.";
   return (
     <AccessibleDialog
       label={`${productLabel} compounding selection`}
@@ -1152,7 +1153,7 @@ export function BotsWorkspace({
           Minimum allocation is $20.00. Your allocation cannot exceed your
           available balance.
         </p>
-        {product !== "arbitrage" && <fieldset className="initial-compound-choice">
+        <fieldset className="initial-compound-choice">
           <legend>Profit handling</legend>
           <p>Choose where net realized profit goes after high-water-mark fees. You can change this later.</p>
           <div className="initial-compound-options" role="radiogroup" aria-label="Initial profit handling" onKeyDown={handleBotChoiceKeyDown}>
@@ -1174,7 +1175,7 @@ export function BotsWorkspace({
               </button>
             ))}
           </div>
-        </fieldset>}
+        </fieldset>
         {compoundFeedback?.context === "create" && (
           <CompoundSelectionDialog
             product={compoundFeedback.product}
@@ -1249,13 +1250,13 @@ export function BotsWorkspace({
                     {money(Math.max(0, data.wallet.available - Number(amount)))}
                   </b>
                 </span>
-                {product !== "arbitrage" && <span>COMPOUNDING <b>{initialCompoundPercent}%</b></span>}
+                <span>COMPOUNDING <b>{initialCompoundPercent}%</b></span>
                 {product === "memecoin" && <span>AUTO EXECUTION <b>ON AFTER CREATION</b></span>}
                 {product === "memecoin" && <span>TRADING CAPACITY <b>100% OF ALLOCATION, INCLUDING TOP-UPS</b></span>}
                 {product === "memecoin" && <span>TRENCH MODE <b>ON · CORE TOKENS INCLUDED</b></span>}
                 {product === "synthetic" && <span>AUTO EXECUTION <b>{data.environment === "mainnet" ? "ON AFTER CREATION" : "NOT AVAILABLE IN TESTNET"}</b></span>}
                 {product === "arbitrage" && <span>EXECUTION <b>100% ALLOCATION · 1:1</b></span>}
-                {product === "arbitrage" && <span>PERFORMANCE <b>DISPLAY ONLY · NO WALLET OR LEDGER EFFECT</b></span>}
+                {product === "arbitrage" && <span>SETTLEMENT <b>TRADEMEMO WALLET + BOT BALANCE</b></span>}
               </div>
               {product === "memecoin" && <>
                 <p>Future top-ups are included automatically.</p>
@@ -1272,7 +1273,7 @@ export function BotsWorkspace({
               </label>}
               {product === "synthetic" && data.environment === "mainnet" && <p>Future Synthetic top-ups are also available to Auto.</p>}
               {product === "arbitrage" && <>
-                <p>Trading fees, MEV protection, slippage, and gas are estimates.</p>
+                <p>Simulated execution · 1:1 allocation · settled net results update TradeMemo wallet and bot balances. Trading fees, MEV protection, slippage, and gas are estimates.</p>
                 <label className="toggle-row">
                   <span>I understand.</span>
                   <input type="checkbox" checked={arbitrageDisclosureAcknowledged} disabled={isActionPending("bot:create")} onChange={(event) => setArbitrageDisclosureAcknowledged(event.target.checked)} />
@@ -1389,8 +1390,8 @@ export function BotsWorkspace({
             <strong>{money(selected.capital_usd)}</strong>
           </GradientPanel>
           <GradientPanel>
-            <span>{selected.product === "arbitrage" ? "PERFORMANCE" : "COMPOUNDING"}</span>
-            <strong>{selected.product === "arbitrage" ? "DISPLAY ONLY" : `${selected.compound_percent}%`}</strong>
+            <span>PROFIT HANDLING</span>
+            <strong>{selected.compound_percent}%</strong>
           </GradientPanel>
           <GradientPanel>
             <span>HIGH-WATER MARK</span>
@@ -1504,7 +1505,7 @@ export function BotsWorkspace({
                   </span>
                 </div>
               </div>
-              <p>Active bots follow the same shared daily opportunities, route, and execution timestamps. Performance is display-only and never changes allocated principal, bot balance, wallet, or ledger. Trading fees, MEV protection, slippage, and gas are estimates.</p>
+              <p>Active bots follow the same shared daily opportunities, route, and execution timestamps. Allocation remains reserved as bot capital; settled net results update your TradeMemo wallet and bot balance. Profit handling controls where gains go after fees. Trading fees, MEV protection, slippage, and gas are estimates.</p>
               <div className="arbitrage-agent-strip" aria-label="Sub-agent activity">
                 {arbitrageAgents.map((agent) => (
                   <div className="arbitrage-agent" key={agent.name}>
@@ -1566,18 +1567,21 @@ export function BotsWorkspace({
                       : `${Number(activeLifecycle.indicative_live_spread_pnl_usd) >= 0 ? "+" : "−"}${money(Math.abs(Number(activeLifecycle.indicative_live_spread_pnl_usd)))}`}</b></span>
                   </div>
                   <p>{activeLifecycle.pnl_disclaimer || "Indicative market-spread estimate only."}</p>
-                  <p>All active bots settle this opportunity at the same scheduled time. The result is display-only and does not change allocated principal, bot balance, wallet, or ledger.</p>
+                  <p>All active bots settle this opportunity at the same scheduled time. Net results update the TradeMemo wallet and this bot's capital through the selected profit-handling setting.</p>
                 </section>
               )}
               <div className="fact-block">
                 <span>CYCLES <b>{Number(currentArbitrageSnapshot?.daily?.settled_cycles || 0)}</b></span>
                 <span>SHARED DAILY TARGET <b>{Number(currentArbitrageSnapshot?.daily?.daily_target_percent || 0) >= 0 ? "+" : "−"}{Math.abs(Number(currentArbitrageSnapshot?.daily?.daily_target_percent || 0)).toFixed(2)}%</b></span>
-                <span>P&amp;L · DISPLAY ONLY <b>{Number(currentArbitrageSnapshot?.daily?.simulated_net_pnl_usd || 0) >= 0 ? "+" : "−"}{money(Math.abs(Number(currentArbitrageSnapshot?.daily?.simulated_net_pnl_usd || 0)))}</b></span>
+                <span>TODAY&apos;S SETTLED P&amp;L <b>{Number(currentArbitrageSnapshot?.daily?.settled_net_pnl_usd || 0) >= 0 ? "+" : "−"}{money(Math.abs(Number(currentArbitrageSnapshot?.daily?.settled_net_pnl_usd || 0)))}</b></span>
                 <span>SHARED UTC SCHEDULE <b>{currentArbitrageSnapshot?.shared_schedule_id || "Loading"}</b></span>
               </div>
               <div className="support-ticket-list">
                 {arbitragePositions.length ? arbitragePositions.slice(0, 8).map((position, index) => {
-                  const pnl = position.simulated_net_pnl_usd == null ? Number.NaN : Number(position.simulated_net_pnl_usd);
+                  const pnl = position.receipt_net_result_usd == null
+                    ? position.simulated_net_pnl_usd == null ? Number.NaN : Number(position.simulated_net_pnl_usd)
+                    : Number(position.receipt_net_result_usd);
+                  const hasWalletSettlement = Boolean(position.wallet_settlement || position.receipt_net_result_usd != null);
                   const observedDexVenue = position.observed_dex_venue
                     || position.observed_quote_path?.[1];
                   const routePath = [...(position.route_path || [])];
@@ -1622,8 +1626,13 @@ export function BotsWorkspace({
                       <small>{hops || "Three-leg route telemetry pending"} · Cycle duration {cycleDuration}s</small>
                       <small>Gross spread {Number(position.gross_spread_percent || 0) >= 0 ? "+" : "−"}{Math.abs(Number(position.gross_spread_percent || 0)).toFixed(6)}% · Net spread {Number(position.net_spread_percent || 0) >= 0 ? "+" : "−"}{Math.abs(Number(position.net_spread_percent || 0)).toFixed(6)}% · Venue fees {arbitrageMoney(venueFees)} · MEV guard {arbitrageMoney(Number(position.fee_breakdown_usd?.mev_guard || 0))} · Slippage {arbitrageMoney(Number(position.fee_breakdown_usd?.slippage || 0))} · Gas {arbitrageMoney(Number(position.fee_breakdown_usd?.gas || 0))}</small>
                       <small>{position.status === "closed"
-                        ? `Display-only result ${Number.isFinite(result) ? `${result >= 0 ? "+" : "−"}${money(Math.abs(result))}` : "—"}`
+                        ? hasWalletSettlement
+                          ? `Settled net result ${Number.isFinite(result) ? `${result >= 0 ? "+" : "−"}${money(Math.abs(result))}` : "—"}`
+                          : "Earlier cycle · no TradeMemo settlement"
                         : "Scheduled result pending"}</small>
+                      {position.wallet_settlement?.performance_fee_usd !== undefined && (
+                        <small>Performance fee {arbitrageMoney(Number(position.wallet_settlement.performance_fee_usd))} · TradeMemo settlement confirmed</small>
+                      )}
                       {position.status === "closed" && (
                         <details className="arbitrage-receipt">
                           <summary>Execution receipt · {position.exit_reason === "user_close" ? "User close" : "Scheduled settlement"}</summary>
@@ -1645,10 +1654,9 @@ export function BotsWorkspace({
               </div>
             </GradientPanel>
           )}
-          {!isClosing && selected.product !== "arbitrage" && (
+          {!isClosing && (
             <GradientPanel className="compound-panel">
               <span className="eyebrow">PROFIT HANDLING · {selected.compound_percent}%</span>
-              {selected.product === "arbitrage" && <p>Performance is display-only and never changes wallet or ledger balances.</p>}
               <div className="segment-control" role="radiogroup" aria-label="Compounding" onKeyDown={handleBotChoiceKeyDown}>
                 {[0, 50, 100].map((percent) => (
                   <button
@@ -1797,7 +1805,7 @@ export function BotsWorkspace({
               <span className="eyebrow">FINAL REVIEW</span>
               <h2>Close {selected.name}?</h2>
               <p>{selected.product === "arbitrage"
-                ? "Closing stops future shared cycles. If a cycle is open, let it settle and retry. Display-only results do not affect your wallet, bot balance, or ledger. The reserved principal returns to available balance when the strategy closes."
+                ? "Closing stops future shared cycles. If a cycle is open, let it settle and retry. Settled results update your TradeMemo wallet and bot balance. The reserved principal returns to available balance when the strategy closes."
                 : isClosing
                 ? selected.product === "synthetic"
                   ? "Synthetic Auto is stopped. Close any remaining simulated positions in Synthetic, then finish closing here to return the remaining allocation."
@@ -1949,7 +1957,7 @@ export function BotsWorkspace({
               </div>
               <div className="fleet-bot-actions">
                 <span className="compound-chip">
-                  {isArbitrage ? "P&L · DISPLAY ONLY" : isSynthetic ? hasSettledPnl ? `${settledPnl >= 0 ? "ALL SETTLED P&L +" : "ALL SETTLED P&L −"}${money(Math.abs(settledPnl))}` : "NO SETTLED POSITIONS" : `COMPOUND ${bot.compound_percent}%`}
+                  {isArbitrage ? `COMPOUND ${bot.compound_percent}%` : isSynthetic ? hasSettledPnl ? `${settledPnl >= 0 ? "ALL SETTLED P&L +" : "ALL SETTLED P&L −"}${money(Math.abs(settledPnl))}` : "NO SETTLED POSITIONS" : `COMPOUND ${bot.compound_percent}%`}
                 </span>
                 <button
                   className="small-action"
