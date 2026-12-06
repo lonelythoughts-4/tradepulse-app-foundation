@@ -42,6 +42,9 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
   );
   assert.match(workspace, /<span>I understand\.<\/span>/);
   assert.match(workspace, /Trading fees, MEV protection, slippage, and gas are estimates\./);
+  assert.match(workspace, /arbitrageMoney\(Number\(position\.wallet_settlement\.performance_fee_usd\), 2\)/);
+  assert.match(workspace, /const observedQuotePath = routePath\.length > 1/);
+  assert.match(workspace, /Observed quotes: \{observedQuotePath\.join\(" ↔ "\)\}/);
   assert.doesNotMatch(
     workspace,
     /No exchange orders are submitted|Live spreads are observational|live CEX–DEX spread scanner|CEX vs\. DEX live spread matrix|OBSERVED KRAKEN AND DEX QUOTES/,

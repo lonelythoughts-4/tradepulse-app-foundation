@@ -251,13 +251,13 @@ type BotTopUpFeedback =
   | { kind: "below-minimum"; minimum: number; available: number }
   | { kind: "over-available"; available: number };
 
-function arbitrageMoney(value: number) {
+function arbitrageMoney(value: number, maximumFractionDigits = 6) {
   const amount = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: 2,
-    maximumFractionDigits: 6,
+    maximumFractionDigits,
   }).format(amount);
 }
 
@@ -1588,6 +1588,9 @@ export function BotsWorkspace({
                   if (observedDexVenue && routePath.length > 1) {
                     routePath[1] = observedDexVenue;
                   }
+                  const observedQuotePath = routePath.length > 1
+                    ? [routePath[0], observedDexVenue || routePath[1]]
+                    : position.observed_quote_path || [];
                   const hops = (position.route_hops || [])
                     .map((hop) => hop.leg === 2 && observedDexVenue
                       ? { ...hop, venue: observedDexVenue }
@@ -1631,14 +1634,14 @@ export function BotsWorkspace({
                           : "Earlier cycle · no TradeMemo settlement"
                         : "Scheduled result pending"}</small>
                       {position.wallet_settlement?.performance_fee_usd !== undefined && (
-                        <small>Performance fee {arbitrageMoney(Number(position.wallet_settlement.performance_fee_usd))} · TradeMemo settlement confirmed</small>
+                        <small>Performance fee {arbitrageMoney(Number(position.wallet_settlement.performance_fee_usd), 2)} · TradeMemo settlement confirmed</small>
                       )}
                       {position.status === "closed" && (
                         <details className="arbitrage-receipt">
                           <summary>Execution receipt · {position.exit_reason === "user_close" ? "User close" : "Scheduled settlement"}</summary>
                           <p>Route: {routePath.join(" → ") || "—"}</p>
-                          {position.observed_quote_path?.length ? (
-                            <p>Observed quotes: {position.observed_quote_path.join(" ↔ ")}</p>
+                          {observedQuotePath.length ? (
+                            <p>Observed quotes: {observedQuotePath.join(" ↔ ")}</p>
                           ) : null}
                           <ol aria-label="Five-step execution timeline">{receiptTimeline.map((item, stepIndex) => (
                             <li key={`${item.agent || "agent"}:${item.state || "stage"}:${stepIndex}`}>
