@@ -104,8 +104,10 @@ type ArbitrageSnapshot = {
     fee_breakdown_usd?: { kraken?: number; dex_pool?: number; funding_hedge?: number; mev_guard?: number; slippage?: number; gas?: number };
     simulated_net_pnl_usd?: number | null;
     receipt_net_result_usd?: number | null;
-    execution_latency_ms?: number;
-    route_hops?: Array<{ leg?: number; venue?: string; action?: string; status?: string }>;
+    cycle_duration_seconds?: number;
+    observed_dex_venue?: string;
+    observed_quote_path?: string[];
+    route_hops?: Array<{ leg?: number; venue?: string; action?: string; status?: string; quote_source?: string }>;
     route_path?: string[];
     expires_at?: number;
     close_after_seconds?: number;
@@ -132,6 +134,32 @@ type ArbitrageSnapshot = {
     daily_target_percent?: number;
   };
 };
+
+function arbitrageStepLabel(state?: string) {
+  switch (state) {
+    case "SCANNING": return "Spread scan";
+    case "ROUTING": return "Route selection";
+    case "LEG_1_CEX_FILL": return "CEX reference leg";
+    case "LEG_2_DEX_HOP": return "DEX pool reference";
+    case "SETTLED": return "Funding hedge and settlement";
+    default: return String(state || "Cycle step").replace(/_/g, " ");
+  }
+}
+
+const arbitrageReceiptStages = [
+  { agent: "SpreadScout", state: "SCANNING", timestampKey: "scanning_at" },
+  { agent: "PathOptimizer", state: "ROUTING", timestampKey: "routing_at" },
+  { agent: "ExecRelay", state: "LEG_1_CEX_FILL", timestampKey: "leg_1_at" },
+  { agent: "ExecRelay", state: "LEG_2_DEX_HOP", timestampKey: "leg_2_at" },
+  { agent: "MEVGuard", state: "SETTLED", timestampKey: "settlement_at" },
+] as const;
+
+function arbitrageRouteLegLabel(hop: { leg?: number; venue?: string }) {
+  const venue = hop.venue || (hop.leg === 1 ? "CEX" : hop.leg === 2 ? "DEX" : "Funding Hedge");
+  if (hop.leg === 1) return `Leg 1: ${venue} CEX route`;
+  if (hop.leg === 2) return `Leg 2: ${venue} DEX pool route`;
+  return `Leg 3: ${venue} Funding Hedge & Atomic Settlement`;
+}
 
 function BotProductCard({ name, description, selected, onClick }: { name: string; description: string; selected?: boolean; onClick: () => void }) {
   return <DeskLocalized><button className={`product-card ${selected ? "selected" : ""}`} onClick={onClick}><span><strong>{name}</strong><small>{description}</small></span><ChevronRight /></button></DeskLocalized>;
@@ -1300,9 +1328,23 @@ export function BotsWorkspace({
       const arbitragePositions = currentArbitrageSnapshot?.positions || [];
       const activeArbitragePosition = arbitragePositions.find((position) => position.status === "open");
       const activeLifecycle = activeArbitragePosition?.lifecycle;
+      const activeDurationValue = Number(
+        activeArbitragePosition?.cycle_duration_seconds
+        || activeArbitragePosition?.close_after_seconds
+        || 30,
+      );
+      const activeCycleDuration = Number.isFinite(activeDurationValue) && activeDurationValue > 0
+        ? Math.round(activeDurationValue)
+        : 30;
+      const activeCexVenue = activeArbitragePosition?.route_hops?.find((hop) => hop.leg === 1)?.venue
+        || activeArbitragePosition?.route_path?.[0]
+        || "CEX";
       const activeDexVenue = activeArbitragePosition?.route_hops?.find((hop) => hop.leg === 2)?.venue
         || activeArbitragePosition?.route_path?.[1]
         || "DEX";
+      const activeHedgeVenue = activeArbitragePosition?.route_hops?.find((hop) => hop.leg === 3)?.venue
+        || activeArbitragePosition?.route_path?.[2]
+        || "Funding Hedge";
       const snapshotTime = Number(currentArbitrageSnapshot?.updated_at || 0);
       const projectedElapsed = activeLifecycle && snapshotTime > 0
         ? Number(activeLifecycle.elapsed_seconds || 0) + Math.max(0, Math.floor(arbitrageClock / 1_000 - snapshotTime))
@@ -1310,7 +1352,7 @@ export function BotsWorkspace({
           ? Math.floor(arbitrageClock / 1_000) - Number(activeArbitragePosition.opened_at)
           : 0;
       const elapsedCycleSeconds = Math.max(0, Math.min(
-        Number(activeArbitragePosition?.close_after_seconds || 30),
+        activeCycleDuration,
         projectedElapsed,
       ));
       const arbitrageAgents = currentArbitrageSnapshot?.agents || [];
@@ -1501,9 +1543,9 @@ export function BotsWorkspace({
                   </div>
                   <ol className="arbitrage-stepper" aria-label="Modeled cycle progress">
                     {[
-                      { key: "leg1", label: "Leg 1: Kraken Spot Fill", complete: ["LEG_2_DEX_HOP", "SETTLED"].includes(activeLifecycle.state || ""), active: activeLifecycle.state === "LEG_1_CEX_FILL" },
-                      { key: "leg2", label: `Leg 2: ${activeDexVenue} DEX Pool Hop`, complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" },
-                      { key: "leg3", label: "Leg 3: Funding Hedge & Atomic Settlement", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" && Number(activeLifecycle.progress_percent || 0) >= 84 },
+                      { key: "leg1", label: `Leg 1: ${activeCexVenue} CEX route`, complete: ["LEG_2_DEX_HOP", "SETTLED"].includes(activeLifecycle.state || ""), active: activeLifecycle.state === "LEG_1_CEX_FILL" },
+                      { key: "leg2", label: `Leg 2: ${activeDexVenue} DEX pool route`, complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" },
+                      { key: "leg3", label: `Leg 3: ${activeHedgeVenue}`, complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" && Number(activeLifecycle.progress_percent || 0) >= 84 },
                       { key: "settlement", label: "Settlement", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "SETTLED" },
                     ].map((step) => (
                       <li
@@ -1517,8 +1559,8 @@ export function BotsWorkspace({
                     ))}
                   </ol>
                   <div className="arbitrage-live-metrics">
-                    <span>Elapsed <b>{elapsedCycleSeconds}s / {Number(activeArbitragePosition.close_after_seconds || 30)}s</b></span>
-                    <span>Execution latency <b>{Number(activeArbitragePosition.execution_latency_ms || 0)} ms</b></span>
+                    <span>Elapsed <b>{elapsedCycleSeconds}s / {activeCycleDuration}s</b></span>
+                    <span>Cycle duration <b>{activeCycleDuration}s</b></span>
                     <span>Indicative live net spread P&amp;L <b>{activeLifecycle.indicative_live_spread_pnl_usd == null
                       ? "Waiting for a fresh quote"
                       : `${Number(activeLifecycle.indicative_live_spread_pnl_usd) >= 0 ? "+" : "−"}${money(Math.abs(Number(activeLifecycle.indicative_live_spread_pnl_usd)))}`}</b></span>
@@ -1536,18 +1578,25 @@ export function BotsWorkspace({
               <div className="support-ticket-list">
                 {arbitragePositions.length ? arbitragePositions.slice(0, 8).map((position, index) => {
                   const pnl = position.simulated_net_pnl_usd == null ? Number.NaN : Number(position.simulated_net_pnl_usd);
-                  const hops = (position.route_hops || []).map((hop) => (
-                    hop.leg === 1
-                      ? "Leg 1: Kraken Spot Fill"
-                      : hop.leg === 2
-                        ? `Leg 2: ${hop.venue || "DEX"} DEX Pool Hop`
-                        : "Leg 3: Funding Hedge & Atomic Settlement"
-                  )).join(" · ");
+                  const hops = (position.route_hops || []).map(arbitrageRouteLegLabel).join(" · ");
                   const timeline = position.execution_timeline || [];
                   const audit = position.agent_audit || [];
-                  const positionDexVenue = position.route_hops?.find((hop) => hop.leg === 2)?.venue
-                    || position.route_path?.[1]
-                    || "DEX";
+                  const receiptTimeline = arbitrageReceiptStages.map((stage, stepIndex) => {
+                    const auditStep = audit[stepIndex];
+                    const timelineStep = timeline[stepIndex];
+                    return {
+                      agent: auditStep?.agent || timelineStep?.agent || stage.agent,
+                      state: auditStep?.state || timelineStep?.state || stage.state,
+                      at: auditStep?.timestamp ?? timelineStep?.at ?? position.leg_timestamps?.[stage.timestampKey],
+                      status: "complete",
+                    };
+                  });
+                  const durationValue = Number(
+                    position.cycle_duration_seconds || position.close_after_seconds || 30,
+                  );
+                  const cycleDuration = Number.isFinite(durationValue) && durationValue > 0
+                    ? Math.round(durationValue)
+                    : 30;
                   const result = position.receipt_net_result_usd == null
                     ? pnl
                     : Number(position.receipt_net_result_usd);
@@ -1559,7 +1608,7 @@ export function BotsWorkspace({
                   return <div className="activity-row" key={position.id || `${position.asset_symbol || "asset"}:${index}`}>
                     <div className="activity-info">
                       <strong>{position.asset_label || "Market"} · {position.status === "open" ? "cycle open" : "cycle settled"} · 1:1</strong>
-                      <small>{hops || "Three-leg route telemetry pending"} · {Number(position.execution_latency_ms || 0)} ms</small>
+                      <small>{hops || "Three-leg route telemetry pending"} · Cycle duration {cycleDuration}s</small>
                       <small>Gross modeled spread {Number(position.gross_spread_percent || 0) >= 0 ? "+" : "−"}{Math.abs(Number(position.gross_spread_percent || 0)).toFixed(6)}% · Net modeled spread {Number(position.net_spread_percent || 0) >= 0 ? "+" : "−"}{Math.abs(Number(position.net_spread_percent || 0)).toFixed(6)}% · Venue fees {arbitrageMoney(venueFees)} · MEV guard {arbitrageMoney(Number(position.fee_breakdown_usd?.mev_guard || 0))} · Slippage {arbitrageMoney(Number(position.fee_breakdown_usd?.slippage || 0))} · Gas {arbitrageMoney(Number(position.fee_breakdown_usd?.gas || 0))}</small>
                       <small>{position.status === "closed"
                         ? `Modeled result ${Number.isFinite(result) ? `${result >= 0 ? "+" : "−"}${money(Math.abs(result))}` : "—"}`
@@ -1567,30 +1616,16 @@ export function BotsWorkspace({
                       {position.status === "closed" && (
                         <details className="arbitrage-receipt">
                           <summary>Execution receipt · {position.exit_reason === "user_close" ? "User close" : "Scheduled settlement"}</summary>
-                          <p>Route: {position.route_path?.join(" → ") || "—"}</p>
-                          <ol>{[
-                            ["Spread scan", position.leg_timestamps?.scanning_at],
-                            ["Route selection", position.leg_timestamps?.routing_at],
-                            ["Leg 1: Kraken Spot Fill", position.leg_timestamps?.leg_1_at],
-                            [`Leg 2: ${positionDexVenue} DEX Pool Hop`, position.leg_timestamps?.leg_2_at],
-                            ["Leg 3: Funding Hedge & Atomic Settlement", position.leg_timestamps?.settlement_at],
-                          ].map(([label, at], timestampIndex) => (
-                            <li key={`${String(label)}:${timestampIndex}`}>
-                              <strong>{String(label)}</strong>
-                              <span>{timeLabel(typeof at === "number" ? at : undefined)}</span>
+                          <p>Modeled route: {position.route_path?.join(" → ") || "—"}</p>
+                          {position.observed_quote_path?.length ? (
+                            <p>Observed quotes: {position.observed_quote_path.join(" ↔ ")}</p>
+                          ) : null}
+                          <ol aria-label="Five-step modeled execution timeline">{receiptTimeline.map((item, stepIndex) => (
+                            <li key={`${item.agent || "agent"}:${item.state || "stage"}:${stepIndex}`}>
+                              <strong>{item.agent || "Sub-agent"} · {arbitrageStepLabel(item.state)}</strong>
+                              <span>{timeLabel(item.at)} · {item.status}</span>
                             </li>
                           ))}</ol>
-                          <ol>{timeline.map((item, stepIndex) => (
-                            <li key={`${item.state || "stage"}:${stepIndex}`}>
-                              <strong>{String(item.state || "Stage").replace(/_/g, " ")}</strong>
-                              <span>{timeLabel(item.at)}</span>
-                            </li>
-                          ))}</ol>
-                          <div>{audit.map((item, auditIndex) => (
-                            <p key={`${item.agent || "agent"}:${auditIndex}`}>
-                              <strong>{item.agent || "Sub-agent"}</strong> · {String(item.state || "Stage").replace(/_/g, " ")} · {timeLabel(item.timestamp)} · {item.status || "complete"}
-                            </p>
-                          ))}</div>
                         </details>
                       )}
                     </div>
