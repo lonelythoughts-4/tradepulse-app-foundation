@@ -33,6 +33,7 @@ export type WorkspaceDashboard = {
     capital_usd: number;
     hwm_usd?: number;
     compound_percent: number;
+    settled_cycles?: number;
     demo_trial?: number;
     demo_credit_only?: boolean;
     environment?: string;
