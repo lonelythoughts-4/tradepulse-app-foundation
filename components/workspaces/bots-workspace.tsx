@@ -1274,7 +1274,7 @@ export function BotsWorkspace({
               {product === "arbitrage" && <>
                 <p>Trading fees, MEV protection, slippage, and gas are estimates.</p>
                 <label className="toggle-row">
-                  <span>I understand that live spreads are observational and no exchange orders are submitted.</span>
+                  <span>I understand.</span>
                   <input type="checkbox" checked={arbitrageDisclosureAcknowledged} disabled={isActionPending("bot:create")} onChange={(event) => setArbitrageDisclosureAcknowledged(event.target.checked)} />
                   <i aria-hidden="true" />
                 </label>
@@ -1504,7 +1504,7 @@ export function BotsWorkspace({
                   </span>
                 </div>
               </div>
-              <p>Active bots follow the same shared daily opportunities, route, and execution timestamps. Live spreads are observational and no exchange orders are submitted. Performance is display-only and never changes allocated principal, bot balance, wallet, or ledger. Trading fees, MEV protection, slippage, and gas are estimates.</p>
+              <p>Active bots follow the same shared daily opportunities, route, and execution timestamps. Performance is display-only and never changes allocated principal, bot balance, wallet, or ledger. Trading fees, MEV protection, slippage, and gas are estimates.</p>
               <div className="arbitrage-agent-strip" aria-label="Sub-agent activity">
                 {arbitrageAgents.map((agent) => (
                   <div className="arbitrage-agent" key={agent.name}>
