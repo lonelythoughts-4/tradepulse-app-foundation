@@ -103,6 +103,7 @@ type ArbitrageSnapshot = {
     mev_guard_estimate_usd?: number;
     fee_breakdown_usd?: { kraken?: number; dex_pool?: number; funding_hedge?: number; mev_guard?: number; slippage?: number; gas?: number };
     simulated_net_pnl_usd?: number | null;
+    receipt_net_result_usd?: number | null;
     execution_latency_ms?: number;
     route_hops?: Array<{ leg?: number; venue?: string; action?: string; status?: string }>;
     route_path?: string[];
@@ -220,6 +221,16 @@ type BotTopUpFeedback =
   | { kind: "success"; amount: number; botName: string }
   | { kind: "below-minimum"; minimum: number; available: number }
   | { kind: "over-available"; available: number };
+
+function arbitrageMoney(value: number) {
+  const amount = Number.isFinite(value) ? value : 0;
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  }).format(amount);
+}
 
 function remainingTargetLabel(mark: number, target: number, direction: string) {
   const distance = direction.toLowerCase() === "short"
@@ -1289,6 +1300,9 @@ export function BotsWorkspace({
       const arbitragePositions = currentArbitrageSnapshot?.positions || [];
       const activeArbitragePosition = arbitragePositions.find((position) => position.status === "open");
       const activeLifecycle = activeArbitragePosition?.lifecycle;
+      const activeDexVenue = activeArbitragePosition?.route_hops?.find((hop) => hop.leg === 2)?.venue
+        || activeArbitragePosition?.route_path?.[1]
+        || "DEX";
       const snapshotTime = Number(currentArbitrageSnapshot?.updated_at || 0);
       const projectedElapsed = activeLifecycle && snapshotTime > 0
         ? Number(activeLifecycle.elapsed_seconds || 0) + Math.max(0, Math.floor(arbitrageClock / 1_000 - snapshotTime))
@@ -1469,7 +1483,7 @@ export function BotsWorkspace({
                       <strong>{market.asset_label || "Market"}{market.asset_symbol ? ` · ${market.asset_symbol}` : ""}</strong>
                       <small>{market.buy_venue || "Kraken Spot"} → {market.sell_venue || market.dex_venue || "DEX"} · {market.chain_label || "DEX"}</small>
                       <small>Liquidity {money(Number(market.liquidity_usd || 0))} · {market.status || "Quote status unknown"}{Number.isFinite(Number(market.dex_quote_age_seconds)) ? ` · DEX ${Number(market.dex_quote_age_seconds)}s old` : ""}</small>
-                      <small>Gross {Number.isFinite(gross) ? `${gross >= 0 ? "+" : ""}${gross.toFixed(4)}%` : "—"} · Fees {money(Number(market.kraken_fee_estimate_usd || 0) + Number(market.dex_fee_estimate_usd || 0) + Number(market.hedge_estimate_usd || 0) + Number(market.slippage_estimate_usd || 0))} · MEV guard {money(Number(market.mev_guard_estimate_usd || 0))} · Gas {money(Number(market.gas_estimate_usd || 0))} · Net {Number.isFinite(net) ? `${net >= 0 ? "+" : ""}${net.toFixed(4)}%` : "—"}{Number.isFinite(costs) ? ` · Total ${money(costs)}` : ""}</small>
+                      <small>Observed gross {Number.isFinite(gross) ? `${gross >= 0 ? "+" : ""}${gross.toFixed(4)}%` : "—"} · Venue fees {arbitrageMoney(Number(market.kraken_fee_estimate_usd || 0) + Number(market.dex_fee_estimate_usd || 0) + Number(market.hedge_estimate_usd || 0))} · MEV guard {arbitrageMoney(Number(market.mev_guard_estimate_usd || 0))} · Slippage {arbitrageMoney(Number(market.slippage_estimate_usd || 0))} · Gas {arbitrageMoney(Number(market.gas_estimate_usd || 0))} · Observed net {Number.isFinite(net) ? `${net >= 0 ? "+" : ""}${net.toFixed(4)}%` : "—"}{Number.isFinite(costs) ? ` · Total ${arbitrageMoney(costs)}` : ""}</small>
                     </div>
                   </div>;
                 }) : <p>{arbitrageSnapshotUnavailable ? "Market data could not be refreshed. The scanner will retry." : "Waiting for fresh Kraken and DEX quotes."}</p>}
@@ -1487,9 +1501,9 @@ export function BotsWorkspace({
                   </div>
                   <ol className="arbitrage-stepper" aria-label="Modeled cycle progress">
                     {[
-                      { key: "leg1", label: "Leg 1 · CEX execution", complete: ["LEG_2_DEX_HOP", "SETTLED"].includes(activeLifecycle.state || ""), active: activeLifecycle.state === "LEG_1_CEX_FILL" },
-                      { key: "leg2", label: "Leg 2 · DEX pool hop", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" },
-                      { key: "leg3", label: "Leg 3 · Funding Hedge", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" && Number(activeLifecycle.progress_percent || 0) >= 84 },
+                      { key: "leg1", label: "Leg 1: Kraken Spot Fill", complete: ["LEG_2_DEX_HOP", "SETTLED"].includes(activeLifecycle.state || ""), active: activeLifecycle.state === "LEG_1_CEX_FILL" },
+                      { key: "leg2", label: `Leg 2: ${activeDexVenue} DEX Pool Hop`, complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" },
+                      { key: "leg3", label: "Leg 3: Funding Hedge & Atomic Settlement", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "LEG_2_DEX_HOP" && Number(activeLifecycle.progress_percent || 0) >= 84 },
                       { key: "settlement", label: "Settlement", complete: activeLifecycle.state === "SETTLED", active: activeLifecycle.state === "SETTLED" },
                     ].map((step) => (
                       <li
@@ -1522,9 +1536,23 @@ export function BotsWorkspace({
               <div className="support-ticket-list">
                 {arbitragePositions.length ? arbitragePositions.slice(0, 8).map((position, index) => {
                   const pnl = position.simulated_net_pnl_usd == null ? Number.NaN : Number(position.simulated_net_pnl_usd);
-                  const hops = (position.route_hops || []).map((hop) => `Leg ${Number(hop.leg || 0)} ${hop.action || "route"} · ${hop.venue || "venue"} · ${hop.status || "modeled"}`).join(" | ");
+                  const hops = (position.route_hops || []).map((hop) => (
+                    hop.leg === 1
+                      ? "Leg 1: Kraken Spot Fill"
+                      : hop.leg === 2
+                        ? `Leg 2: ${hop.venue || "DEX"} DEX Pool Hop`
+                        : "Leg 3: Funding Hedge & Atomic Settlement"
+                  )).join(" · ");
                   const timeline = position.execution_timeline || [];
                   const audit = position.agent_audit || [];
+                  const positionDexVenue = position.route_hops?.find((hop) => hop.leg === 2)?.venue
+                    || position.route_path?.[1]
+                    || "DEX";
+                  const result = position.receipt_net_result_usd == null
+                    ? pnl
+                    : Number(position.receipt_net_result_usd);
+                  const venueFees = Number(position.fee_breakdown_usd?.kraken || 0)
+                    + Number(position.fee_breakdown_usd?.dex_pool || 0);
                   const timeLabel = (value?: number) => value
                     ? `${new Date(value * 1_000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC" })} UTC`
                     : "—";
@@ -1532,10 +1560,10 @@ export function BotsWorkspace({
                     <div className="activity-info">
                       <strong>{position.asset_label || "Market"} · {position.status === "open" ? "cycle open" : "cycle settled"} · 1:1</strong>
                       <small>{hops || "Three-leg route telemetry pending"} · {Number(position.execution_latency_ms || 0)} ms</small>
-                      <small>Gross {Number(position.gross_spread_percent || 0).toFixed(4)}% · Net spread {Number(position.net_spread_percent || 0).toFixed(4)}% · Fees {money(Number(position.fee_breakdown_usd?.kraken || 0) + Number(position.fee_breakdown_usd?.dex_pool || 0) + Number(position.fee_breakdown_usd?.funding_hedge || 0))} · MEV guard {money(Number(position.fee_breakdown_usd?.mev_guard || 0))} · Slippage {money(Number(position.fee_breakdown_usd?.slippage || 0))} · Gas {money(Number(position.fee_breakdown_usd?.gas || 0))}</small>
+                      <small>Gross modeled spread {Number(position.gross_spread_percent || 0) >= 0 ? "+" : "−"}{Math.abs(Number(position.gross_spread_percent || 0)).toFixed(6)}% · Net modeled spread {Number(position.net_spread_percent || 0) >= 0 ? "+" : "−"}{Math.abs(Number(position.net_spread_percent || 0)).toFixed(6)}% · Venue fees {arbitrageMoney(venueFees)} · MEV guard {arbitrageMoney(Number(position.fee_breakdown_usd?.mev_guard || 0))} · Slippage {arbitrageMoney(Number(position.fee_breakdown_usd?.slippage || 0))} · Gas {arbitrageMoney(Number(position.fee_breakdown_usd?.gas || 0))}</small>
                       <small>{position.status === "closed"
-                        ? `Modeled result ${Number.isFinite(pnl) ? `${pnl >= 0 ? "+" : "−"}${money(Math.abs(pnl))}` : "—"} · display only, no wallet or ledger effect`
-                        : "Scheduled modeled result pending · display only, no wallet or ledger effect"}</small>
+                        ? `Modeled result ${Number.isFinite(result) ? `${result >= 0 ? "+" : "−"}${money(Math.abs(result))}` : "—"}`
+                        : "Scheduled modeled result pending"}</small>
                       {position.status === "closed" && (
                         <details className="arbitrage-receipt">
                           <summary>Execution receipt · {position.exit_reason === "user_close" ? "User close" : "Scheduled settlement"}</summary>
@@ -1543,9 +1571,9 @@ export function BotsWorkspace({
                           <ol>{[
                             ["Spread scan", position.leg_timestamps?.scanning_at],
                             ["Route selection", position.leg_timestamps?.routing_at],
-                            ["CEX leg", position.leg_timestamps?.leg_1_at],
-                            ["DEX hop", position.leg_timestamps?.leg_2_at],
-                            ["Settlement", position.leg_timestamps?.settlement_at],
+                            ["Leg 1: Kraken Spot Fill", position.leg_timestamps?.leg_1_at],
+                            [`Leg 2: ${positionDexVenue} DEX Pool Hop`, position.leg_timestamps?.leg_2_at],
+                            ["Leg 3: Funding Hedge & Atomic Settlement", position.leg_timestamps?.settlement_at],
                           ].map(([label, at], timestampIndex) => (
                             <li key={`${String(label)}:${timestampIndex}`}>
                               <strong>{String(label)}</strong>

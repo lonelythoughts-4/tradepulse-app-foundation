@@ -1,8 +1,10 @@
 # Agent Instructions
 
-## Low-memory production builds
+## Production web deployment
 
-- Build only in the production web checkout with the installed Node/Next toolchain. Verify the repository root, origin, and `main` branch before deploying.
-- Keep `experimental.cpus: 1` in `next.config.mjs` and use `NODE_OPTIONS=--max-old-space-size=768 RAYON_NUM_THREADS=1 pnpm exec next build --webpack`.
-- If memory is still insufficient, first verify the canonical Vercel page and `/api/health` return HTTP 200. Stop only PM2 `tradepulse-web`, recheck available RAM and disk, and retry. Never stop bot/API/synthetic services or delete `.next` blindly.
-- Restart `tradepulse-web` only after a successful build, then verify PM2 status and its local health endpoint. Do not use a local build as deployment evidence.
+- Unless the user explicitly says otherwise, commit and deploy completed fixes using the documented production workflow; do not leave finished updates local. Preserve unrelated work, and stop before deployment if a required regression gate or verification fails.
+- The canonical production domain is `https://www.tradememo.space` (including `www`). Verify the page and `/api/health` at that domain. Do not use `tradepulse.app`; it is not the user's domain. If the canonical domain is unavailable, report the failure and do not substitute another hostname without explicit direction.
+- **Vercel owns the canonical production web build and serves the TradePulse web app.** Deploy web changes by committing and pushing `main`, then verify the Vercel deployment and its `/api/health` proxy.
+- Do not run a server-side `next build`, and do not start, stop, pause, or restart PM2 `tradepulse-web`, for a normal Vercel deployment. The server web process is an optional fallback, not a release requirement.
+- Never disrupt the bot, API, signer, deposit worker, synthetic engine, or tunnels to free resources for a web build. A server-hosted fallback build or its PM2 process may be changed only when the user explicitly requests that fallback.
+- Verify the repository root, origin, and `main` branch before deploying. Do not treat a local or server-side build as the source of truth for Vercel deployment readiness.
