@@ -329,6 +329,10 @@ export function AdminWorkspace({
   const [investorDirectoryStatus, setInvestorDirectoryStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
   const [investorDirectoryPending, setInvestorDirectoryPending] = useState(false);
   const [investorDirectoryError, setInvestorDirectoryError] = useState("");
+  const [investorDirectoryOpen, setInvestorDirectoryOpen] = useState(false);
+  const investorDirectorySubmitting = useRef(false);
+  const investorDirectoryRequestId = useRef(0);
+  const investorDirectoryLoadRef = useRef<() => Promise<void>>(async () => {});
   const [investorFilter, setInvestorFilter] = useState("");
   const [investorProfile, setInvestorProfile] = useState<InvestorProfile | null>(null);
   const [investorProfileStatus, setInvestorProfileStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
@@ -721,20 +725,52 @@ export function AdminWorkspace({
     }
   };
   const loadInvestorDirectory = async () => {
-    if (investorDirectoryPending || investorDirectory) return;
-    setInvestorDirectoryPending(true);
+    if (investorDirectorySubmitting.current) return;
+    investorDirectorySubmitting.current = true;
+    const requestId = ++investorDirectoryRequestId.current;
+    setInvestorDirectoryPending(investorDirectory === null);
     setInvestorDirectoryError("");
     try {
       const response = await request("/v1/admin/investors", {}, environment, 15_000);
+      if (requestId !== investorDirectoryRequestId.current) return;
       setInvestorDirectory(Array.isArray(response.investors) ? response.investors : []);
       setInvestorDirectoryStatus(response.status || null);
     } catch (error) {
+      if (requestId !== investorDirectoryRequestId.current) return;
       logDeskFailure("admin.investors", error);
-      setInvestorDirectoryError("The investor directory is temporarily unavailable. Close and reopen this section to retry.");
+      setInvestorDirectoryError(
+        investorDirectory === null
+          ? "The investor directory is temporarily unavailable. It will retry while this section remains open."
+          : "Refresh failed; showing the last verified investor directory.",
+      );
+      if (investorDirectoryStatus) {
+        setInvestorDirectoryStatus({ ...investorDirectoryStatus, state: "stale" });
+      }
     } finally {
-      setInvestorDirectoryPending(false);
+      if (requestId === investorDirectoryRequestId.current) {
+        investorDirectorySubmitting.current = false;
+        setInvestorDirectoryPending(false);
+      }
     }
   };
+  investorDirectoryLoadRef.current = loadInvestorDirectory;
+  useEffect(() => {
+    if (!investorDirectoryOpen) return;
+    void investorDirectoryLoadRef.current();
+    const refresh = () => {
+      if (document.visibilityState === "visible") {
+        void investorDirectoryLoadRef.current();
+      }
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      investorDirectoryRequestId.current += 1;
+      investorDirectorySubmitting.current = false;
+    };
+  }, [environment, investorDirectoryOpen]);
   const openInvestorProfile = async (row: InvestorDirectoryRow) => {
     if (investorProfilePending) return;
     setInvestorProfile({ ...row, deposits: [], withdrawals: [] });
@@ -1695,7 +1731,8 @@ export function AdminWorkspace({
         className="admin-table admin-investor-directory"
         aria-labelledby="admin-investor-directory-title"
         onToggle={(event) => {
-          if (event.currentTarget.open) void loadInvestorDirectory();
+          setInvestorDirectoryOpen(event.currentTarget.open);
+          if (event.currentTarget.open) void investorDirectoryLoadRef.current();
         }}
       >
         <summary className="signer-control-reserve-summary">
@@ -1707,10 +1744,11 @@ export function AdminWorkspace({
             <span className="signer-control-status">Expand</span>
           </div>
         </summary>
-        {investorDirectoryPending ? <p role="status">Loading the verified investor directory…</p> : investorDirectoryError ? <p role="status">{investorDirectoryError}</p> : investorDirectory ? <>
+        {investorDirectoryPending && !investorDirectory ? <p role="status">Loading the verified investor directory…</p> : investorDirectory ? <>
           <div className="admin-investor-directory-meta" role="status" aria-live="polite">
             <span>{investorDirectory.length} investors</span>
             <span>{investorDirectoryStatus?.updated_at ? `${investorDirectoryStatus.state === "stale" ? "Stale" : "Verified"} · ${new Date(investorDirectoryStatus.updated_at * 1000).toLocaleString()}` : "Snapshot time unavailable"}</span>
+            {investorDirectoryError && <span>{investorDirectoryError}</span>}
           </div>
           <label className="admin-investor-filter">
             Find an investor
@@ -1731,7 +1769,7 @@ export function AdminWorkspace({
               return !query || `${row.name} ${row.username} ${row.user_id}`.toLowerCase().includes(query);
             }).length && <p role="status">No investor matches that search.</p>}
           </div>
-        </> : <p role="status">Open this section to load the verified investor directory.</p>}
+        </> : investorDirectoryError ? <p role="status">{investorDirectoryError}</p> : <p role="status">Open this section to load the verified investor directory.</p>}
       </details>
       <details className="admin-table signer-control" aria-labelledby="signer-control-title">
         <summary className="signer-control-reserve-summary">
