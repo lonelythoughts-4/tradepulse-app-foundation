@@ -170,6 +170,30 @@ test("shows realized product P&L on dashboard bot cards and retains workspace de
   );
 });
 
+test("dashboard identifies Arbitrage bots and counts the admin-only slot", async () => {
+  const shell = await readFile(
+    new URL("../components/tradepulse-shell.tsx", import.meta.url),
+    "utf8",
+  );
+  const statStart = shell.indexOf("function StatChips");
+  const statEnd = shell.indexOf("\nfunction Activity", statStart);
+  const statChips = shell.slice(statStart, statEnd);
+  const mappingStart = shell.indexOf("const visualBots: Bot[]");
+  const mappingEnd = shell.indexOf("\n  const visualModel", mappingStart);
+  const botMapping = shell.slice(mappingStart, mappingEnd);
+
+  assert.ok(statStart >= 0 && statEnd > statStart);
+  assert.ok(mappingStart >= 0 && mappingEnd > mappingStart);
+  assert.match(statChips, /slotLimit = 2/);
+  assert.match(statChips, /String\(slotLimit\)\.padStart\(2, "0"\)/);
+  assert.match(shell, /slotLimit=\{model\?\.isAdmin \? 3 : 2\}/);
+  assert.match(botMapping, /bot\.product === "arbitrage"\s*\?\s*"Cross-Venue Arbitrage"/);
+  assert.match(
+    botMapping,
+    /bot\.product === "synthetic"\s*\?\s*data\.synthetic\?\.pnl_summary\?\.last_24h_usd[\s\S]*?: null/,
+  );
+});
+
 test("referral copy falls back when native clipboard access is unavailable", async () => {
   const shell = await readFile(
     new URL("../components/tradepulse-shell.tsx", import.meta.url),

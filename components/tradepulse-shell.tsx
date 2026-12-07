@@ -944,6 +944,7 @@ type VisualDeskModel = {
     tank_capacity: number;
   };
   tier: string;
+  isAdmin: boolean;
   alerts: number;
   ledger: Array<{
     id?: number;
@@ -1189,10 +1190,12 @@ function StatChips({
   fleet = bots,
   tier = "Pro",
   alerts = 3,
+  slotLimit = 2,
 }: {
   fleet?: Bot[];
   tier?: string;
   alerts?: number;
+  slotLimit?: number;
 }) {
   const running = fleet.filter((bot) => bot.state === "running").length;
   const paused = fleet.filter((bot) => bot.state === "paused").length;
@@ -1204,7 +1207,7 @@ function StatChips({
         ["PAUSED", String(paused).padStart(2, "0")],
         ["ALERTS", String(alerts).padStart(2, "0")],
         ["TIER", tier.toUpperCase()],
-        ["SLOTS", `${String(fleet.length).padStart(2, "0")} / 02`],
+        ["SLOTS", `${String(fleet.length).padStart(2, "0")} / ${String(slotLimit).padStart(2, "0")}`],
       ].map(([label, value]) => (
         <div className="stat-chip" key={label}>
           <span>{label}</span>
@@ -2757,7 +2760,12 @@ export function Dashboard({
     <DeskLocalized>
     <div className="dashboard-grid">
       <BalanceHero wallet={model?.wallet} />
-      <StatChips fleet={bots} tier={model?.tier} alerts={model?.alerts} />
+      <StatChips
+        fleet={bots}
+        tier={model?.tier}
+        alerts={model?.alerts}
+        slotLimit={model?.isAdmin ? 3 : 2}
+      />
       <section className="bots-section reveal-card">
         <div className="section-heading">
           <div>
@@ -7892,14 +7900,22 @@ function LiveTradePulse() {
   const unreadNoticeCount = noticeCenter.unread;
   const visualBots: Bot[] = data.bots.filter((bot) => !bot.demo_trial && !bot.demo_credit_only).map((bot) => ({
     id: bot.id,
-    name: bot.product === "memecoin" ? "Memecoin" : "Synthetic Indices",
+    name: bot.product === "arbitrage"
+      ? "Cross-Venue Arbitrage"
+      : bot.product === "synthetic"
+        ? "Synthetic Indices"
+        : bot.product === "memecoin"
+          ? "Memecoin"
+          : bot.name,
     allocation: money(bot.capital_usd),
     equity: money(bot.capital_usd),
     percent: 0,
     gain: "",
     pnl24h: bot.product === "memecoin"
       ? data.memecoin?.pnl_summary?.last_24h_usd ?? null
-      : data.synthetic?.pnl_summary?.last_24h_usd ?? null,
+      : bot.product === "synthetic"
+        ? data.synthetic?.pnl_summary?.last_24h_usd ?? null
+        : null,
     state: bot.state === "paused" ? "paused" : "running",
     compound: `COMPOUND ${bot.compound_percent}%`,
     truth: {
@@ -7910,6 +7926,7 @@ function LiveTradePulse() {
   const visualModel: VisualDeskModel = {
     wallet: data.wallet,
     tier: data.user.tier,
+    isAdmin: data.user.is_admin,
     alerts: data.alerts.length,
     ledger: data.ledger,
   };
