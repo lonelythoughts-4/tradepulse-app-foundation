@@ -414,7 +414,11 @@ export function AdminWorkspace({
       ? status === "pending_admin_release"
       : action === "reject"
         ? status === "pending_admin_release" || status === "approved"
-        : environment === "mainnet" && (status === "pending_admin_release" || status === "approved");
+        : environment === "mainnet" && (
+            status === "pending_admin_release" ||
+            status === "approved" ||
+            status === "failed_manual_review"
+          );
   const withdrawalReviewCurrent = Boolean(withdrawalReview && reviewedWithdrawal &&
     withdrawalReview.environment === environment && canReviewWithdrawal(reviewedWithdrawal.status, withdrawalReview.action) &&
     (["user_id", "amount_usd", "asset", "chain", "address"] as const).every((key) => reviewedWithdrawal[key] === withdrawalReview.row[key]));
