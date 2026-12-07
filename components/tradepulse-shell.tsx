@@ -1045,6 +1045,7 @@ type Bot = {
   percent: number;
   gain: string;
   pnl24h?: number | null;
+  pnlLabel?: string;
   state: BotState;
   compound: string;
   truth?: {
@@ -1171,7 +1172,7 @@ function BotCard({
           )}
           {factual && (
             <div className="bot-equity">
-              <span>24H NET P&amp;L</span>
+              <span>{bot.pnlLabel || "24H NET P&amp;L"}</span>
               <strong className={pnlTone}>{pnlLabel}</strong>
             </div>
           )}
@@ -4732,6 +4733,7 @@ export type LiveDashboard = {
     state: string;
     capital_usd: number;
     compound_percent: number;
+    arbitrage_daily_net_pnl_usd?: number | null;
     demo_trial?: number;
     demo_credit_only?: boolean;
     environment?: string;
@@ -7911,11 +7913,14 @@ function LiveTradePulse() {
     equity: money(bot.capital_usd),
     percent: 0,
     gain: "",
-    pnl24h: bot.product === "memecoin"
-      ? data.memecoin?.pnl_summary?.last_24h_usd ?? null
-      : bot.product === "synthetic"
-        ? data.synthetic?.pnl_summary?.last_24h_usd ?? null
-        : null,
+    pnl24h: bot.product === "arbitrage"
+      ? bot.arbitrage_daily_net_pnl_usd ?? null
+      : bot.product === "memecoin"
+        ? data.memecoin?.pnl_summary?.last_24h_usd ?? null
+        : bot.product === "synthetic"
+          ? data.synthetic?.pnl_summary?.last_24h_usd ?? null
+          : null,
+    pnlLabel: bot.product === "arbitrage" ? "UTC-DAY NET P&L" : undefined,
     state: bot.state === "paused" ? "paused" : "running",
     compound: `COMPOUND ${bot.compound_percent}%`,
     truth: {

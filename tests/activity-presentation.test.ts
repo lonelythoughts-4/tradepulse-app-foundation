@@ -190,6 +190,11 @@ test("dashboard identifies Arbitrage bots and counts the admin-only slot", async
   assert.match(botMapping, /bot\.product === "arbitrage"\s*\?\s*"Cross-Venue Arbitrage"/);
   assert.match(
     botMapping,
+    /bot\.product === "arbitrage"\s*\?\s*bot\.arbitrage_daily_net_pnl_usd \?\? null/,
+  );
+  assert.match(botMapping, /pnlLabel: bot\.product === "arbitrage" \? "UTC-DAY NET P&L"/);
+  assert.match(
+    botMapping,
     /bot\.product === "synthetic"\s*\?\s*data\.synthetic\?\.pnl_summary\?\.last_24h_usd[\s\S]*?: null/,
   );
 });
