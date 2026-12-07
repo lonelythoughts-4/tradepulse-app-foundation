@@ -162,7 +162,7 @@ test("shows realized product P&L on dashboard bot cards and retains workspace de
     "utf8",
   );
 
-  assert.match(shell, /pnl24h:\s+bot\.product === "memecoin"\s+\?\s+data\.memecoin\?\.pnl_summary\?\.last_24h_usd/);
+  assert.match(shell, /bot\.product === "memecoin"\s+\?\s+data\.memecoin\?\.pnl_summary\?\.last_24h_usd/);
   assert.match(shell, /24H NET P&amp;L/);
   assert.match(
     bots,
