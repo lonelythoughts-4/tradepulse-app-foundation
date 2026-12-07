@@ -251,7 +251,7 @@ type BotTopUpFeedback =
   | { kind: "below-minimum"; minimum: number; available: number }
   | { kind: "over-available"; available: number };
 
-function arbitrageMoney(value: number, maximumFractionDigits = 6) {
+function arbitrageMoney(value: number, maximumFractionDigits = 2) {
   const amount = Number.isFinite(value) ? value : 0;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
