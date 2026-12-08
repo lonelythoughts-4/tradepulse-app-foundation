@@ -285,6 +285,7 @@ function WalletWorkspaceBody({
   const [withdrawChain, setWithdrawChain] = useState("ERC20");
   const [withdrawAddress, setWithdrawAddress] = useState("");
   const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [withdrawFeeSource, setWithdrawFeeSource] = useState<"deduct_from_withdrawal" | "charge_from_available" | "">("");
   const [withdrawCode, setWithdrawCode] = useState("");
   const [reviewWithdrawal, setReviewWithdrawal] = useState(false);
   const [withdrawalError, setWithdrawalError] = useState("");
@@ -464,6 +465,7 @@ function WalletWorkspaceBody({
     setIntent(null);
     setReviewWithdrawal(false);
     setSubmittedWithdrawal(null);
+    setWithdrawFeeSource("");
   };
   const isEvmAddress = (value: string) => /^0x[a-fA-F0-9]{40}$/.test(value);
   const isSolanaAddress = (value: string) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
@@ -583,6 +585,7 @@ function WalletWorkspaceBody({
       address: withdrawAddress,
       amount: Number(withdrawAmount),
       security_code: withdrawCode,
+      fee_source: withdrawFeeSource,
     };
     const fingerprint = JSON.stringify([
       environment,
@@ -590,6 +593,7 @@ function WalletWorkspaceBody({
       withdrawalPayload.chain,
       withdrawalPayload.address,
       withdrawalPayload.amount,
+      withdrawalPayload.fee_source,
     ]);
     const idempotencyKey = getIdempotencyKeyForPayload(
       withdrawalIdempotencyKeys.current,
@@ -604,8 +608,8 @@ function WalletWorkspaceBody({
       }, environment);
       onWalletUpdate({
         wallet: result.wallet || {
-          available: Math.max(0, data.wallet.available - withdrawalPayload.amount),
-          locked: data.wallet.locked + withdrawalPayload.amount,
+          available: Math.max(0, data.wallet.available - Number(result.withdrawal?.total_debit_usd || withdrawalPayload.amount)),
+          locked: data.wallet.locked + Number(result.withdrawal?.total_debit_usd || withdrawalPayload.amount),
         },
         withdrawal: result.withdrawal || {
           id: String(result.withdrawal_id || `pending-${Date.now()}`),
@@ -624,10 +628,11 @@ function WalletWorkspaceBody({
       setSubmittedWithdrawal({
         asset: withdrawalPayload.asset,
         chain: withdrawalPayload.chain,
-        amount: withdrawalPayload.amount,
+        amount: Number(result.withdrawal?.payout_amount_usd || result.withdrawal?.amount_usd || withdrawalPayload.amount),
       });
       setWithdrawAddress("");
       setWithdrawAmount("");
+      setWithdrawFeeSource("");
       setWithdrawCode("");
       withdrawalIdempotencyKeys.current.delete(fingerprint);
       setReviewWithdrawal(false);
@@ -1204,6 +1209,15 @@ function WalletWorkspaceBody({
               {t("Only available wallet balance can be withdrawn. Check every destination character before continuing.")}
             </small>
           </div>
+          {(withdrawalError || (!withdrawFeeSource && withdrawAmount) || (withdrawFeeSource === "deduct_from_withdrawal" && Number(withdrawAmount) > 0 && Number(withdrawAmount) - Math.round(Number(withdrawAmount) * 10) / 100 < 20) || (withdrawFeeSource === "charge_from_available" && Number(withdrawAmount) >= 20 && Number(withdrawAmount) * 1.1 > data.wallet.available)) && (
+            <p className="security-feedback" role="alert">
+              {withdrawalError || (!withdrawFeeSource
+                ? t("Choose how the 10% withdrawal fee will be charged before reviewing this request.")
+                : withdrawFeeSource === "deduct_from_withdrawal" && Number(withdrawAmount) - Math.round(Number(withdrawAmount) * 10) / 100 < 20
+                  ? t("After the 10% fee, the recipient must receive at least $20.00. Enter at least $22.22.")
+                  : t("This payout plus its 10% fee needs {amount} available.", { amount: money(Number(withdrawAmount) * 1.1) }))}
+            </p>
+          )}
           <label className="amount-field">
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <PaymentMark asset={withdrawAsset} compact />{" "}
@@ -1245,6 +1259,17 @@ function WalletWorkspaceBody({
               autoComplete="off"
             />
           </label>
+          <div className="compound-panel" role="group" aria-label={t("Withdrawal fee source")}>
+            <span className="field-caption">{t("10% WITHDRAWAL FEE · CHOOSE FOR THIS REQUEST")}</span>
+            <div className="compound-options">
+              <button type="button" className={withdrawFeeSource === "deduct_from_withdrawal" ? "active" : ""} onClick={() => setWithdrawFeeSource("deduct_from_withdrawal")}>
+                {t("Deduct from withdrawal")}
+              </button>
+              <button type="button" className={withdrawFeeSource === "charge_from_available" ? "active" : ""} onClick={() => setWithdrawFeeSource("charge_from_available")}>
+                {t("Charge from available balance")}
+              </button>
+            </div>
+          </div>
           {data.whitelist.filter((route) => route.chain === withdrawChain)
             .length > 0 && (
             <div className="saved-destinations">
@@ -1300,6 +1325,9 @@ function WalletWorkspaceBody({
               !isWithdrawalAddress(withdrawAddress) ||
               Number(withdrawAmount) <= 0 ||
               Number(withdrawAmount) > data.wallet.available ||
+              !withdrawFeeSource ||
+              (withdrawFeeSource === "deduct_from_withdrawal" && Number(withdrawAmount) - Math.round(Number(withdrawAmount) * 10) / 100 < 20) ||
+              (withdrawFeeSource === "charge_from_available" && (Number(withdrawAmount) < 20 || Number(withdrawAmount) * 1.1 > data.wallet.available)) ||
               withdrawCode.length !== 6
             }
             onClick={() => { setWithdrawalError(""); setReviewWithdrawal(true); }}
@@ -1319,6 +1347,9 @@ function WalletWorkspaceBody({
                 </span>
                 <code>{withdrawAddress}</code>
                 <span>{t("AMOUNT / {amount}", { amount: money(Number(withdrawAmount)) })}</span>
+                {withdrawFeeSource === "deduct_from_withdrawal"
+                  ? <span>{t("FEE / {fee} · RECIPIENT / {payout}", { fee: money(Math.round(Number(withdrawAmount) * 10) / 100), payout: money(Number(withdrawAmount) - Math.round(Number(withdrawAmount) * 10) / 100) })}</span>
+                  : <span>{t("FEE / {fee} · TOTAL WALLET DEBIT / {total}", { fee: money(Math.round(Number(withdrawAmount) * 10) / 100), total: money(Number(withdrawAmount) + Math.round(Number(withdrawAmount) * 10) / 100) })}</span>}
               </div>
               <p>
                 {t("Withdrawal requests are reviewed before release. Confirm only when the address and network are correct.")}
@@ -1560,7 +1591,7 @@ function WalletWorkspaceBody({
           <strong>{t("Deposits")}</strong>
           <ChevronRight />
         </button>
-        <button onClick={() => setView("withdraw")}>
+        <button onClick={() => { setWithdrawFeeSource(""); setWithdrawalError(""); setView("withdraw"); }}>
           <span>
             <Send />
           </span>
