@@ -9,14 +9,15 @@ import type { LiveDashboard } from "../tradepulse-shell";
 import { reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
 import { contractReasonLabel, contractTypeLabel, normaliseManualContractType } from "../../lib/synthetic-contract-terms";
 import { liveNetPnlLabel } from "../../lib/synthetic-position-pnl";
+import { syntheticMarketFromSearch, SYNTHETIC_MARKETS, type SyntheticMarket } from "../../lib/synthetic-market";
 import { syntheticQuoteStatus } from "../../lib/synthetic-quote-status";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
 import { logDeskFailure } from "../../lib/desk-api";
 import { useResourcePoller } from "./use-resource-poller";
 import { ChevronRight, ProductPnlSummary, type ProductPnlSummaryData } from "./shared-ui";
 
-export const SYNTHETIC_MARKETS = ["SYN-10", "SYN-25", "SYN-50", "SYN-75", "SYN-100"] as const;
-type Market = (typeof SYNTHETIC_MARKETS)[number];
+export { SYNTHETIC_MARKETS };
+type Market = SyntheticMarket;
 type Signal = { id: string; market: string; direction: string; reference_price: number; expires_at: number };
 type Snapshot = { market: string; partial?: boolean; history_available?: boolean; history_stale?: boolean; positions_stale?: boolean; positions_available?: boolean; latest: { market?: string; price?: number; reference?: number; sequence?: number; timestamp?: number; created_at?: number }; ticks: Array<{ market?: string; sequence?: number; price?: number; reference?: number; timestamp?: number; created_at?: number }>; positions: Array<{ id: string; market: string; direction: string; margin_usd: number; status: string; clearing_type?: string; spread_charged_usd?: number; tier_fee_usd?: number; user_net_unrealized_pnl_usd?: number; signal_id?: string; contract_type?: string; contract_expires_at?: number; maximum_loss_percent?: number; manual_stop_loss_percent?: number; contract_reason?: string }>; execution?: { auto_allocation_usd?: number | null; auto_available_usd?: number | null; auto_locked_usd?: number | null; manual_available_usd?: number | null; auto_margin_usd?: number | null; capacity_refresh_required?: boolean; daily_outcome?: "win" | "loss" | null; daily_goal_percent?: number | null; daily_goal_usd?: number | null; daily_settled_net_pnl_usd?: number; daily_open_net_pnl_usd?: number; daily_net_pnl_usd?: number; daily_loss_target_usd?: number | null; daily_loss_target_reached?: boolean; daily_safety_guard_reached?: boolean; daily_schedule_complete?: boolean; daily_execution_locked?: boolean; daily_lock_reason?: string | null; daily_goal_reached?: boolean }; auto_activity?: Array<{ timestamp: number; event_type: string; reason?: string; market?: string }>; settings?: Record<string, string>; allocation?: { available_usd: number; auto_allocation_usd?: number | null; manual_allocation_usd?: number | null; auto_available_usd?: number | null; manual_available_usd?: number | null } };
 type SyntheticQuote = { market: string; latest: Snapshot["latest"]; ticks: Snapshot["ticks"]; history_available?: boolean; history_stale?: boolean; received_at: number; server_updated_at: number };
@@ -189,6 +190,23 @@ export function SyntheticSettlementList({ settlements, titleId = "synthetic-sett
 export function SyntheticWorkspace({ account, environment, marketChart: MarketChart, onDashboardPatch, onNotice, onPickStrategy, request, reload, store }: SyntheticWorkspaceProps) {
   const [market, setMarket] = useState<Market>("SYN-25");
   const marketRef = useRef(market);
+  useEffect(() => {
+    const linkedMarket = syntheticMarketFromSearch(window.location.search);
+    if (linkedMarket) {
+      marketRef.current = linkedMarket;
+      setMarket(linkedMarket);
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("tm_market")) {
+      params.delete("tm_market");
+      const query = params.toString();
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+      );
+    }
+  }, []);
   const resourceKey = syntheticResourceKey(environment, market);
   const snapshots = useDeskSelector(store, selectSnapshots);
   const storedSnapshot = snapshots?.[resourceKey] ?? null;

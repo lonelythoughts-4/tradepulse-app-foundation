@@ -6825,8 +6825,14 @@ type DeskTab = (typeof deskTabs)[number];
 
 function deskTabFromHash(): DeskTab | null {
   if (typeof window === "undefined") return null;
-  const value = decodeURIComponent(window.location.hash.replace(/^#/, "")).trim().toLowerCase();
-  return deskTabs.find((tab) => tab.toLowerCase() === value) || null;
+  const hashValue = decodeURIComponent(window.location.hash.replace(/^#/, ""))
+    .split(/[?&]/, 1)[0]
+    .trim()
+    .toLowerCase();
+  const hashTab = deskTabs.find((tab) => tab.toLowerCase() === hashValue);
+  if (hashTab) return hashTab;
+  const requestedTab = new URLSearchParams(window.location.search).get("tm_tab")?.trim().toLowerCase();
+  return deskTabs.find((tab) => tab.toLowerCase() === requestedTab) || null;
 }
 
 function LiveTradePulse() {
@@ -6963,7 +6969,19 @@ function LiveTradePulse() {
         return;
       }
       const next = deskTabFromHash();
-      if (next) setTab(next);
+      if (next) {
+        setTab(next);
+        const params = new URLSearchParams(window.location.search);
+        if (params.has("tm_tab")) {
+          params.delete("tm_tab");
+          const query = params.toString();
+          window.history.replaceState(
+            window.history.state,
+            "",
+            `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+          );
+        }
+      }
     };
     applyHash();
     window.addEventListener("hashchange", applyHash);
