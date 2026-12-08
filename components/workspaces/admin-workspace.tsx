@@ -235,6 +235,8 @@ export function AdminWorkspace({
   const fundingFormRevision = useRef(0);
   const [settingKey, setSettingKey] = useState("deposit_min_usd");
   const [settingValue, setSettingValue] = useState("");
+  const [depositBonusDraft, setDepositBonusDraft] = useState("0");
+  const activeDepositBonus = admin.settings.find((setting) => setting.key === "deposit_bonus_percentage")?.value || "0";
   const [broadcast, setBroadcast] = useState("");
   const [confirm, setConfirm] = useState("");
   const [broadcastScope, setBroadcastScope] = useState<"all" | "user" | "channel" | "group">("all");
@@ -407,6 +409,9 @@ export function AdminWorkspace({
     setInvestorProfile(null);
     setInvestorProfileStatus(null);
   }, [environment]);
+  useEffect(() => {
+    setDepositBonusDraft(activeDepositBonus);
+  }, [activeDepositBonus]);
   const reviewWithdrawal = (row: AdminOverview["withdrawals"][number], action: "approve" | "reject" | "mark_paid") => {
     if (withdrawalSubmitting.current) return;
     setWithdrawalError("");
@@ -692,6 +697,7 @@ export function AdminWorkspace({
   const canSendBroadcast = Boolean(broadcast.trim()) && !broadcastPending && (!broadcastNeedsTarget || validBroadcastTarget) && (broadcastScope !== "all" || broadcastConfirmed);
   const isAdminActionPending = (key: string) => Boolean(pendingAdminActions[key]);
   const liveDeskEnabled = admin.settings.find((setting) => setting.key === "live_desk_enabled")?.value !== "false";
+  const validDepositBonus = /^(?:0|[1-9]\d?)(?:\.\d{1,2})?|100(?:\.0{1,2})?$/.test(depositBonusDraft.trim());
   const post = async (
     path: string,
     body: object,
@@ -2565,6 +2571,59 @@ export function AdminWorkspace({
                 : liveDeskEnabled ? "Hide Live Desk tab" : "Show Live Desk tab"}
             </button>
           </div>
+        </GradientPanel>
+        <GradientPanel className="admin-table deposit-bonus-control">
+          <span className="eyebrow">2328 MAINNET PAYMENTS</span>
+          <h2>Deposit bonus</h2>
+          <p>Applies immediately to future confirmed 2328 mainnet payments. It increases the available balance only; the customer’s deposit card and history continue to show the payment they made.</p>
+          <div className="admin-row">
+            <div>
+              <strong>Active bonus</strong>
+              <small className="mono">{activeDepositBonus}%</small>
+            </div>
+          </div>
+          <label className="amount-field" htmlFor="deposit-bonus-percentage">Deposit bonus percentage</label>
+          <div className="deposit-bonus-fields">
+            <input
+              id="deposit-bonus-percentage"
+              value={depositBonusDraft}
+              inputMode="decimal"
+              min="0"
+              max="100"
+              step="0.01"
+              aria-describedby="deposit-bonus-help"
+              onChange={(event) => setDepositBonusDraft(event.target.value)}
+            />
+            <span aria-hidden="true">%</span>
+          </div>
+          <input
+            className="deposit-bonus-slider"
+            type="range"
+            min="0"
+            max="100"
+            step="0.01"
+            value={Number.isFinite(Number(depositBonusDraft)) ? Math.min(100, Math.max(0, Number(depositBonusDraft))) : 0}
+            aria-label="Deposit bonus percentage slider"
+            onChange={(event) => setDepositBonusDraft(event.target.value)}
+          />
+          <small id="deposit-bonus-help" className="form-help">0–100%, with up to two decimal places. Existing deposits never change.</small>
+          <button
+            className="primary-action"
+            disabled={!validDepositBonus || isAdminActionPending("deposit-bonus:save")}
+            aria-busy={isAdminActionPending("deposit-bonus:save")}
+            onClick={() => void post(
+              "/v1/admin/settings",
+              { key: "deposit_bonus_percentage", value: depositBonusDraft.trim() },
+              "Deposit bonus saved.",
+              "deposit-bonus:save",
+              (response) => {
+                if (typeof response.value === "string") setDepositBonusDraft(response.value);
+              },
+              true,
+            )}
+          >
+            {isAdminActionPending("deposit-bonus:save") ? "Saving bonus…" : "Save deposit bonus"}
+          </button>
         </GradientPanel>
         <GradientPanel className="admin-table">
           <span className="eyebrow">SETTINGS EDITOR</span>
