@@ -1335,7 +1335,6 @@ export function ActivityDetailDialog({ entry, onClose }: { entry: LiveDashboard[
       {detail && !isFee && <span>TRADING COSTS <b>{money(detail.exchange_fees + detail.slippage)}</b></span>}
       {detail && isFee && <span>RELATED NET RESULT <b className={detail.net_realized >= 0 ? "up" : "down"}>{detail.net_realized >= 0 ? "+" : ""}{money(detail.net_realized)}</b></span>}
     </div>
-    {!position && !isNonFinancial && <p>This settlement record does not include a market-level execution record.</p>}
     <button className="ghost-action" type="button" onClick={onClose}>Close</button>
   </AccessibleDialog></DeskLocalized>;
 }
