@@ -181,6 +181,13 @@ export function describeActivity(entry: ActivityRecord): ActivityPresentation {
         status,
       };
     }
+    if (strategyName.toLowerCase().includes("arbitrage")) {
+      return {
+        title: strategyName,
+        summary: outcome === "settlement" ? "Trade settled" : `Trade ${outcome}`,
+        status,
+      };
+    }
     return { title, summary: `${strategyName} result posted to your wallet balance`, status };
   }
   if (isSimulatedEvent(kind)) {

@@ -74,6 +74,20 @@ test("describes Synthetic activity with its market and settlement outcome", () =
   assert.equal(activity.summary, "Take profit");
 });
 
+test("keeps an Arbitrage wallet settlement concise without repeating its strategy name", () => {
+  const activity = describeActivity({
+    kind: "trading_profit",
+    status: "settled",
+    trade_detail: { bot_name: "Cross-Venue Arbitrage" },
+  });
+
+  assert.deepEqual(activity, {
+    title: "Cross-Venue Arbitrage",
+    summary: "Trade profit",
+    status: "Settled",
+  });
+});
+
 test("describes a withdrawal hold with its customer consequence", () => {
   const activity = describeActivity({
     kind: "withdraw",
