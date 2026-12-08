@@ -1261,11 +1261,11 @@ function WalletWorkspaceBody({
           </label>
           <div className="compound-panel" role="group" aria-label={t("Withdrawal fee source")}>
             <span className="field-caption">{t("10% WITHDRAWAL FEE · CHOOSE FOR THIS REQUEST")}</span>
-            <div className="compound-options">
-              <button type="button" className={withdrawFeeSource === "deduct_from_withdrawal" ? "active" : ""} onClick={() => setWithdrawFeeSource("deduct_from_withdrawal")}>
+            <div className="withdrawal-fee-options" role="group" aria-label={t("How to charge the withdrawal fee")}>
+              <button type="button" className={withdrawFeeSource === "deduct_from_withdrawal" ? "active" : ""} aria-pressed={withdrawFeeSource === "deduct_from_withdrawal"} onClick={() => { setWithdrawFeeSource("deduct_from_withdrawal"); setWithdrawalError(""); }}>
                 {t("Deduct from withdrawal")}
               </button>
-              <button type="button" className={withdrawFeeSource === "charge_from_available" ? "active" : ""} onClick={() => setWithdrawFeeSource("charge_from_available")}>
+              <button type="button" className={withdrawFeeSource === "charge_from_available" ? "active" : ""} aria-pressed={withdrawFeeSource === "charge_from_available"} onClick={() => { setWithdrawFeeSource("charge_from_available"); setWithdrawalError(""); }}>
                 {t("Charge from available balance")}
               </button>
             </div>

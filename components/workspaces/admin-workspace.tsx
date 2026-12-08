@@ -453,7 +453,13 @@ export function AdminWorkspace({
       scheduleReconcile();
     } catch (error) {
       logDeskFailure("admin.withdrawal-review", error);
-      setWithdrawalError(error instanceof Error && error.message ? error.message : "The withdrawal could not be updated.");
+      setWithdrawalError(
+        error instanceof DeskApiError && error.responseMessage
+          ? error.responseMessage
+          : error instanceof Error && error.message
+            ? error.message
+            : "The withdrawal could not be updated. Check its current status before trying again.",
+      );
       scheduleReconcile();
     } finally {
       withdrawalSubmitting.current = false;
