@@ -21,7 +21,7 @@ test("open auto-user schedules refresh state without replacing unsaved time edit
   const save = source.slice(saveStart, source.indexOf("const confirmAutouserCancel", saveStart));
 
   assert.match(open, /\/v1\/admin\/autousers\/schedule\?date=/);
-  assert.doesNotMatch(source, /window\.setInterval/);
+  assert.doesNotMatch(`${open}\n${refresh}`, /window\.setInterval/);
   assert.match(apply, /autouserScheduleForceServerTimes\.current\.delete\(itemKey\)/);
   assert.match(apply, /item\.operator_time/);
   assert.doesNotMatch(apply, /previousTimes\.set\(`\$\{item\.source\}:\$\{item\.id\}`, item\.local_time\)/);

@@ -63,7 +63,7 @@ test("wallet actions use readable labels and route choices have distinct, equal-
   );
 
   assert.match(wallet, /t\("Withdraw"\)/);
-  assert.match(wallet, /t\("Transaction history"\)/);
+  assert.match(wallet, /t\("History"\)/);
   assert.doesNotMatch(wallet, /t\("WITHDRAW"\)/);
   assert.doesNotMatch(wallet, /t\("WALLET \/ HISTORY"\)/);
   assert.match(wallet, /t\("Use existing address on \{network\}"/);
