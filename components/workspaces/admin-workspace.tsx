@@ -1787,8 +1787,40 @@ export function AdminWorkspace({
           <div><small>Total deposited</small><strong>{money(investorProfile.total_deposited_usd)}</strong></div>
         </div>
         {investorProfilePending ? <p role="status">Loading verified deposit and withdrawal history…</p> : <div className="admin-investor-history">
-          <section><h4>Deposit history</h4><AdminScrollableList label="Investor deposit history" emptyMessage="No settled deposits in this environment.">{investorProfile.deposits.map((item) => <div className="admin-investor-history-row" key={`deposit:${item.id}`}><div><strong>{money(item.amount_usd)}</strong><small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small></div><div><small>{new Date(item.created_at * 1000).toLocaleString()}</small><span>{item.status}</span></div>)}</AdminScrollableList></section>
-          <section><h4>Withdrawal history</h4><AdminScrollableList label="Investor withdrawal history" emptyMessage="No withdrawals in this environment.">{investorProfile.withdrawals.map((item) => <div className="admin-investor-history-row" key={`withdrawal:${item.id}`}><div><strong>{money(item.amount_usd)}</strong><small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small></div><div><small>{new Date(item.created_at * 1000).toLocaleString()}</small><span>{item.status}</span></div>)}</AdminScrollableList></section>
+          <section>
+            <h4>Deposit history</h4>
+            <AdminScrollableList label="Investor deposit history" emptyMessage="No settled deposits in this environment.">
+              {investorProfile.deposits.map((item) => (
+                <div className="admin-investor-history-row" key={`deposit:${item.id}`}>
+                  <div>
+                    <strong>{money(item.amount_usd)}</strong>
+                    <small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small>
+                  </div>
+                  <div>
+                    <small>{new Date(item.created_at * 1000).toLocaleString()}</small>
+                    <span>{item.status}</span>
+                  </div>
+                </div>
+              ))}
+            </AdminScrollableList>
+          </section>
+          <section>
+            <h4>Withdrawal history</h4>
+            <AdminScrollableList label="Investor withdrawal history" emptyMessage="No withdrawals in this environment.">
+              {investorProfile.withdrawals.map((item) => (
+                <div className="admin-investor-history-row" key={`withdrawal:${item.id}`}>
+                  <div>
+                    <strong>{money(item.amount_usd)}</strong>
+                    <small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small>
+                  </div>
+                  <div>
+                    <small>{new Date(item.created_at * 1000).toLocaleString()}</small>
+                    <span>{item.status}</span>
+                  </div>
+                </div>
+              ))}
+            </AdminScrollableList>
+          </section>
         </div>}
       </AccessibleDialog>}
       <div className="admin-head">
