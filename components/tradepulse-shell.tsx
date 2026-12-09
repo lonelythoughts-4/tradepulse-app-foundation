@@ -7563,20 +7563,33 @@ function LiveTradePulse() {
       || document.visibilityState !== "visible"
     ) return;
     let active = true;
+    let inFlight = false;
     const controller = new AbortController();
     const selectedAtRequest = webEnvironment;
     setAdminLoadError("");
-    request<LiveTradePulseAdmin>("/v1/admin/overview", { signal: controller.signal }, selectedAtRequest, 45_000)
-      .then((overview) => {
-        if (active && shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) setAdmin(overview);
-      })
-      .catch(() => {
-        if (!active || !shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) return;
-        setAdminLoadError("unavailable");
-        setNotice("");
-      });
+    const refresh = () => {
+      if (!active || inFlight) return;
+      inFlight = true;
+      request<LiveTradePulseAdmin>("/v1/admin/overview", { signal: controller.signal }, selectedAtRequest, 45_000)
+        .then((overview) => {
+          if (!active || !shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) return;
+          setAdmin(overview);
+          setAdminLoadError("");
+        })
+        .catch(() => {
+          if (!active || !shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) return;
+          setAdminLoadError("unavailable");
+          setNotice("");
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 5 * 60 * 1000);
     return () => {
       active = false;
+      window.clearInterval(timer);
       controller.abort();
     };
   }, [tab, data?.user.is_admin, webEnvironment, isDocumentVisible]);
@@ -8392,6 +8405,7 @@ function LiveTradePulse() {
           {tab === "Admin" && admin && (
             <>
               {admin.stale && <p role="status">Showing the last verified operations data while the next refresh is checked.</p>}
+              {adminLoadError && <p role="status">Admin overview refresh failed; showing the last loaded data.</p>}
               <AdminWorkspace
                 admin={admin}
                 environment={webEnvironment}

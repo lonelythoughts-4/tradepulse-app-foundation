@@ -11,6 +11,7 @@ const admin = fs.readFileSync(path.join(root, "components", "workspaces", "admin
 const wallet = fs.readFileSync(path.join(root, "components", "workspaces", "wallet-workspace.tsx"), "utf8");
 const shell = fs.readFileSync(path.join(root, "components", "tradepulse-shell.tsx"), "utf8");
 const styles = fs.readFileSync(path.join(root, "app", "globals.css"), "utf8");
+const activationStyles = fs.readFileSync(path.join(root, "app", "activation.css"), "utf8");
 
 test("Help directs general support questions to the administrator on Telegram", () => {
   assert.match(help, /import \{[\s\S]*?\bSend\b[\s\S]*?\} from "\.\/shared-ui"/);
@@ -56,6 +57,23 @@ test("admin overview outages keep a neutral retry path without exposing error de
   assert.match(shell, /adminLoadError \? \([\s\S]*?Operations data could not be loaded\.[\s\S]*?Try again/);
   assert.match(retryAction, /catch \{\s*if \(shouldApplyEnvironmentProjection[\s\S]*?setAdminLoadError\("unavailable"\);/);
   assert.doesNotMatch(retryAction, /error\.message|setNotice\(/);
+});
+
+test("admin overview refreshes on entry and every five minutes without overlapping requests", () => {
+  const effectStart = shell.indexOf('tab !== "Admin"');
+  const effectEnd = shell.indexOf('tab !== "Dashboard"', effectStart);
+  const effect = shell.slice(effectStart, effectEnd);
+  assert.notEqual(effectStart, -1);
+  assert.match(effect, /const refresh = \(\) => \{\s*if \(!active \|\| inFlight\) return;/);
+  assert.match(effect, /refresh\(\);\s*const timer = window\.setInterval\(refresh, 5 \* 60 \* 1000\);/);
+  assert.match(effect, /window\.clearInterval\(timer\);\s*controller\.abort\(\);/);
+  assert.match(shell, /Admin overview refresh failed; showing the last loaded data\./);
+});
+
+test("admin statistics use readable light-theme surface and foreground tokens", () => {
+  assert.match(activationStyles, /html\[data-theme="light"\] \.admin-statistic\{border-color:var\(--border\);background:var\(--card\)\}/);
+  assert.match(activationStyles, /html\[data-theme="light"\] \.admin-statistic strong\{color:var\(--tp-ink\)\}/);
+  assert.match(activationStyles, /html\[data-theme="light"\] \.admin-statistic span,html\[data-theme="light"\] \.admin-statistic small\{color:var\(--tp-supporting-text\)\}/);
 });
 
 test("admin ticket status writes are serialized and ignore stale action responses", () => {
