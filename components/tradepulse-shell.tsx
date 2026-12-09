@@ -1172,7 +1172,7 @@ function BotCard({
           )}
           {factual && (
             <div className="bot-equity">
-              <span>{bot.pnlLabel || "24H NET P&amp;L"}</span>
+              <span>{bot.pnlLabel || "24H NET P&L"}</span>
               <strong className={pnlTone}>{pnlLabel}</strong>
             </div>
           )}

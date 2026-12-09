@@ -177,7 +177,8 @@ test("shows realized product P&L on dashboard bot cards and retains workspace de
   );
 
   assert.match(shell, /bot\.product === "memecoin"\s+\?\s+data\.memecoin\?\.pnl_summary\?\.last_24h_usd/);
-  assert.match(shell, /24H NET P&amp;L/);
+  assert.match(shell, /bot\.pnlLabel \|\| "24H NET P&L"/);
+  assert.doesNotMatch(shell, /24H NET P&amp;L/);
   assert.match(
     bots,
     /ProductPnlSummary product="Memecoin" summary=\{data\.memecoin\?\.pnl_summary\}/,
