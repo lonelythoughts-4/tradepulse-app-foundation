@@ -18,3 +18,21 @@ test("the open investor directory refreshes and retains rows during refresh", as
   assert.match(source, /Refresh failed; showing the last verified investor directory/);
   assert.doesNotMatch(source, /if \(investorDirectoryPending \|\| investorDirectory\) return/);
 });
+
+test("growing Admin record lists use bounded ten-row pages", async () => {
+  const source = await readFile(
+    new URL("../components/workspaces/admin-workspace.tsx", import.meta.url),
+    "utf8",
+  );
+  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+
+  assert.match(source, /const ADMIN_LIST_PAGE_SIZE = 10/);
+  assert.match(source, /rows\.slice\(firstRow, firstRow \+ ADMIN_LIST_PAGE_SIZE\)/);
+  assert.match(source, /aria-label=\{`Previous \$\{label\} page`\}/);
+  assert.match(source, /aria-label=\{`Next \$\{label\} page`\}/);
+  assert.match(source, /label="Investor directory"/);
+  assert.match(source, /label="Withdrawal approvals"/);
+  assert.match(source, /label="Support queue"/);
+  assert.match(source, /label="Engine settlements"/);
+  assert.match(styles, /\.admin-list-scroll\{max-height:min\(52vh,420px\);overflow-y:auto/);
+});

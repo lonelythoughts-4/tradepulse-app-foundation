@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Children, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AccessibleDialog } from "../accessible-dialog";
 import { DeskLocalized } from "../desk-language";
 import { GradientPanel, Send, ShieldCheck, X } from "./shared-ui";
@@ -10,6 +10,76 @@ import { getIdempotencyKeyForPayload } from "../../lib/idempotency-key";
 
 const AUTOUSER_DISPLAY_TIMEZONE = "Africa/Lagos";
 const AUTOUSER_INPUT_TIMEZONE = "Africa/Lagos";
+const ADMIN_LIST_PAGE_SIZE = 10;
+
+function AdminScrollableList({
+  label,
+  children,
+  emptyMessage,
+  className = "",
+}: {
+  label: string;
+  children: ReactNode;
+  emptyMessage?: string;
+  className?: string;
+}) {
+  const rows = Children.toArray(children);
+  const [page, setPage] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const pageCount = Math.max(1, Math.ceil(rows.length / ADMIN_LIST_PAGE_SIZE));
+  const visiblePage = Math.min(page, pageCount - 1);
+  const firstRow = visiblePage * ADMIN_LIST_PAGE_SIZE;
+
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount - 1));
+  }, [pageCount]);
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [visiblePage]);
+
+  return (
+    <>
+      <div
+        ref={listRef}
+        className={`admin-list-scroll${className ? ` ${className}` : ""}`}
+        role="region"
+        tabIndex={0}
+        aria-label={label}
+      >
+        {rows.length
+          ? rows.slice(firstRow, firstRow + ADMIN_LIST_PAGE_SIZE)
+          : emptyMessage && <p role="status">{emptyMessage}</p>}
+      </div>
+      {rows.length > ADMIN_LIST_PAGE_SIZE && (
+        <nav className="admin-list-pagination" aria-label={`${label} pagination`}>
+          <span aria-live="polite" aria-atomic="true">
+            Showing {firstRow + 1}–{Math.min(firstRow + ADMIN_LIST_PAGE_SIZE, rows.length)} of {rows.length}
+          </span>
+          <div>
+            <button
+              className="small-action"
+              type="button"
+              disabled={visiblePage === 0}
+              onClick={() => setPage(visiblePage - 1)}
+              aria-label={`Previous ${label} page`}
+            >
+              Previous
+            </button>
+            <button
+              className="small-action"
+              type="button"
+              disabled={visiblePage >= pageCount - 1}
+              onClick={() => setPage(visiblePage + 1)}
+              aria-label={`Next ${label} page`}
+            >
+              Next
+            </button>
+          </div>
+        </nav>
+      )}
+    </>
+  );
+}
 
 function money(value: number) {
   return new Intl.NumberFormat("en-US", {
@@ -1638,11 +1708,11 @@ export function AdminWorkspace({
         {adminTicketLoading ? (
           <p role="status" aria-live="polite">Loading conversation…</p>
         ) : (
-          <div className="support-thread-messages" aria-label={`Messages for support ticket ${adminTicket.id}`}>
+          <AdminScrollableList className="support-thread-messages" label={`Messages for support ticket ${adminTicket.id}`} emptyMessage="No messages in this conversation yet.">
             {(adminTicket.messages || []).map((message) => <div className={`support-message ${message.author_role}`} key={message.id}>
               <strong>{message.author_role === "admin" ? "Admin" : "User"}</strong><p>{message.body}</p>
             </div>)}
-          </div>
+          </AdminScrollableList>
         )}
         {!adminTicketLoading && adminTicket.status !== "closed" && <>
           <label className="amount-field">Reply to user
@@ -1717,8 +1787,8 @@ export function AdminWorkspace({
           <div><small>Total deposited</small><strong>{money(investorProfile.total_deposited_usd)}</strong></div>
         </div>
         {investorProfilePending ? <p role="status">Loading verified deposit and withdrawal history…</p> : <div className="admin-investor-history">
-          <section><h4>Deposit history</h4>{investorProfile.deposits.length ? investorProfile.deposits.map((item) => <div className="admin-investor-history-row" key={`deposit:${item.id}`}><div><strong>{money(item.amount_usd)}</strong><small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small></div><div><small>{new Date(item.created_at * 1000).toLocaleString()}</small><span>{item.status}</span></div></div>) : <p>No settled deposits in this environment.</p>}</section>
-          <section><h4>Withdrawal history</h4>{investorProfile.withdrawals.length ? investorProfile.withdrawals.map((item) => <div className="admin-investor-history-row" key={`withdrawal:${item.id}`}><div><strong>{money(item.amount_usd)}</strong><small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small></div><div><small>{new Date(item.created_at * 1000).toLocaleString()}</small><span>{item.status}</span></div></div>) : <p>No withdrawals in this environment.</p>}</section>
+          <section><h4>Deposit history</h4><AdminScrollableList label="Investor deposit history" emptyMessage="No settled deposits in this environment.">{investorProfile.deposits.map((item) => <div className="admin-investor-history-row" key={`deposit:${item.id}`}><div><strong>{money(item.amount_usd)}</strong><small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small></div><div><small>{new Date(item.created_at * 1000).toLocaleString()}</small><span>{item.status}</span></div>)}</AdminScrollableList></section>
+          <section><h4>Withdrawal history</h4><AdminScrollableList label="Investor withdrawal history" emptyMessage="No withdrawals in this environment.">{investorProfile.withdrawals.map((item) => <div className="admin-investor-history-row" key={`withdrawal:${item.id}`}><div><strong>{money(item.amount_usd)}</strong><small>{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}</small></div><div><small>{new Date(item.created_at * 1000).toLocaleString()}</small><span>{item.status}</span></div>)}</AdminScrollableList></section>
         </div>}
       </AccessibleDialog>}
       <div className="admin-head">
@@ -1815,7 +1885,7 @@ export function AdminWorkspace({
             Find an investor
             <input value={investorFilter} onChange={(event) => setInvestorFilter(event.target.value)} placeholder="Name, @username, or Telegram ID" />
           </label>
-          <div className="admin-investor-list" aria-live="polite">
+          <AdminScrollableList key={investorFilter} label="Investor directory" className="admin-investor-list" emptyMessage="No investor matches that search.">
             {investorDirectory.filter((row) => {
               const query = investorFilter.trim().toLowerCase();
               return !query || `${row.name} ${row.username} ${row.user_id}`.toLowerCase().includes(query);
@@ -1825,11 +1895,7 @@ export function AdminWorkspace({
               <span className="admin-investor-value"><small>Deposited</small><strong>{money(row.total_deposited_usd)}</strong></span>
               <span className="admin-investor-open">View history</span>
             </button>)}
-            {!investorDirectory.filter((row) => {
-              const query = investorFilter.trim().toLowerCase();
-              return !query || `${row.name} ${row.username} ${row.user_id}`.toLowerCase().includes(query);
-            }).length && <p role="status">No investor matches that search.</p>}
-          </div>
+          </AdminScrollableList>
         </> : investorDirectoryError ? <p role="status">{investorDirectoryError}</p> : <p role="status">Open this section to load the verified investor directory.</p>}
       </details>
       <details className="admin-table signer-control" aria-labelledby="signer-control-title">
@@ -1957,7 +2023,7 @@ export function AdminWorkspace({
           {fundingActivityError && <span>{fundingActivityError}</span>}
         </div>
         {fundingActivity.length > 0 && (
-          <div className="admin-funding-activity-list" aria-live="polite">
+          <AdminScrollableList label="Verified deposits and withdrawals" className="admin-funding-activity-list">
             {fundingActivity.map((item) => (
               <div className="admin-investor-history-row admin-funding-activity-row" key={`${item.kind}:${item.id}`}>
                 <div className="admin-funding-activity-user">
@@ -1976,7 +2042,7 @@ export function AdminWorkspace({
                 </div>
               </div>
             ))}
-          </div>
+          </AdminScrollableList>
         )}
         {fundingActivityPending.refresh && !fundingActivity.length && (
           <p role="status">Loading verified funding history…</p>
@@ -2073,7 +2139,8 @@ export function AdminWorkspace({
             <span className="mono">{admin.sweep_queue.length} ROWS</span>
           </div>
           {admin.sweep_queue.length ? (
-            admin.sweep_queue.map((row) => (
+            <AdminScrollableList label="Pending movement">
+              {admin.sweep_queue.map((row) => (
               <div className="admin-row" key={row.id}>
                 <div>
                   <strong>
@@ -2114,7 +2181,8 @@ export function AdminWorkspace({
                   {isAdminActionPending(`sweep:${row.id}:manual`) ? "Requesting…" : "Manual"}
                 </button>
               </div>
-            ))
+              ))}
+            </AdminScrollableList>
           ) : (
             <p>No queued deposits.</p>
           )}
@@ -2128,14 +2196,16 @@ export function AdminWorkspace({
             <span className="mono">{admin.deposit_detections?.length ?? 0} ROWS</span>
           </div>
           {admin.deposit_detections?.length ? (
-            admin.deposit_detections.map((row) => (
+            <AdminScrollableList label="Awaiting customer remainder">
+              {admin.deposit_detections.map((row) => (
               <div className="admin-row" key={row.id}>
                 <div>
                   <strong>{row.asset} / {row.chain}</strong>
                   <small className="mono">{row.id.slice(0, 8)} / awaiting remainder</small>
                 </div>
               </div>
-            ))
+              ))}
+            </AdminScrollableList>
           ) : (
             <p>No below-minimum deposits detected.</p>
           )}
@@ -2144,7 +2214,8 @@ export function AdminWorkspace({
           <span className="eyebrow">WITHDRAWAL APPROVALS</span>
           <h2>High-friction review</h2>
           {admin.withdrawals.length ? (
-            admin.withdrawals.map((row) => (
+            <AdminScrollableList label="Withdrawal approvals">
+              {admin.withdrawals.map((row) => (
               <div className="admin-row withdrawal-review-row" key={row.id}>
                 <div>
                   <strong>
@@ -2183,7 +2254,8 @@ export function AdminWorkspace({
                   )}
                 </div>
               </div>
-            ))
+              ))}
+            </AdminScrollableList>
           ) : (
             <p>No pending withdrawals.</p>
           )}
@@ -2192,7 +2264,8 @@ export function AdminWorkspace({
           <span className="eyebrow">RECOVERY CASES</span>
           <h2>Manual recovery</h2>
           {admin.recovery_cases.length ? (
-            admin.recovery_cases.map((row) => (
+            <AdminScrollableList label="Recovery cases">
+              {admin.recovery_cases.map((row) => (
               <div className="admin-row" key={row.id}>
                 <div>
                   <strong>
@@ -2255,7 +2328,8 @@ export function AdminWorkspace({
                   <span className="status-chip review">{row.status.replace("_", " ")}</span>
                 )}
               </div>
-            ))
+              ))}
+            </AdminScrollableList>
           ) : (
             <p>No recovery cases.</p>
           )}
@@ -2269,7 +2343,8 @@ export function AdminWorkspace({
             <span className="mono">{admin.tickets.length} ROWS</span>
           </div>
           {admin.tickets.length ? (
-            admin.tickets.map((ticket) => {
+            <AdminScrollableList label="Support queue">
+              {admin.tickets.map((ticket) => {
               const status = ticketStatusOverrides[ticket.id] || ticket.status;
               const openKey = `support:${ticket.id}:open`;
               const takeKey = `support:${ticket.id}:take`;
@@ -2313,7 +2388,8 @@ export function AdminWorkspace({
                 )}
               </div>
               );
-            })
+              })}
+            </AdminScrollableList>
           ) : (
             <p>No support tickets.</p>
           )}
@@ -2454,7 +2530,8 @@ export function AdminWorkspace({
               <small className="mono">{Number(admin.community_cards?.counts?.needs_review || 0)} NEED MANUAL REVIEW / DELIVERY IS SERIALIZED</small>
             </div>
           </div>
-          {(admin.community_cards?.events || []).filter((event) => event.status === "needs_review").slice(0, 5).map((event) => (
+          <AdminScrollableList label="Community card events needing review" emptyMessage="No community card events need review.">
+            {(admin.community_cards?.events || []).filter((event) => event.status === "needs_review").map((event) => (
             <div className="admin-row" key={event.id}>
               <div>
                 <strong>{event.kind.replace(/_/g, " ")} / {event.id.slice(0, 8)}</strong>
@@ -2462,7 +2539,8 @@ export function AdminWorkspace({
               </div>
               <button className="small-action" disabled={isAdminActionPending(`community:${event.id}:retry`)} aria-busy={isAdminActionPending(`community:${event.id}:retry`)} onClick={() => void post(`/v1/admin/community-cards/${event.id}/retry`, {}, "Card queued for an explicit retry.", `community:${event.id}:retry`)}>{isAdminActionPending(`community:${event.id}:retry`) ? "Retrying…" : "Retry"}</button>
             </div>
-          ))}
+            ))}
+          </AdminScrollableList>
           <small>Retry only after checking Telegram: an unknown send outcome can create a duplicate post. Group membership is managed through Telegram’s invite or community flow.</small>
         </GradientPanel>
         <GradientPanel className="admin-table">
@@ -2536,7 +2614,8 @@ export function AdminWorkspace({
               {(autouserData?.forecast || []).length > 0 && <small className="mono">UPCOMING ACTIVITY ({autouserData?.timezone || "Africa/Lagos"}): {autouserData?.forecast?.[0]?.date} → {autouserData?.forecast?.[Math.min((autouserData?.forecast?.length || 1) - 1, 13)]?.date} / {Math.min((autouserData?.forecast || []).length, 14)} ACTIVE DAYS SHOWN</small>}
             </div>
           </div>
-          {(autouserData?.forecast || []).slice(0, 14).map((day) => (
+          {autouserData && <AdminScrollableList label="Upcoming auto-user activity" emptyMessage="No upcoming activity is scheduled.">
+            {(autouserData.forecast || []).slice(0, 14).map((day) => (
             <div className="admin-row" key={day.date}>
               <div>
                 <strong>{day.date} / {Number(day.total || 0).toLocaleString()} planned steps</strong>
@@ -2557,9 +2636,11 @@ export function AdminWorkspace({
                 )}
               </div>
             </div>
-          ))}
+            ))}
+          </AdminScrollableList>}
           <h3>Run history</h3>
-          {autouserRuns.map((run) => (
+          <AdminScrollableList label="Auto-user run history">
+            {autouserRuns.map((run) => (
             <div className="admin-row" key={run.id}>
               <div>
                 <strong>{run.status === "paused" && !run.import_complete ? "importing" : run.status.replace("_", " ")} / {run.id.slice(0, 8)}</strong>
@@ -2571,7 +2652,8 @@ export function AdminWorkspace({
                 {(run.status === "scheduled" || run.status === "paused") && <button className="small-action" disabled={Boolean(autouserRunPending[`${run.id}:cancel`])} onClick={() => setAutouserCancelRun(run)}>{autouserRunPending[`${run.id}:cancel`] ? "Cancelling…" : "Review cancel"}</button>}
               </div>
             </div>
-          ))}
+            ))}
+          </AdminScrollableList>
           <div className="admin-row">
             <small className="mono">{autouserRunCount === 0 ? "No auto-user runs yet." : `Showing ${autouserRunOffset + 1}–${Math.min(autouserRunOffset + autouserRuns.length, autouserRunCount)} of ${autouserRunCount} runs`}</small>
             <div className="admin-actions">
@@ -2581,7 +2663,8 @@ export function AdminWorkspace({
           </div>
           {(autouserData?.issues || []).length > 0 && <>
             <h3>Auto-retry and blocked issues</h3>
-            {(autouserData.issues || []).map((issue) => {
+            <AdminScrollableList label="Auto-user retry and blocked issues">
+              {(autouserData.issues || []).map((issue) => {
               const issueKey = `retry:${issue.issue_type}:${issue.issue_id}`;
               return <div className="admin-row" key={`${issue.issue_type}:${issue.issue_id}`}>
                 <div>
@@ -2590,7 +2673,8 @@ export function AdminWorkspace({
                 </div>
                 {Boolean(issue.retryable) && <button className="small-action" disabled={Boolean(autouserRunPending[issueKey])} aria-busy={Boolean(autouserRunPending[issueKey])} onClick={() => void retryAutouserIssue(issue)}>{autouserRunPending[issueKey] ? "Retrying…" : "Retry issue"}</button>}
               </div>;
-            })}
+              })}
+            </AdminScrollableList>
           </>}
         </GradientPanel>
           </div>
@@ -2740,11 +2824,13 @@ export function AdminWorkspace({
             {isAdminActionPending("flashback-direction:config") ? "Saving catalog…" : "Save Direction catalog"}
           </button>
           <div className="section-heading"><h3>Settlement audit</h3><span>{flashbackDirectionHistory.length} latest</span></div>
-          {flashbackDirectionHistory.length ? flashbackDirectionHistory.slice(0, 8).map((session) => (
+          {flashbackDirectionHistory.length ? <AdminScrollableList label="Flashback Direction settlement audit">
+            {flashbackDirectionHistory.map((session) => (
             <div className="admin-row" key={session.id}>
               <div><strong>{session.market}/USD · {String(session.direction || "").toUpperCase()} · {session.state}</strong><small className="mono">{money(Number(session.allocation_usd || 0))} ENTRY / {money(Number(session.return_usd || 0))} RETURNED / {money(Number(session.user_net_usd || 0))} NET / {session.close_reason || "PENDING"}</small></div>
             </div>
-          )) : <p className="mono">NO DIRECTION CONTRACTS HAVE SETTLED OR OPENED.</p>}
+            ))}
+          </AdminScrollableList> : <p className="mono">NO DIRECTION CONTRACTS HAVE SETTLED OR OPENED.</p>}
         </GradientPanel>
         <GradientPanel className="admin-table">
           <span className="eyebrow">BROADCAST COMPOSER</span>
@@ -2816,7 +2902,8 @@ export function AdminWorkspace({
           <span className="eyebrow">ADMIN MEMBERS</span>
           <h2>Current access</h2>
           <p>New-user alerts are muted automatically if Telegram reports that an admin blocked the bot. This does not change admin access.</p>
-          {admin.members.map((member) => (
+          <AdminScrollableList label="Admin members" emptyMessage="No administrators are configured.">
+            {admin.members.map((member) => (
             <div className="admin-row admin-member-row" key={member.user_id}>
               <div>
                 <strong>{member.first_name || "Telegram user"}</strong>
@@ -2847,7 +2934,8 @@ export function AdminWorkspace({
                     : "Mute alerts"}
               </button>
             </div>
-          ))}
+            ))}
+          </AdminScrollableList>
           <input
             value={adminMember}
             aria-label="Administrator Telegram user ID or username"
@@ -2939,7 +3027,8 @@ export function AdminWorkspace({
             {vaultSavePending ? "Saving…" : "Save vault route"} <ShieldCheck />
           </button>
           {vaults.length ? (
-            vaults
+            <AdminScrollableList label="Approved vault routes" emptyMessage="No approved routes for this network.">
+              {vaults
               .filter((vault) => admin.chains.some((chain) => chain.id === vault.chain))
               .map((vault) => (
                 <div className="admin-row" key={`${vault.chain}-${vault.asset}`}>
@@ -2949,7 +3038,8 @@ export function AdminWorkspace({
                   </div>
                   <span className="status-chip running">approved</span>
                 </div>
-              ))
+              ))}
+            </AdminScrollableList>
           ) : (
             <p>No approved routes in this workspace.</p>
           )}
@@ -3004,21 +3094,24 @@ export function AdminWorkspace({
                 {syntheticAutoRejectionsPending ? "Loading…" : "Reload Auto rejections"}
               </button>
             </div>
-          ) : syntheticAutoRejections.length ? syntheticAutoRejections.map((event) => (
+          ) : syntheticAutoRejections.length ? <AdminScrollableList label="Recent Auto rejections">
+            {syntheticAutoRejections.map((event) => (
             <div className="admin-row" key={`${event.timestamp}:${event.user_id}:${event.signal_id}`}>
               <div>
                 <strong>User {event.user_id} · {event.signal_id || "signal unavailable"}</strong>
                 <small>{new Date(event.timestamp * 1000).toLocaleString()} · {event.reason}</small>
               </div>
             </div>
-          )) : <p role="status">No recent Auto rejections.</p>}
+            ))}
+          </AdminScrollableList> : <p role="status">No recent Auto rejections.</p>}
         </GradientPanel>
         <GradientPanel className="admin-table">
           <span className="eyebrow">ENGINE SETTLEMENTS</span>
           <h2>Environment-scoped results</h2>
           <p>Completed bot results recorded for this workspace.</p>
           {admin.engine.length ? (
-            admin.engine.map((row) => (
+            <AdminScrollableList label="Engine settlements">
+              {admin.engine.map((row) => (
               <div className="admin-row" key={row.event_key}>
                 <div>
                   <strong>{row.bot_name || "Trading bot"}</strong>
@@ -3029,7 +3122,8 @@ export function AdminWorkspace({
                   <small className="mono">{row.status}</small>
                 </div>
               </div>
-            ))
+              ))}
+            </AdminScrollableList>
           ) : (
             <p>No engine settlements in this workspace.</p>
           )}
