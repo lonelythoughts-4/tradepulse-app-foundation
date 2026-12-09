@@ -1927,15 +1927,15 @@ export function AdminWorkspace({
         <summary className="signer-control-reserve-summary">
           <div className="signer-control-header">
             <div className="signer-control-title">
-              <h3 id="funding-activity-title">Deposits &amp; withdrawals</h3>
-              <p>Real-user funding history · auto-users excluded</p>
+              <h3 id="funding-activity-title">Verified deposits &amp; withdrawals</h3>
+              <p>Settled deposits and completed withdrawals</p>
             </div>
             <span className="signer-control-status">Expand</span>
           </div>
         </summary>
         <div className="signer-control-header admin-funding-activity-toolbar">
           <div className="signer-control-title">
-            <p>Settled deposits and wallet withdrawal requests, with status and local day/time.</p>
+            <p>Refreshes when opened. Use Refresh history to check again; times use your local timezone.</p>
           </div>
           <button
             className="small-action"
@@ -1951,7 +1951,7 @@ export function AdminWorkspace({
           <span>{fundingActivity.length} records loaded{fundingActivityHasMore ? " · older records available" : ""}</span>
           <span>
             {fundingActivityStatus
-              ? `${fundingActivityStatus.state === "stale" ? "Stale" : "Verified"} · ${fundingActivityTime(fundingActivityStatus.updated_at)}`
+              ? `${fundingActivityStatus.state === "stale" ? "Stale" : "Updated"} · ${fundingActivityTime(fundingActivityStatus.updated_at)}`
               : fundingActivityPending.refresh ? "Loading verified history…" : "History not loaded"}
           </span>
           {fundingActivityError && <span>{fundingActivityError}</span>}
@@ -1979,10 +1979,10 @@ export function AdminWorkspace({
           </div>
         )}
         {fundingActivityPending.refresh && !fundingActivity.length && (
-          <p role="status">Loading real-user funding history…</p>
+          <p role="status">Loading verified funding history…</p>
         )}
         {!fundingActivityPending.refresh && !fundingActivity.length && !fundingActivityError && (
-          <p role="status">No settled deposits or wallet withdrawal requests for real users.</p>
+          <p role="status">No verified deposits or completed withdrawals yet.</p>
         )}
         {fundingActivityHasMore && (
           <button
