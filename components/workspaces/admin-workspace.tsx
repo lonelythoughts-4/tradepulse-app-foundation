@@ -18,6 +18,19 @@ function money(value: number) {
   }).format(Number(value || 0));
 }
 
+function fundingActivityTime(timestamp: number) {
+  const date = new Date(Number(timestamp) * 1000);
+  if (!Number.isFinite(date.getTime())) return "Time unavailable";
+  return date.toLocaleString(undefined, {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function parseAutoUserAmount(value: string) {
   const normalized = value.trim();
   if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
@@ -61,6 +74,25 @@ type InvestorDirectoryRow = {
 type InvestorProfile = InvestorDirectoryRow & {
   deposits: Array<{ id: number; asset?: string; chain?: string; amount_usd: number; status: string; created_at: number }>;
   withdrawals: Array<{ id: string; asset?: string; chain?: string; amount_usd: number; status: string; created_at: number; updated_at?: number }>;
+};
+
+type FundingActivityItem = {
+  id: string;
+  kind: "deposit" | "withdrawal";
+  user_id: number;
+  name: string;
+  username: string;
+  amount_usd: number;
+  asset: string;
+  chain: string;
+  status: string;
+  created_at: number;
+};
+
+type FundingActivityCursor = {
+  created_at: number;
+  kind: "deposit" | "withdrawal";
+  id: string;
 };
 
 function autouserScheduleLabel(item: AutouserScheduleItem) {
@@ -259,21 +291,6 @@ export function AdminWorkspace({
   const [vaults, setVaults] = useState<
     Array<{ chain: string; asset: string; address: string }>
   >([]);
-  const [gasVaults, setGasVaults] = useState<Array<{
-    chain: string;
-    asset: string;
-    address: string;
-    balance: string | null;
-    active: boolean;
-    error: string;
-  }>>([]);
-  const [gasVaultsPending, setGasVaultsPending] = useState(false);
-  const [gasVaultsError, setGasVaultsError] = useState("");
-  const gasVaultsSubmitting = useRef(false);
-  const gasVaultsRequestId = useRef(0);
-  const [gasVaultCopyPending, setGasVaultCopyPending] = useState<Record<string, boolean>>({});
-  const [gasVaultCopyErrors, setGasVaultCopyErrors] = useState<Record<string, string>>({});
-  const gasVaultCopySubmitting = useRef(new Set<string>());
   const [syntheticConfig, setSyntheticConfig] = useState<Record<string, string>>({});
   const [syntheticAutoRejections, setSyntheticAutoRejections] = useState<Array<{
     timestamp: number;
@@ -339,6 +356,16 @@ export function AdminWorkspace({
   const [investorProfile, setInvestorProfile] = useState<InvestorProfile | null>(null);
   const [investorProfileStatus, setInvestorProfileStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
   const [investorProfilePending, setInvestorProfilePending] = useState(false);
+  const [fundingActivity, setFundingActivity] = useState<FundingActivityItem[]>([]);
+  const [fundingActivityStatus, setFundingActivityStatus] = useState<{ state: "fresh" | "stale"; updated_at: number } | null>(null);
+  const [fundingActivityHasMore, setFundingActivityHasMore] = useState(false);
+  const [fundingActivityNextCursor, setFundingActivityNextCursor] = useState<FundingActivityCursor | null>(null);
+  const [fundingActivityError, setFundingActivityError] = useState("");
+  const [fundingActivityPending, setFundingActivityPending] = useState({ refresh: false, older: false });
+  const [fundingActivityOpen, setFundingActivityOpen] = useState(false);
+  const fundingActivityRequestId = useRef(0);
+  const fundingActivitySubmitting = useRef({ refresh: false, older: false });
+  const fundingActivityLoadRef = useRef<(mode: "refresh" | "older") => Promise<void>>(async () => {});
   const [adminTicket, setAdminTicket] = useState<(AdminOverview["tickets"][number] & { messages?: Array<{ id: number; author_role: "user" | "admin"; body: string; created_at: number }> }) | null>(null);
   const [adminTicketReply, setAdminTicketReply] = useState("");
   const [ticketStatusOverrides, setTicketStatusOverrides] = useState<Record<string, string>>({});
@@ -496,25 +523,6 @@ export function AdminWorkspace({
       .catch((error) => {
         if (active) logDeskFailure("admin.vaults", error);
       });
-    setGasVaultsPending(true);
-    gasVaultsSubmitting.current = true;
-      const requestId = ++gasVaultsRequestId.current;
-    request("/v1/admin/gas-vaults", {}, environment, 60_000)
-      .then((response) => {
-          if (!active || requestId !== gasVaultsRequestId.current) return;
-        setGasVaults(Array.isArray(response.vaults) ? response.vaults : []);
-        setGasVaultsError("");
-      })
-      .catch((error) => {
-          if (!active || requestId !== gasVaultsRequestId.current) return;
-        logDeskFailure("admin.gas-vaults", error);
-        setGasVaultsError("Reserve addresses or balances are unavailable. Unlock the signer once to initialize addresses, then refresh.");
-      })
-      .finally(() => {
-          if (!active || requestId !== gasVaultsRequestId.current) return;
-        gasVaultsSubmitting.current = false;
-        setGasVaultsPending(false);
-      });
     request("/v1/admin/synthetic-config")
       .then((response) => {
         if (active) setSyntheticConfig(response.settings || {});
@@ -558,49 +566,8 @@ export function AdminWorkspace({
       });
     return () => {
       active = false;
-      gasVaultsRequestId.current += 1;
     };
   }, [environment]);
-  const refreshGasVaults = async (force = false) => {
-    if (gasVaultsSubmitting.current && !force) return;
-    gasVaultsSubmitting.current = true;
-    setGasVaultsPending(true);
-    setGasVaultsError("");
-    const requestId = ++gasVaultsRequestId.current;
-    try {
-      const response = await request("/v1/admin/gas-vaults", {}, environment, 60_000);
-      if (requestId !== gasVaultsRequestId.current) return;
-      setGasVaults(Array.isArray(response.vaults) ? response.vaults : []);
-    } catch (error) {
-      if (requestId !== gasVaultsRequestId.current) return;
-      logDeskFailure("admin.gas-vaults", error);
-      setGasVaultsError("Reserve addresses or balances are unavailable. Check signer and RPC status, then refresh.");
-    } finally {
-      if (requestId === gasVaultsRequestId.current) {
-        gasVaultsSubmitting.current = false;
-        setGasVaultsPending(false);
-      }
-    }
-  };
-  const copyGasVaultAddress = async (chain: string, address: string) => {
-    if (gasVaultCopySubmitting.current.has(chain)) return;
-    gasVaultCopySubmitting.current.add(chain);
-    setGasVaultCopyPending((current) => ({ ...current, [chain]: true }));
-    setGasVaultCopyErrors((current) => ({ ...current, [chain]: "" }));
-    try {
-      await navigator.clipboard.writeText(address);
-      onNotice(`${chain} gas reserve address copied.`);
-    } catch (error) {
-      logDeskFailure("admin.gas-vault-copy", error);
-      setGasVaultCopyErrors((current) => ({
-        ...current,
-        [chain]: "Could not copy this address. Select it and copy it manually.",
-      }));
-    } finally {
-      gasVaultCopySubmitting.current.delete(chain);
-      setGasVaultCopyPending((current) => ({ ...current, [chain]: false }));
-    }
-  };
   const unlockSigner = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (signerSubmitting.current || !signerPin.trim()) return;
@@ -624,7 +591,6 @@ export function AdminWorkspace({
       }
       setSignerStatus("unlocked");
       onNotice("Protected signer unlocked. Signer-backed operations can proceed.");
-      void refreshGasVaults(true);
     } catch (error) {
       logDeskFailure("admin.signer-unlock", error);
       setSignerStatus("locked");
@@ -736,6 +702,89 @@ export function AdminWorkspace({
       });
     }
   };
+  const loadFundingActivity = async (mode: "refresh" | "older") => {
+    const cursor = mode === "older" ? fundingActivityNextCursor : null;
+    if (
+      fundingActivitySubmitting.current[mode]
+      || (mode === "older" && (
+        fundingActivitySubmitting.current.refresh
+        || !fundingActivityHasMore
+        || !cursor
+      ))
+    ) return;
+
+    let requestId = fundingActivityRequestId.current;
+    if (mode === "refresh") {
+      requestId = ++fundingActivityRequestId.current;
+      fundingActivitySubmitting.current = { refresh: true, older: false };
+      setFundingActivityPending({ refresh: true, older: false });
+      setFundingActivityHasMore(false);
+      setFundingActivityNextCursor(null);
+    } else {
+      fundingActivitySubmitting.current = {
+        ...fundingActivitySubmitting.current,
+        older: true,
+      };
+      setFundingActivityPending((current) => ({ ...current, older: true }));
+    }
+    setFundingActivityError("");
+
+    const query = new URLSearchParams({ limit: "50" });
+    if (cursor) {
+      query.set("before_created_at", String(cursor.created_at));
+      query.set("before_kind", cursor.kind);
+      query.set("before_id", cursor.id);
+    }
+
+    try {
+      const response = await request(
+        `/v1/admin/funding-activity?${query.toString()}`,
+        {},
+        environment,
+        15_000,
+      );
+      if (requestId !== fundingActivityRequestId.current) return;
+      const items = Array.isArray(response.items) ? response.items as FundingActivityItem[] : [];
+      setFundingActivity((current) => mode === "refresh" ? items : [...current, ...items]);
+      setFundingActivityHasMore(response.has_more === true);
+      setFundingActivityNextCursor(response.next_cursor || null);
+      setFundingActivityStatus(response.status || null);
+    } catch (error) {
+      if (requestId !== fundingActivityRequestId.current) return;
+      logDeskFailure("admin.funding-activity", error);
+      setFundingActivityError(
+        mode === "refresh"
+          ? "Funding history is temporarily unavailable; retry the refresh."
+          : "Older funding records could not be loaded; retry to continue.",
+      );
+      if (fundingActivityStatus) {
+        setFundingActivityStatus({ ...fundingActivityStatus, state: "stale" });
+      }
+    } finally {
+      if (requestId === fundingActivityRequestId.current) {
+        fundingActivitySubmitting.current = {
+          ...fundingActivitySubmitting.current,
+          [mode]: false,
+        };
+        setFundingActivityPending((current) => ({ ...current, [mode]: false }));
+      }
+    }
+  };
+  fundingActivityLoadRef.current = loadFundingActivity;
+  useEffect(() => {
+    if (!fundingActivityOpen) return;
+    setFundingActivity([]);
+    setFundingActivityStatus(null);
+    setFundingActivityHasMore(false);
+    setFundingActivityNextCursor(null);
+    setFundingActivityError("");
+    setFundingActivityPending({ refresh: false, older: false });
+    void fundingActivityLoadRef.current("refresh");
+    return () => {
+      fundingActivityRequestId.current += 1;
+      fundingActivitySubmitting.current = { refresh: false, older: false };
+    };
+  }, [environment, fundingActivityOpen]);
   const loadInvestorDirectory = async () => {
     if (investorDirectorySubmitting.current) return;
     investorDirectorySubmitting.current = true;
@@ -1870,81 +1919,82 @@ export function AdminWorkspace({
         )}
         </div>
       </details>
-      <details className="admin-table signer-control" aria-labelledby="gas-reserves-title">
+      <details
+        className="admin-table admin-funding-activity"
+        aria-labelledby="funding-activity-title"
+        onToggle={(event) => setFundingActivityOpen(event.currentTarget.open)}
+      >
         <summary className="signer-control-reserve-summary">
           <div className="signer-control-header">
             <div className="signer-control-title">
-              <h3 id="gas-reserves-title">Network gas reserves</h3>
-              <p aria-live="polite">
-                {gasVaultsPending
-                  ? "Checking network balances…"
-                  : gasVaultsError
-                    ? "Balance check unavailable"
-                    : gasVaults.length
-                      ? `${gasVaults.length} network addresses · expand to view`
-                      : "No reserve addresses loaded · expand for details"}
-              </p>
+              <h3 id="funding-activity-title">Deposits &amp; withdrawals</h3>
+              <p>Real-user funding history · auto-users excluded</p>
             </div>
+            <span className="signer-control-status">Expand</span>
           </div>
         </summary>
-        <div className="signer-control-reserve-content">
-          <div className="signer-control-header">
-            <div className="signer-control-title">
-              <p>
-                Fund each address with the native coin for its labeled network.
-                The signer calculates each shortfall from network fees and token
-                account rent, then transfers only the needed amount. EVM transfers
-                include a dynamic fee margin; there is no fixed top-up. TON may
-                require wallet activation after initial funding.
-              </p>
-            </div>
-            <button
-              className="small-action"
-              type="button"
-              disabled={gasVaultsPending}
-              aria-busy={gasVaultsPending}
-              onClick={() => void refreshGasVaults()}
-            >
-              {gasVaultsPending ? "Refreshing…" : "Refresh balances"}
-            </button>
+        <div className="signer-control-header admin-funding-activity-toolbar">
+          <div className="signer-control-title">
+            <p>Settled deposits and wallet withdrawal requests, with status and local day/time.</p>
           </div>
-          {gasVaultsError && <p className="security-feedback" role="status">{gasVaultsError}</p>}
-          {gasVaults.map((vault) => (
-            <div className="admin-row" key={vault.chain}>
-              <div>
-                <strong>{vault.chain} · {vault.asset}</strong>
-                <small className="mono">{vault.address}</small>
-                <button
-                  className="small-action"
-                  type="button"
-                  disabled={gasVaultCopyPending[vault.chain]}
-                  aria-busy={gasVaultCopyPending[vault.chain]}
-                  onClick={() => void copyGasVaultAddress(vault.chain, vault.address)}
-                >
-                  {gasVaultCopyPending[vault.chain] ? "Copying…" : "Copy address"}
-                </button>
-                {gasVaultCopyErrors[vault.chain] && (
-                  <small className="security-feedback" role="status">{gasVaultCopyErrors[vault.chain]}</small>
-                )}
-                <small>
-                  {vault.error
-                    ? vault.error
-                    : vault.balance === null
-                      ? "Native balance unavailable"
-                      : `${vault.balance} ${vault.asset}${vault.active ? "" : " · activation required"}`}
-                </small>
-              </div>
-              <span className="signer-control-status" data-state={vault.error ? "unavailable" : vault.active ? "unlocked" : "locked"}>
-                {vault.error ? "unavailable" : vault.active ? "ready" : "activate"}
-              </span>
-            </div>
-          ))}
-          {!gasVaults.length && !gasVaultsError && (
-            <p className="signer-control-note" role="status">
-              {gasVaultsPending ? "Loading network reserve addresses…" : "No gas reserve addresses are available yet."}
-            </p>
-          )}
+          <button
+            className="small-action"
+            type="button"
+            disabled={fundingActivityPending.refresh}
+            aria-busy={fundingActivityPending.refresh}
+            onClick={() => void loadFundingActivity("refresh")}
+          >
+            {fundingActivityPending.refresh ? "Refreshing…" : "Refresh history"}
+          </button>
         </div>
+        <div className="admin-investor-directory-meta" role="status" aria-live="polite">
+          <span>{fundingActivity.length} records loaded{fundingActivityHasMore ? " · older records available" : ""}</span>
+          <span>
+            {fundingActivityStatus
+              ? `${fundingActivityStatus.state === "stale" ? "Stale" : "Verified"} · ${fundingActivityTime(fundingActivityStatus.updated_at)}`
+              : fundingActivityPending.refresh ? "Loading verified history…" : "History not loaded"}
+          </span>
+          {fundingActivityError && <span>{fundingActivityError}</span>}
+        </div>
+        {fundingActivity.length > 0 && (
+          <div className="admin-funding-activity-list" aria-live="polite">
+            {fundingActivity.map((item) => (
+              <div className="admin-investor-history-row admin-funding-activity-row" key={`${item.kind}:${item.id}`}>
+                <div className="admin-funding-activity-user">
+                  <strong>{item.kind === "deposit" ? "Deposit" : "Wallet withdrawal"} · {item.name}</strong>
+                  <small>
+                    {item.username
+                      ? `@${item.username.replace(/^@/, "")}`
+                      : `Telegram ID ${item.user_id}`}
+                    {" · "}{item.asset || "USD"}{item.chain ? ` · ${item.chain}` : ""}
+                  </small>
+                </div>
+                <div className="admin-funding-activity-meta">
+                  <strong>{item.amount_usd > 0 ? `+${money(item.amount_usd)}` : money(item.amount_usd)}</strong>
+                  <small>{fundingActivityTime(item.created_at)}</small>
+                  <span>{item.status.replace(/_/g, " ")}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {fundingActivityPending.refresh && !fundingActivity.length && (
+          <p role="status">Loading real-user funding history…</p>
+        )}
+        {!fundingActivityPending.refresh && !fundingActivity.length && !fundingActivityError && (
+          <p role="status">No settled deposits or wallet withdrawal requests for real users.</p>
+        )}
+        {fundingActivityHasMore && (
+          <button
+            className="small-action"
+            type="button"
+            disabled={fundingActivityPending.older}
+            aria-busy={fundingActivityPending.older}
+            onClick={() => void loadFundingActivity("older")}
+          >
+            {fundingActivityPending.older ? "Loading older records…" : "Load older records"}
+          </button>
+        )}
       </details>
       {withdrawalReview && (
         <AccessibleDialog
