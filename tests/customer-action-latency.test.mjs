@@ -65,6 +65,7 @@ test("admin overview refreshes on entry and every five minutes without overlappi
   const effect = shell.slice(effectStart, effectEnd);
   assert.notEqual(effectStart, -1);
   assert.match(effect, /const refresh = \(\) => \{\s*if \(!active \|\| inFlight\) return;/);
+  assert.match(effect, /\/v1\/admin\/overview\?refresh_user_metrics=1/);
   assert.match(effect, /refresh\(\);\s*const timer = window\.setInterval\(refresh, 5 \* 60 \* 1000\);/);
   assert.match(effect, /window\.clearInterval\(timer\);\s*controller\.abort\(\);/);
   assert.match(shell, /Admin overview refresh failed; showing the last loaded data\./);

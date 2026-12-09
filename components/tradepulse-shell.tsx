@@ -7570,7 +7570,7 @@ function LiveTradePulse() {
     const refresh = () => {
       if (!active || inFlight) return;
       inFlight = true;
-      request<LiveTradePulseAdmin>("/v1/admin/overview", { signal: controller.signal }, selectedAtRequest, 45_000)
+      request<LiveTradePulseAdmin>("/v1/admin/overview?refresh_user_metrics=1", { signal: controller.signal }, selectedAtRequest, 45_000)
         .then((overview) => {
           if (!active || !shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) return;
           setAdmin(overview);
