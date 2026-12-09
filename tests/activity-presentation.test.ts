@@ -2,7 +2,32 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { describeActivity } from "../lib/activity-presentation.ts";
+import {
+  describeActivity,
+  isBotActivity,
+  isDepositOrWithdrawal,
+} from "../lib/activity-presentation.ts";
+
+test("keeps wallet transfer history separate from bot activity", async () => {
+  assert.equal(isDepositOrWithdrawal("deposit_credit"), true);
+  assert.equal(isDepositOrWithdrawal("withdraw"), true);
+  assert.equal(isDepositOrWithdrawal("deposit_bonus_expired"), false);
+  assert.equal(isDepositOrWithdrawal("trading_profit"), false);
+
+  assert.equal(isBotActivity({ kind: "trading_profit", trade_detail: {} }), true);
+  assert.equal(isBotActivity({ kind: "bot_topup" }), true);
+  assert.equal(isBotActivity({ kind: "memecoin_beta_authorized" }), true);
+  assert.equal(isBotActivity({ kind: "deposit_credit" }), false);
+  assert.equal(isBotActivity({ kind: "withdraw" }), false);
+
+  const wallet = await readFile(
+    new URL("../components/workspaces/wallet-workspace.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(wallet, /if \(!isDepositOrWithdrawal\(entry\.kind\)\) return false;/);
+  assert.match(wallet, /data\.ledger\s*\.filter\(isBotActivity\)/);
+  assert.match(wallet, /<strong>\{t\("History"\)\}<\/strong>/);
+});
 
 test("describes a settled market outcome with the actual market and exit", () => {
   const activity = describeActivity({
@@ -147,8 +172,9 @@ test("activity views display the API's canonical signed amount without inferring
     `${shell}\n${wallet}`,
     /signedActivityAmount|Math\.abs\(Number\(amount/,
   );
-  assert.match(wallet, /const sortedActivity = \[\.\.\.data\.ledger\]\.sort\(/);
-  assert.match(wallet, /sortedActivity\.length \? \(/);
+  assert.match(wallet, /const sortedBotActivity = data\.ledger/);
+  assert.match(wallet, /\.filter\(isBotActivity\)/);
+  assert.match(wallet, /sortedBotActivity\.length \? \(/);
   assert.doesNotMatch(wallet, /\[\.\.\.data\.engine,\s*\.\.\.data\.ledger\]/);
   assert.doesNotMatch(wallet, /data\.engine\.map\(\(entry\) => \(\{/);
 });

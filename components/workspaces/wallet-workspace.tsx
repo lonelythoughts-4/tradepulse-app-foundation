@@ -8,7 +8,11 @@ import { DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import type { DeskState } from "../../lib/desk-types";
 import { getIdempotencyKeyForPayload } from "../../lib/idempotency-key";
 import { translateDeskPhrase } from "../../lib/desk-i18n";
-import { describeActivity } from "../../lib/activity-presentation";
+import {
+  describeActivity,
+  isBotActivity,
+  isDepositOrWithdrawal,
+} from "../../lib/activity-presentation";
 import { useDeskLanguage } from "../desk-language";
 import { useResourcePoller } from "./use-resource-poller";
 import {
@@ -302,7 +306,7 @@ function WalletWorkspaceBody({
   const routeChoiceVersion = useRef(0);
   const depositCheckInFlight = useRef(false);
   const [historyFilter, setHistoryFilter] = useState<
-    "all" | "deposit" | "withdraw" | "bot"
+    "all" | "deposit" | "withdraw"
   >("all");
   const [activityPageIndex, setActivityPageIndex] = useState(0);
   const [selectedActivityEntry, setSelectedActivityEntry] =
@@ -472,19 +476,19 @@ function WalletWorkspaceBody({
   const isWithdrawalAddress = (value: string) =>
     ["SPL"].includes(withdrawChain) ? isSolanaAddress(value) : ["ERC20", "BEP20", "BASE", "ARBITRUM", "POLYGON", "AVAX"].includes(withdrawChain) ? isEvmAddress(value) : value.trim().length >= 10;
   const filteredLedger = data.ledger.filter((entry) => {
+    if (!isDepositOrWithdrawal(entry.kind)) return false;
     if (historyFilter === "all") return true;
     const kind = entry.kind.toLowerCase();
-    if (historyFilter === "deposit") return kind.includes("deposit");
-    if (historyFilter === "withdraw") return kind.includes("withdraw");
-    return (
-      kind.includes("bot") || kind.includes("trade") || kind.includes("engine")
-    );
+    if (historyFilter === "deposit") return kind === "deposit_credit";
+    return kind === "withdraw";
   });
-  const sortedActivity = [...data.ledger].sort((a, b) => b.created_at - a.created_at);
-  const activityPageCount = Math.max(1, Math.ceil(sortedActivity.length / WALLET_ACTIVITY_PAGE_SIZE));
+  const sortedBotActivity = data.ledger
+    .filter(isBotActivity)
+    .sort((a, b) => b.created_at - a.created_at);
+  const activityPageCount = Math.max(1, Math.ceil(sortedBotActivity.length / WALLET_ACTIVITY_PAGE_SIZE));
   const activityPage = Math.min(activityPageIndex, activityPageCount - 1);
   const activityStart = activityPage * WALLET_ACTIVITY_PAGE_SIZE;
-  const activityPageRows = sortedActivity.slice(activityStart, activityStart + WALLET_ACTIVITY_PAGE_SIZE);
+  const activityPageRows = sortedBotActivity.slice(activityStart, activityStart + WALLET_ACTIVITY_PAGE_SIZE);
   const createRoute = async (allowParallel = false) => {
     if (routeCreateInFlight.current || !asset || !chain) return;
     const selectedRoute = depositRoutes.find(
@@ -1377,16 +1381,16 @@ function WalletWorkspaceBody({
         </button>
         <div className="ledger-header">
           <div>
-            <span className="eyebrow">{t("Transaction history")}</span>
-            <h2 id="transaction-history-title">{t("Transaction history")}</h2>
+            <span className="eyebrow">{t("History")}</span>
+            <h2 id="wallet-history-title">{t("History")}</h2>
           </div>
         </div>
         <div
           className="filter-chips"
           role="group"
-          aria-labelledby="transaction-history-title"
+          aria-labelledby="wallet-history-title"
         >
-          {(["all", "deposit", "withdraw", "bot"] as const).map((filter) => (
+          {(["all", "deposit", "withdraw"] as const).map((filter) => (
             <button
               key={filter}
               className={historyFilter === filter ? "active" : ""}
@@ -1397,16 +1401,14 @@ function WalletWorkspaceBody({
                 ? t("All")
                 : filter === "deposit"
                   ? t("Deposits")
-                  : filter === "withdraw"
-                    ? t("Withdrawals")
-                    : t("Bot activity")}
+                  : t("Withdrawals")}
             </button>
           ))}
         </div>
         <div
           className="ledger-scroll"
           role="region"
-          aria-labelledby="transaction-history-title"
+          aria-labelledby="wallet-history-title"
           tabIndex={0}
         >
           <GradientPanel className="ledger-card">
@@ -1434,11 +1436,9 @@ function WalletWorkspaceBody({
               })
             ) : (
               <div className="empty-wallet-state">
-                <img src="/illustrations/empty-wallet.png" alt={t("No wallet activity yet")} />
-                <strong>{t("No wallet activity yet")}</strong>
-                <small>
-                  {t("Your verified deposits, withdrawals, and bot allocations will appear here.")}
-                </small>
+                <img src="/illustrations/empty-wallet.png" alt={t("No deposit or withdrawal history yet.")} />
+                <strong>{t("No deposit or withdrawal history yet.")}</strong>
+                <small>{t("Only deposits and withdrawals appear here.")}</small>
               </div>
             )}
           </GradientPanel>
@@ -1464,7 +1464,7 @@ function WalletWorkspaceBody({
           tabIndex={0}
         >
           <GradientPanel className="ledger-card">
-            {sortedActivity.length ? (
+            {sortedBotActivity.length ? (
               activityPageRows.map((entry, index) => {
                   const amount = entry.amount_usd;
                   const isNonFinancial = isNonFinancialActivity(entry.kind);
@@ -1499,10 +1499,10 @@ function WalletWorkspaceBody({
               <div className="empty-wallet-state">
                 <img
                   src="/illustrations/empty-wallet.png"
-                  alt={t("No activity yet")}
+                  alt={t("No bot activity yet.")}
                 />
-                <strong>{t("No activity yet")}</strong>
-                <small>{t("Verified transfers and bot events will appear here.")}</small>
+                <strong>{t("No bot activity yet.")}</strong>
+                <small>{t("Bot trades and strategy events will appear here.")}</small>
               </div>
             )}
           </GradientPanel>
@@ -1511,8 +1511,8 @@ function WalletWorkspaceBody({
           <nav className="wallet-activity-pagination" aria-label={t("Activity")}>
             <span>{t("Showing {start}–{end} of {count} recent events", {
               start: activityStart + 1,
-              end: Math.min(activityStart + WALLET_ACTIVITY_PAGE_SIZE, sortedActivity.length),
-              count: sortedActivity.length,
+              end: Math.min(activityStart + WALLET_ACTIVITY_PAGE_SIZE, sortedBotActivity.length),
+              count: sortedBotActivity.length,
             })}</span>
             <div>
               <button
@@ -1602,7 +1602,7 @@ function WalletWorkspaceBody({
           <span>
             <History />
           </span>
-          <strong>{t("Transaction history")}</strong>
+          <strong>{t("History")}</strong>
           <ChevronRight />
         </button>
         <button onClick={() => setView("activity")}>

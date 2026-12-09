@@ -63,6 +63,17 @@ export function formatActivityStatus(status = ""): string {
   return statusNames[normalized] || titleWords(normalized || "recorded");
 }
 
+export function isDepositOrWithdrawal(kind: string): boolean {
+  return ["deposit_credit", "withdraw"].includes(kind.toLowerCase());
+}
+
+export function isBotActivity(entry: ActivityRecord): boolean {
+  const kind = entry.kind.toLowerCase();
+  return Boolean(entry.trade_detail)
+    || /bot|trade|engine|strategy/.test(kind)
+    || kind === "memecoin_beta_authorized";
+}
+
 export function formatActivityExitReason(reason?: string, netPnl?: number): string {
   if (!reason) return "Closed at the recorded settlement price";
   const value = reason.trim();
