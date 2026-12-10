@@ -1131,7 +1131,7 @@ html[data-theme="light"] .synthetic-demo-panel .status-chip.running{color:var(--
 .notification-mark-all{min-height:36px;padding:7px 0;font-size:11px;white-space:nowrap}
 .notification-list{display:grid;gap:8px;max-height:min(52vh,430px);overflow-y:auto;padding-right:3px;scrollbar-color:var(--primary) transparent;scrollbar-width:thin}
 .notification-item{display:grid;grid-template-columns:8px minmax(0,1fr);align-items:start;gap:12px;width:100%;padding:13px 12px;border:1px solid var(--border);border-radius:var(--tp-radius-sm);background:var(--tp-surface-raised);color:var(--tp-ink);text-align:left;transition:border-color .16s ease,background .16s ease,transform .16s ease}
-.notification-item:hover{border-color:color-mix(in srgb,var(--tp-primary) 38%,var(--border));background:var(--tp-accent-wash);transform:translateY(-1px)}
+.notification-item:hover{border-color:color-mix(in srgb,var(--primary) 38%,var(--border));background:var(--tp-accent-wash);transform:translateY(-1px)}
 .notification-item:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .notification-dot{width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--tp-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--tp-accent) 14%,transparent)}
 .notification-dot-success{background:var(--tp-positive);box-shadow:0 0 0 4px color-mix(in srgb,var(--tp-positive) 14%,transparent)}

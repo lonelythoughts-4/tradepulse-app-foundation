@@ -445,6 +445,12 @@ const phraseCatalog: Record<string, PhraseTranslations> = {
 };
 
 const workspacePhraseCatalog: Record<string, PhraseTranslations> = {
+  "Updates": ["Обновления", "अपडेट", "Actualizaciones", "Aggiornamenti", "更新", "更新", "Actualizări"],
+  "{count} unread": ["Непрочитанных: {count}", "अपठित: {count}", "Sin leer: {count}", "Non lette: {count}", "未读：{count}", "未読: {count}", "Necitite: {count}"],
+  "You're all caught up": ["Все уведомления прочитаны", "सभी सूचनाएँ पढ़ी जा चुकी हैं", "Todo está al día", "Tutto è aggiornato", "已全部读完", "すべて確認済み", "Totul este la zi"],
+  "Mark all read": ["Отметить всё как прочитанное", "सभी को पढ़ा हुआ चिह्नित करें", "Marcar todo como leído", "Segna tutto come letto", "全部标为已读", "すべて既読にする", "Marchează totul ca citit"],
+  "Mark as read": ["Отметить как прочитанное", "पढ़ा हुआ चिह्नित करें", "Marcar como leído", "Segna come letto", "标为已读", "既読にする", "Marchează ca citit"],
+  "No unread notifications.": ["Нет непрочитанных уведомлений.", "कोई अपठित सूचना नहीं है।", "No hay notificaciones sin leer.", "Non ci sono notifiche non lette.", "没有未读通知。", "未読の通知はありません。", "Nu există notificări necitite."],
   "CODE SET": ["КОД УСТАНОВЛЕН", "कोड सेट है", "CÓDIGO CONFIGURADO", "CODICE IMPOSTATO", "已设置代码", "コード設定済み", "COD SETAT"],
   "SET CODE": ["ЗАДАТЬ КОД", "कोड सेट करें", "CONFIGURAR CÓDIGO", "IMPOSTA CODICE", "设置代码", "コードを設定", "SETEAZĂ CODUL"],
   "Review desk identity": ["Проверить идентификатор", "डेस्क पहचान देखें", "Revisar identidad", "Rivedi identità", "查看身份信息", "本人確認を確認", "Verifică identitatea"],
