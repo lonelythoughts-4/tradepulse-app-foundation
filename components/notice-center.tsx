@@ -5,7 +5,7 @@ import { AccessibleDialog } from "./accessible-dialog";
 import { DeskLocalized } from "./desk-language";
 import { logDeskFailure } from "../lib/desk-api";
 
-export type WebNotice = { id: string; title: string; body: string };
+export type WebNotice = { id: string; title: string; body: string; kind?: string; created_at?: number };
 
 export function useNoticeCenter(scope: string, initial: WebNotice[], load: (signal?: AbortSignal) => Promise<WebNotice[]>) {
   const [open, setOpen] = useState(false);
@@ -48,41 +48,43 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
       refreshRef.current = () => {};
     };
   }, [scope]);
-  useEffect(() => {
-    if (!open || !scope || !notices.length) return;
+  const markRead = (id: string) => {
+    if (!scope) return;
     setRead((current) => {
-      const next = [...new Set([...current, ...notices.map((item) => item.id)])].slice(-500);
-      if (next.length === current.length && next.every((id, index) => id === current[index])) return current;
+      if (current.includes(id)) return current;
+      const next = [...current, id].slice(-500);
       try { localStorage.setItem(`tradepulse.notice-read:${scope}`, JSON.stringify(next)); }
       catch { /* The current session can still show notices without browser storage. */ }
       return next;
     });
-  }, [open, scope, notices]);
+  };
   const openNotices = () => {
-    if (scope && notices.length) {
-      setRead((current) => {
-        const next = [...new Set([...current, ...notices.map((item) => item.id)])].slice(-500);
-        try { localStorage.setItem(`tradepulse.notice-read:${scope}`, JSON.stringify(next)); }
-        catch { /* The current session can still show notices without browser storage. */ }
-        return next;
-      });
-    }
     setOpen(true);
     refreshRef.current();
   };
   return { open, setOpen, openNotices, notices,
-    unread: notices.filter((item) => !read.includes(item.id)).length };
+    read, markRead, unread: notices.filter((item) => !read.includes(item.id)).length };
 }
 
 export function NoticeCenter({ center, onPreferences }: {
   center: ReturnType<typeof useNoticeCenter>; onPreferences: () => void;
 }) {
   if (!center.open) return null;
+  const unreadNotices = center.notices.filter((item) => !center.read.includes(item.id));
+  const markAllRead = () => unreadNotices.forEach((item) => center.markRead(item.id));
   return <DeskLocalized><AccessibleDialog label="Notifications" onClose={() => center.setOpen(false)}>
-    <h2>Notifications</h2>
-    {center.notices.length ? center.notices.map((item) => <div className="activity-row" key={item.id}>
-      <div className="activity-info"><strong>{item.title}</strong><p>{item.body}</p></div>
-    </div>) : <p>No current notices.</p>}
+    <div className="notification-dialog">
+      <div className="notification-heading">
+        <div><span className="eyebrow">Updates</span><h2>Notifications</h2><p>{unreadNotices.length ? `${unreadNotices.length} unread` : "You're all caught up"}</p></div>
+        {unreadNotices.length ? <button type="button" className="text-action notification-mark-all" onClick={markAllRead}>Mark all read</button> : null}
+      </div>
+      <div className="notification-list">
+        {unreadNotices.length ? unreadNotices.map((item) => <button type="button" className="notification-item" key={item.id} onClick={() => center.markRead(item.id)}>
+          <span className={`notification-dot notification-dot-${item.kind || "info"}`} aria-hidden="true" />
+          <span className="notification-copy"><strong>{item.title}</strong><span>{item.body}</span><small>Mark as read</small></span>
+        </button>) : <p className="notification-empty">No unread notifications.</p>}
+      </div>
+    </div>
     <button type="button" className="ghost-action" onClick={onPreferences}>Telegram notification preferences</button>
     <button type="button" className="ghost-action" onClick={() => center.setOpen(false)}>Close</button>
   </AccessibleDialog></DeskLocalized>;
