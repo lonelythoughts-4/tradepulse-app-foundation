@@ -12,7 +12,7 @@ import { liveNetPnlLabel } from "../../lib/synthetic-position-pnl";
 import { syntheticMarketFromSearch, SYNTHETIC_MARKETS, type SyntheticMarket } from "../../lib/synthetic-market";
 import { syntheticQuoteStatus } from "../../lib/synthetic-quote-status";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
-import { logDeskFailure } from "../../lib/desk-api";
+import { DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { useResourcePoller } from "./use-resource-poller";
 import { ChevronRight, ProductPnlSummary, type ProductPnlSummaryData } from "./shared-ui";
 
@@ -349,7 +349,6 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
     const shouldReconcile = durableAction || (path === "/v1/synthetic/actions" && payload.action === "open");
     const actionLabel = durableAction ? "Submitting close request…" : null;
     if (actionLabel) onNotice(actionLabel);
-    let succeeded = false;
     try {
       const response = await store.runAction(key, () => request(path, { method: "POST", body: JSON.stringify(payload) }, environment, durableAction ? 40_000 : undefined));
       if (response.position || (path === "/v1/synthetic/actions" && payload.action === "open")) setHasStartedTradeThisSession(true);
@@ -379,16 +378,18 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
       const bot = path.match(/^\/v1\/bots\/(\d+)\/actions$/);
       if (bot && payload.action === "topup") onDashboardPatch((current) => current ? { ...current, wallet: response.wallet ? { ...current.wallet, ...response.wallet } : current.wallet, bots: current.bots.map((item) => item.id === bot[1] ? { ...item, ...(response.bot || {}) } : item) } : current);
       onNotice(response.message || "Your changes were saved.");
-      succeeded = true;
       return true;
     } catch (error) {
       logDeskFailure("synthetic.action", error);
-      if (durableAction) onNotice("");
+      onNotice(
+        error instanceof DeskApiError && error.responseMessage
+          ? error.responseMessage
+          : "TradeMemo could not complete this request. Please try again.",
+      );
       throw error;
     } finally {
       inFlightActionKeysRef.current.delete(key);
       if (shouldReconcile) {
-        if (!succeeded && durableAction) onNotice("");
         void reload().catch((error) => logDeskFailure("synthetic.dashboard-reconcile", error));
       }
     }

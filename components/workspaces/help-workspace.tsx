@@ -164,6 +164,7 @@ export function HelpWorkspace({
               onNotice("Recovery case submitted for review.");
             } catch (error) {
               logDeskFailure("support.recovery-create", error);
+              onNotice("TradeMemo could not submit this recovery case. Please try again.");
               void request("/v1/dashboard")
                 .then((latest) => {
                   if (Array.isArray(latest?.recovery_cases)) setRecoveryCases(latest.recovery_cases);

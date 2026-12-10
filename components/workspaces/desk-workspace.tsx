@@ -149,7 +149,7 @@ export function DeskWorkspace({
       void reload().catch((error) => logDeskFailure("desk.alerts-refresh", error));
     } catch (error) {
       logDeskFailure("desk.alert-create", error);
-      setAlertError("");
+      setAlertError("TradeMemo could not create this alert. Please try again.");
       void reload().catch((refreshError) => logDeskFailure("desk.alerts-refresh", refreshError));
     } finally {
       endAlertAction("create");
@@ -182,7 +182,7 @@ export function DeskWorkspace({
       if (requestId !== analystRequestId.current) return;
       logDeskFailure("desk.analyst-briefing", error);
       setAnalystProviderAvailable(null);
-      setAnalystError("");
+      setAnalystError("The briefing could not be generated. Please try again.");
     } finally {
       if (requestId === analystRequestId.current) setAnalystLoading(false);
     }
@@ -205,7 +205,7 @@ export function DeskWorkspace({
     } catch (error) {
       if (requestId === analystRequestId.current) {
         logDeskFailure("desk.analyst-escalate", error);
-        setAnalystError("");
+        setAnalystError("The support request could not be sent. Please try again.");
       }
     } finally {
       setSupportLoading(false);

@@ -165,7 +165,7 @@ export function AccountWorkspace({
       return true;
     } catch {
       setModalFeedback(null);
-      onNotice("");
+      onNotice("TradeMemo could not save this change. Please try again.");
       return false;
     } finally {
       setAccountPending(false);

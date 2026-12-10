@@ -627,6 +627,11 @@ export function AdminWorkspace({
       return true;
     } catch (error) {
       logDeskFailure("admin.action", error);
+      onNotice(
+        error instanceof DeskApiError && error.responseMessage
+          ? error.responseMessage
+          : "TradeMemo could not complete this request. Please try again.",
+      );
       return false;
     } finally {
       setPendingAdminActions((current) => {
@@ -1595,6 +1600,11 @@ export function AdminWorkspace({
               void refreshAdminTicket(ticketId, requestId);
             } catch (error) {
               logDeskFailure("admin.support-reply", error);
+              onNotice(
+                error instanceof DeskApiError && error.responseMessage
+                  ? error.responseMessage
+                  : "TradeMemo could not send the reply. Please try again.",
+              );
               scheduleReconcile();
               void refreshAdminTicket(ticketId, requestId);
             } finally {
