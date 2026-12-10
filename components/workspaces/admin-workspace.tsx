@@ -500,7 +500,7 @@ export function AdminWorkspace({
   const reviewedWithdrawal = withdrawalReview && admin.withdrawals.find((row) => row.id === withdrawalReview.row.id);
   const canReviewWithdrawal = (status: string, action: "approve" | "reject" | "mark_paid") =>
     action === "approve"
-      ? status === "pending_admin_release"
+      ? status === "pending_admin_release" || status === "failed_manual_review"
       : action === "reject"
         ? status === "pending_admin_release" || status === "approved"
         : environment === "mainnet" && (
