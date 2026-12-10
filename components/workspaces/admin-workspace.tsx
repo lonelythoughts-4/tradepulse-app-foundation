@@ -396,6 +396,7 @@ export function AdminWorkspace({
   const autouserScheduleRefreshQueued = useRef(new Set<string>());
   const autouserScheduleForceServerTimes = useRef(new Set<string>());
   const [adminHelpOpen, setAdminHelpOpen] = useState(false);
+  const [systemControlsOpen, setSystemControlsOpen] = useState(false);
   const [investorDirectory, setInvestorDirectory] = useState<InvestorDirectoryRow[] | null>(null);
   const [investorDirectoryStatus, setInvestorDirectoryStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
   const [investorDirectoryPending, setInvestorDirectoryPending] = useState(false);
@@ -546,6 +547,7 @@ export function AdminWorkspace({
     }
   };
   useEffect(() => {
+    if (!systemControlsOpen) return;
     let active = true;
     request("/v1/admin/synthetic-config")
       .then((response) => {
@@ -582,7 +584,7 @@ export function AdminWorkspace({
     return () => {
       active = false;
     };
-  }, [environment]);
+  }, [environment, systemControlsOpen]);
   const validTarget = /^@?[A-Za-z0-9_]{5,32}$/.test(adminMember) || /^\d+$/.test(adminMember);
   const validFunding = /^\d+$/.test(target) && Number(amount) > 0 && Boolean(reason.trim());
   const normalizedOnboardingTarget = onboardingTarget.trim();
@@ -2464,7 +2466,7 @@ export function AdminWorkspace({
         </GradientPanel>
           </div>
         </details>
-        <details className="admin-category">
+        <details className="admin-category" onToggle={(event) => setSystemControlsOpen(event.currentTarget.open)}>
           <summary><strong>System controls and activity</strong><span>Runtime settings, markets, notices, treasury, and settlements</span></summary>
           <div className="admin-category-grid">
         <GradientPanel className="admin-table">

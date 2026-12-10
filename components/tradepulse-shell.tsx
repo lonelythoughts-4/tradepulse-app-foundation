@@ -7106,9 +7106,6 @@ function LiveTradePulse() {
   const [adminReason, setAdminReason] = useState("");
   const [settingKey, setSettingKey] = useState("deposit_min_usd");
   const [settingValue, setSettingValue] = useState("");
-  const [vaultChain, setVaultChain] = useState("ERC20");
-  const [vaultAsset, setVaultAsset] = useState("USDT");
-  const [vaultAddress, setVaultAddress] = useState("");
   const [broadcastScope, setBroadcastScope] = useState("user");
   const [broadcastText, setBroadcastText] = useState("");
   const [broadcastConfirm, setBroadcastConfirm] = useState("");
@@ -7142,6 +7139,9 @@ function LiveTradePulse() {
   const [recoveryHash, setRecoveryHash] = useState("");
   const [recoveryDestination, setRecoveryDestination] = useState("");
   const [admin, setAdmin] = useState<LiveTradePulseAdmin | null>(null);
+  const [vaultChain, setVaultChain] = useState("ERC20");
+  const [vaultAsset, setVaultAsset] = useState("USDT");
+  const [vaultAddress, setVaultAddress] = useState("");
   const [adminLoadError, setAdminLoadError] = useState("");
   const [adminRetryPending, setAdminRetryPending] = useState(false);
   // Keep the pending action identity so a top-up, order, approval, or close
@@ -7374,7 +7374,8 @@ function LiveTradePulse() {
       let retryCount = 0;
       while (!next) {
         try {
-          next = await request<LiveDashboard>("/v1/dashboard", {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
+          const includeDetails = tab === "Wallet" || tab === "Flashback" || tab === "Desk" ? "1" : "0";
+          next = await request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`, {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
         } catch (error) {
           if (!shouldApplyEnvironmentProjection(targetEnvironment, selectedEnvironmentRef.current)) {
             return false;
@@ -7570,7 +7571,7 @@ function LiveTradePulse() {
     const refresh = () => {
       if (!active || inFlight) return;
       inFlight = true;
-      request<LiveTradePulseAdmin>("/v1/admin/overview?refresh_user_metrics=1", { signal: controller.signal }, selectedAtRequest, 45_000)
+      request<LiveTradePulseAdmin>("/v1/admin/overview", { signal: controller.signal }, selectedAtRequest, 45_000)
         .then((overview) => {
           if (!active || !shouldApplyEnvironmentProjection(selectedAtRequest, selectedEnvironmentRef.current)) return;
           setAdmin(overview);
@@ -7787,6 +7788,51 @@ function LiveTradePulse() {
           ...current,
           wallet: returnedWallet ? { ...current.wallet, ...returnedWallet } : current.wallet,
           bots: nextBots,
+        };
+      });
+    }
+    if (
+      path === "/v1/arbitrage/snapshot"
+      || /^\/v1\/arbitrage\/positions\/[^/]+\/close$/.test(path)
+    ) {
+      const returnedBot = response.bot && typeof response.bot === "object"
+        ? response.bot as Record<string, unknown>
+        : null;
+      const returnedWallet = response.wallet && typeof response.wallet === "object"
+        ? response.wallet as Partial<LiveDashboard["wallet"]>
+        : null;
+      const botId = String(returnedBot?.id || "");
+      const capital = Number(returnedBot?.capital_usd ?? returnedBot?.allocation_usd);
+      const compoundPercent = Number(returnedBot?.compound_percent);
+      const state = typeof returnedBot?.state === "string" ? returnedBot.state : undefined;
+      updateDashboard((current) => {
+        if (!current) return current;
+        const walletChanged = Boolean(returnedWallet && (
+          returnedWallet.available !== current.wallet.available
+          || returnedWallet.locked !== current.wallet.locked
+          || returnedWallet.equity !== current.wallet.equity
+          || returnedWallet.hwm !== current.wallet.hwm
+          || returnedWallet.tank !== current.wallet.tank
+          || returnedWallet.tank_capacity !== current.wallet.tank_capacity
+          || returnedWallet.tank_autofill !== current.wallet.tank_autofill
+        ));
+        const botChanged = Boolean(botId && current.bots.some((bot) => bot.id === botId && (
+          (Number.isFinite(capital) && bot.capital_usd !== capital)
+          || (Number.isFinite(compoundPercent) && bot.compound_percent !== compoundPercent)
+          || (state !== undefined && bot.state !== state)
+        )));
+        if (!walletChanged && !botChanged) return current;
+        return {
+          ...current,
+          wallet: returnedWallet ? { ...current.wallet, ...returnedWallet } : current.wallet,
+          bots: botId
+            ? current.bots.map((bot) => bot.id !== botId ? bot : {
+                ...bot,
+                ...(Number.isFinite(capital) ? { capital_usd: capital } : {}),
+                ...(Number.isFinite(compoundPercent) ? { compound_percent: compoundPercent } : {}),
+                ...(state !== undefined ? { state } : {}),
+              })
+            : current.bots,
         };
       });
     }
@@ -8196,7 +8242,7 @@ function LiveTradePulse() {
           {tab === "Dashboard" && (
             <DashboardWorkspace
               store={deskStore}
-              poll={(signal) => request("/v1/dashboard", { signal })}
+              poll={(signal) => request("/v1/dashboard?include_details=0", { signal })}
               onPollError={() => setNotice("")}
               bots={visualBots}
               model={visualModel}
@@ -8331,7 +8377,7 @@ function LiveTradePulse() {
           {tab === "Wallet" && (
             <WalletWorkspace
               store={deskStore}
-              poll={(signal) => request<LiveDashboard>("/v1/dashboard", { signal }, walletEnvironment)}
+              poll={(signal) => request<LiveDashboard>("/v1/dashboard?include_details=1", { signal }, walletEnvironment)}
               request={request}
               environment={walletEnvironment}
               onWalletUpdate={({ wallet, withdrawal, deposits, bots }) =>
