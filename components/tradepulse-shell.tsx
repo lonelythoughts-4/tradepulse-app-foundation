@@ -7374,7 +7374,7 @@ function LiveTradePulse() {
       let retryCount = 0;
       while (!next) {
         try {
-          const includeDetails = tab === "Wallet" || tab === "Flashback" || tab === "Desk" ? "1" : "0";
+          const includeDetails = tab === "Dashboard" || tab === "Wallet" || tab === "Flashback" || tab === "Desk" ? "1" : "0";
           next = await request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`, {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
         } catch (error) {
           if (!shouldApplyEnvironmentProjection(targetEnvironment, selectedEnvironmentRef.current)) {
@@ -8246,7 +8246,7 @@ function LiveTradePulse() {
           {tab === "Dashboard" && (
             <DashboardWorkspace
               store={deskStore}
-              poll={(signal) => request("/v1/dashboard?include_details=0", { signal })}
+              poll={(signal) => request("/v1/dashboard?include_details=1", { signal })}
               onPollError={() => setNotice("")}
               bots={visualBots}
               model={visualModel}
