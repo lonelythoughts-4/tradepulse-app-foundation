@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Children, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AccessibleDialog } from "../accessible-dialog";
 import { DeskLocalized } from "../desk-language";
 import { GradientPanel, Send, ShieldCheck, X } from "./shared-ui";
@@ -345,15 +345,6 @@ export function AdminWorkspace({
   const [broadcastTarget, setBroadcastTarget] = useState("");
   const [broadcastPending, setBroadcastPending] = useState(false);
   const [adminMember, setAdminMember] = useState("");
-  const [signerStatus, setSignerStatus] = useState<
-    "checking" | "locked" | "unlocked" | "unavailable"
-  >("checking");
-  const [signerPin, setSignerPin] = useState("");
-  const [signerPending, setSignerPending] = useState(false);
-  const [signerError, setSignerError] = useState("");
-  const signerSubmitting = useRef(false);
-  const [signerStatusRefreshPending, setSignerStatusRefreshPending] = useState(false);
-  const signerStatusRefreshSubmitting = useRef(false);
   const [syntheticConfig, setSyntheticConfig] = useState<Record<string, string>>({});
   const [syntheticAutoRejections, setSyntheticAutoRejections] = useState<Array<{
     timestamp: number;
@@ -556,22 +547,6 @@ export function AdminWorkspace({
   };
   useEffect(() => {
     let active = true;
-    setSignerStatus("checking");
-    setSignerError("");
-    request("/v1/admin/signer", {}, environment)
-      .then((response) => {
-        if (!active) return;
-        if (response.status !== "locked" && response.status !== "unlocked") {
-          throw new Error("The signer returned an invalid status.");
-        }
-        setSignerStatus(response.status);
-      })
-      .catch((error) => {
-        if (!active) return;
-        logDeskFailure("admin.signer-status", error);
-        setSignerStatus("unavailable");
-        setSignerError("");
-      });
     request("/v1/admin/synthetic-config")
       .then((response) => {
         if (active) setSyntheticConfig(response.settings || {});
@@ -608,89 +583,6 @@ export function AdminWorkspace({
       active = false;
     };
   }, [environment]);
-  const unlockSigner = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (signerSubmitting.current || !signerPin.trim()) return;
-    signerSubmitting.current = true;
-    setSignerPending(true);
-    setSignerError("");
-    const pin = signerPin;
-    setSignerPin("");
-    try {
-      const response = await request(
-        "/v1/admin/signer",
-        {
-          method: "POST",
-          body: JSON.stringify({ action: "unlock", pin }),
-        },
-        environment,
-        20_000,
-      );
-      if (response.status !== "unlocked") {
-        throw new Error("The signer did not confirm that it was unlocked.");
-      }
-      setSignerStatus("unlocked");
-      onNotice("Protected signer unlocked. Signer-backed operations can proceed.");
-    } catch (error) {
-      logDeskFailure("admin.signer-unlock", error);
-      setSignerStatus("locked");
-      setSignerError(error instanceof Error ? error.message : "The signer could not be unlocked. Review its status before trying again.");
-    } finally {
-      signerSubmitting.current = false;
-      setSignerPending(false);
-    }
-  };
-  const lockSigner = async () => {
-    if (signerSubmitting.current) return;
-    signerSubmitting.current = true;
-    setSignerPending(true);
-    setSignerError("");
-    setSignerPin("");
-    try {
-      const response = await request(
-        "/v1/admin/signer",
-        {
-          method: "POST",
-          body: JSON.stringify({ action: "lock" }),
-        },
-        environment,
-        20_000,
-      );
-      if (response.status !== "locked") {
-        throw new Error("The signer did not confirm that it was locked.");
-      }
-      setSignerStatus("locked");
-      onNotice("Protected signer locked.");
-    } catch (error) {
-      logDeskFailure("admin.signer-lock", error);
-      setSignerStatus("unavailable");
-      setSignerError("");
-    } finally {
-      signerSubmitting.current = false;
-      setSignerPending(false);
-    }
-  };
-  const refreshSignerStatus = async () => {
-    if (signerStatusRefreshSubmitting.current) return;
-    signerStatusRefreshSubmitting.current = true;
-    setSignerStatusRefreshPending(true);
-    setSignerStatus("checking");
-    setSignerError("");
-    try {
-      const response = await request("/v1/admin/signer", {}, environment);
-      if (response.status !== "locked" && response.status !== "unlocked") {
-        throw new Error("The signer returned an invalid status.");
-      }
-      setSignerStatus(response.status);
-    } catch (error) {
-      logDeskFailure("admin.signer-status", error);
-      setSignerStatus("unavailable");
-      setSignerError("");
-    } finally {
-      signerStatusRefreshSubmitting.current = false;
-      setSignerStatusRefreshPending(false);
-    }
-  };
   const validTarget = /^@?[A-Za-z0-9_]{5,32}$/.test(adminMember) || /^\d+$/.test(adminMember);
   const validFunding = /^\d+$/.test(target) && Number(amount) > 0 && Boolean(reason.trim());
   const normalizedOnboardingTarget = onboardingTarget.trim();
@@ -1877,93 +1769,6 @@ export function AdminWorkspace({
             </button>)}
           </AdminScrollableList>
         </> : investorDirectoryError ? <p role="status">{investorDirectoryError}</p> : <p role="status">Open this section to load the verified investor directory.</p>}
-      </details>
-      <details className="admin-table signer-control" aria-labelledby="signer-control-title">
-        <summary className="signer-control-reserve-summary">
-          <div className="signer-control-header">
-          <div className="signer-control-title">
-            <h3 id="signer-control-title">Protected signer</h3>
-            <p>
-              Unlocking keeps the signing key available in server memory for
-              signer-backed operations. It does not send funds.
-            </p>
-          </div>
-          <span
-            className="signer-control-status"
-            data-state={signerStatus}
-            role="status"
-            aria-live="polite"
-          >
-            {signerStatus === "checking"
-              ? "Checking status…"
-              : signerStatus === "unavailable"
-                ? "Unavailable"
-                : signerStatus === "unlocked"
-                  ? "Unlocked"
-                  : "Locked"}
-          </span>
-          </div>
-        </summary>
-        <div className="signer-control-body">
-        {signerStatus === "locked" && (
-          <form className="signer-control-form" onSubmit={(event) => void unlockSigner(event)}>
-            <label className="amount-field">
-              Signer unlock PIN
-              <input
-                type="password"
-                name="signer-unlock-pin"
-                inputMode="numeric"
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={1024}
-                value={signerPin}
-                onChange={(event) => setSignerPin(event.target.value)}
-                disabled={signerPending}
-              />
-            </label>
-            <button
-              className="primary-action"
-              type="submit"
-              disabled={signerPending || !signerPin.trim()}
-              aria-busy={signerPending}
-            >
-              {signerPending ? "Unlocking signer…" : "Unlock signer"}
-            </button>
-          </form>
-        )}
-        {signerStatus === "unlocked" && (
-          <div className="signer-control-unavailable">
-            <p className="signer-control-note">
-              The signer is unlocked in memory. Lock it as soon as this task is complete.
-            </p>
-            <button
-              className="danger-action"
-              type="button"
-              disabled={signerPending}
-              aria-busy={signerPending}
-              onClick={() => void lockSigner()}
-            >
-              {signerPending ? "Locking signer…" : "Lock signer"}
-            </button>
-          </div>
-        )}
-        {signerStatus === "unavailable" && (
-          <div className="signer-control-unavailable">
-            <button
-              className="text-action"
-              type="button"
-              disabled={signerStatusRefreshPending}
-              aria-busy={signerStatusRefreshPending}
-              onClick={() => void refreshSignerStatus()}
-            >
-              {signerStatusRefreshPending ? "Checking…" : "Retry signer status"}
-            </button>
-          </div>
-        )}
-        {signerError && signerStatus !== "unavailable" && (
-          <p className="signer-control-note" role="status">{signerError}</p>
-        )}
-        </div>
       </details>
       <details
         className="admin-table admin-funding-activity"
