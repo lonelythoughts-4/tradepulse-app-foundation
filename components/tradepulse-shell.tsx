@@ -7491,6 +7491,10 @@ function LiveTradePulse() {
     void load();
   }, []);
   useEffect(() => {
+    if (tab !== "Wallet" && tab !== "Flashback" && tab !== "Desk") return;
+    void dashboardRefreshRef.current(webEnvironment);
+  }, [tab, webEnvironment]);
+  useEffect(() => {
     const refreshVisibleDesk = () => {
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
