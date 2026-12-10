@@ -4611,23 +4611,7 @@ function LiveAdminScreen({
   const [broadcast, setBroadcast] = useState("");
   const [confirm, setConfirm] = useState("");
   const [adminMember, setAdminMember] = useState("");
-  const [vaultChain, setVaultChain] = useState("");
-  const [vaultAsset, setVaultAsset] = useState("USDT");
-  const [vaultAddress, setVaultAddress] = useState("");
-  const [vaults, setVaults] = useState<
-    Array<{ chain: string; asset: string; address: string }>
-  >([]);
   useEffect(() => {
-    setVaultChain((current) =>
-      admin.chains.some((chain) => chain.id === current)
-        ? current
-        : admin.chains[0]?.id || "",
-    );
-    request("/v1/admin/vaults")
-      .then((response) =>
-        setVaults(Array.isArray(response.vaults) ? response.vaults : []),
-      )
-      .catch(() => setVaults([]));
   }, [environment]);
   const validTarget = /^@?[A-Za-z0-9_]{5,32}$/.test(adminMember) || /^\d+$/.test(adminMember);
   const validFunding = /^\d+$/.test(target) && Number(amount) > 0 && Boolean(reason.trim());
@@ -4986,102 +4970,6 @@ function LiveAdminScreen({
           >
             Add administrator <ShieldCheck />
           </button>
-        </GradientPanel>
-        <GradientPanel className="admin-table">
-          <span className="eyebrow">APPROVED VAULT DESTINATIONS</span>
-          <h2>Environment-scoped treasury routes</h2>
-          <p>
-            {environment.toUpperCase()} only. Saving a route here cannot modify
-            the other workspace.
-          </p>
-          <select
-            value={vaultChain}
-            onChange={(event) => setVaultChain(event.target.value)}
-          >
-            {admin.chains.map((chain) => (
-              <option key={chain.id} value={chain.id}>
-                {chain.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={vaultAsset}
-            onChange={(event) => setVaultAsset(event.target.value)}
-          >
-            <option value="USDT">USDT</option>
-            <option value="USDC">USDC</option>
-          </select>
-          <input
-            value={vaultAddress}
-            onChange={(event) =>
-              setVaultAddress(event.target.value.replace(/\s/g, ""))
-            }
-            placeholder="Approved vault address"
-          />
-          <button
-            className="primary-action"
-            disabled={!vaultChain || !vaultAsset || !vaultAddress}
-            onClick={async () => {
-              try {
-                await request("/v1/admin/vaults", {
-                  method: "POST",
-                  body: JSON.stringify({
-                    chain: vaultChain,
-                    asset: vaultAsset,
-                    address: vaultAddress,
-                  }),
-                });
-                setVaultAddress("");
-                const response = await request("/v1/admin/vaults");
-                setVaults(Array.isArray(response.vaults) ? response.vaults : []);
-                onNotice("Approved vault destination saved.");
-              } catch (error) {
-                onNotice(
-                  error instanceof Error
-                    ? error.message
-                    : "Could not save vault destination.",
-                );
-              }
-            }}
-          >
-            Save vault route <ShieldCheck />
-          </button>
-          {vaults.length ? (
-            vaults
-              .filter((vault) => admin.chains.some((chain) => chain.id === vault.chain))
-              .map((vault) => (
-                <div className="admin-row" key={`${vault.chain}-${vault.asset}`}>
-                  <div>
-                    <strong>{vault.asset} / {vault.chain}</strong>
-                    <small className="mono">{vault.address}</small>
-                  </div>
-                  <span className="status-chip running">approved</span>
-                </div>
-              ))
-          ) : (
-            <p>No approved routes in this workspace.</p>
-          )}
-        </GradientPanel>
-        <GradientPanel className="admin-table">
-          <span className="eyebrow">ENGINE SETTLEMENTS</span>
-          <h2>Environment-scoped results</h2>
-          <p>Completed bot results recorded for this workspace.</p>
-          {admin.engine.length ? (
-            admin.engine.map((row) => (
-              <div className="admin-row" key={row.event_key}>
-                <div>
-                  <strong>{row.bot_name || "Trading bot"}</strong>
-                  <small className="mono">{row.event_key.slice(0, 14)}</small>
-                </div>
-                <div className="admin-row-value">
-                  <strong>{money(row.net_realized)}</strong>
-                  <small className="mono">{row.status}</small>
-                </div>
-              </div>
-            ))
-          ) : (
-            <p>No engine settlements in this workspace.</p>
-          )}
         </GradientPanel>
       </div>
     </div>
@@ -7046,9 +6934,6 @@ function LiveTradePulse() {
   const [adminReason, setAdminReason] = useState("");
   const [settingKey, setSettingKey] = useState("deposit_min_usd");
   const [settingValue, setSettingValue] = useState("");
-  const [vaultChain, setVaultChain] = useState("ERC20");
-  const [vaultAsset, setVaultAsset] = useState("USDT");
-  const [vaultAddress, setVaultAddress] = useState("");
   const [broadcastScope, setBroadcastScope] = useState("user");
   const [broadcastText, setBroadcastText] = useState("");
   const [broadcastConfirm, setBroadcastConfirm] = useState("");
@@ -9017,51 +8902,6 @@ function LiveTradePulse() {
                     </button>
                   </div>
                 ))}
-              </GradientPanel>
-              <GradientPanel className="admin-table">
-                <span className="eyebrow">APPROVED VAULTS</span>
-                <h2>Signer destinations</h2>
-                <p>
-                  Only set an approved destination after verifying the full
-                  address outside this screen. Never enter a seed phrase or
-                  private key.
-                </p>
-                <div className="alert-fields">
-                  <select
-                    value={vaultChain}
-                    onChange={(event) => setVaultChain(event.target.value)}
-                  >
-                    <option value="ERC20">Ethereum</option>
-                    <option value="BEP20">BNB Chain</option>
-                    <option value="BASE">Base</option>
-                    <option value="ARBITRUM">Arbitrum</option>
-                    <option value="POLYGON">Polygon</option>
-                  </select>
-                  <select
-                    value={vaultAsset}
-                    onChange={(event) => setVaultAsset(event.target.value)}
-                  >
-                    <option>USDT</option>
-                    <option>USDC</option>
-                  </select>
-                </div>
-                <input
-                  value={vaultAddress}
-                  onChange={(event) => setVaultAddress(event.target.value)}
-                  placeholder="Approved vault address"
-                />
-                <button
-                  className="primary-action"
-                  onClick={() =>
-                    act("/v1/admin/vaults", {
-                      chain: vaultChain,
-                      asset: vaultAsset,
-                      address: vaultAddress,
-                    })
-                  }
-                >
-                  Save approved vault
-                </button>
               </GradientPanel>
               <GradientPanel className="admin-table">
                 <span className="eyebrow">BROADCAST CENTER</span>

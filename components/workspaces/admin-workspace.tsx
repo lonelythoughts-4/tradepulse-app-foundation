@@ -354,13 +354,6 @@ export function AdminWorkspace({
   const signerSubmitting = useRef(false);
   const [signerStatusRefreshPending, setSignerStatusRefreshPending] = useState(false);
   const signerStatusRefreshSubmitting = useRef(false);
-  const [vaultChain, setVaultChain] = useState("");
-  const [vaultAsset, setVaultAsset] = useState("USDT");
-  const [vaultAddress, setVaultAddress] = useState("");
-  const [vaultSavePending, setVaultSavePending] = useState(false);
-  const [vaults, setVaults] = useState<
-    Array<{ chain: string; asset: string; address: string }>
-  >([]);
   const [syntheticConfig, setSyntheticConfig] = useState<Record<string, string>>({});
   const [syntheticAutoRejections, setSyntheticAutoRejections] = useState<Array<{
     timestamp: number;
@@ -370,8 +363,6 @@ export function AdminWorkspace({
   }>>([]);
   const [syntheticAutoRejectionsLoaded, setSyntheticAutoRejectionsLoaded] = useState(false);
   const [syntheticAutoRejectionsPending, setSyntheticAutoRejectionsPending] = useState(false);
-  const [flashbackDirectionConfig, setFlashbackDirectionConfig] = useState("");
-  const [flashbackDirectionHistory, setFlashbackDirectionHistory] = useState<Array<{ id: string; market: string; direction: string; state: string; allocation_usd: number; return_usd?: number; user_net_usd?: number; close_reason?: string; settled_at?: number }>>([]);
   const [memecoinConfig, setMemecoinConfig] = useState<Record<string, string>>({});
   const [memecoinMetrics, setMemecoinMetrics] = useState<Record<string, number | boolean>>({});
   const [pendingAdminActions, setPendingAdminActions] = useState<Record<string, boolean>>({});
@@ -564,11 +555,6 @@ export function AdminWorkspace({
     }
   };
   useEffect(() => {
-    setVaultChain((current) =>
-      admin.chains.some((chain) => chain.id === current)
-        ? current
-        : admin.chains[0]?.id || "",
-    );
     let active = true;
     setSignerStatus("checking");
     setSignerError("");
@@ -585,13 +571,6 @@ export function AdminWorkspace({
         logDeskFailure("admin.signer-status", error);
         setSignerStatus("unavailable");
         setSignerError("");
-      });
-    request("/v1/admin/vaults")
-      .then((response) => {
-        if (active) setVaults(Array.isArray(response.vaults) ? response.vaults : []);
-      })
-      .catch((error) => {
-        if (active) logDeskFailure("admin.vaults", error);
       });
     request("/v1/admin/synthetic-config")
       .then((response) => {
@@ -624,15 +603,6 @@ export function AdminWorkspace({
       })
       .catch((error) => {
         if (active) logDeskFailure("admin.memecoin-config", error);
-      });
-    request("/v1/admin/flashback-direction-config")
-      .then((response) => {
-        if (!active) return;
-        setFlashbackDirectionConfig(JSON.stringify(response.config || {}, null, 2));
-        setFlashbackDirectionHistory(Array.isArray(response.sessions) ? response.sessions : []);
-      })
-      .catch((error) => {
-        if (active) logDeskFailure("admin.flashback-direction-config", error);
       });
     return () => {
       active = false;
@@ -1100,28 +1070,6 @@ export function AdminWorkspace({
       onNotice("Synthetic configuration saved and audit logged.");
     } catch (error) {
       logDeskFailure("admin.synthetic-config", error);
-    } finally {
-      setPendingAdminActions((current) => {
-        const next = { ...current };
-        delete next[actionKey];
-        return next;
-      });
-    }
-  };
-  const saveFlashbackDirectionConfig = async () => {
-    const actionKey = "flashback-direction:config";
-    if (isAdminActionPending(actionKey)) return;
-    setPendingAdminActions((current) => ({ ...current, [actionKey]: true }));
-    try {
-      const response = await request("/v1/admin/flashback-direction-config", {
-        method: "PUT",
-        body: flashbackDirectionConfig,
-      });
-      setFlashbackDirectionConfig(JSON.stringify(response.config || {}, null, 2));
-      setFlashbackDirectionHistory(Array.isArray(response.sessions) ? response.sessions : []);
-      onNotice("Direction catalog saved. Existing contracts keep their recorded terms.");
-    } catch (error) {
-      logDeskFailure("admin.direction-config", error);
     } finally {
       setPendingAdminActions((current) => {
         const next = { ...current };
@@ -2810,13 +2758,12 @@ export function AdminWorkspace({
             <option value="withdraw_min_usd">Withdrawal minimum</option>
             <option value="community_url">Community link</option>
             <option value="popup_ttl_seconds">Popup cleanup seconds</option>
-            <option value="flashback_direction_config">Flashback Direction catalog (JSON)</option>
           </select>
           <input
             value={settingValue}
             aria-label="New runtime setting value"
             onChange={(e) => setSettingValue(e.target.value)}
-            placeholder={settingKey === "flashback_direction_config" ? '{"version":1,"markets":[{"symbol":"BTC","enabled":true}],"schedule":[...]}' : "New value"}
+            placeholder="New value"
           />
           <button
             className="primary-action"
@@ -2839,30 +2786,6 @@ export function AdminWorkspace({
               <small className="mono">{row.value}</small>
             </div>
           ))}
-        </GradientPanel>
-        <GradientPanel className="admin-table">
-          <span className="eyebrow">FLASHBACK DIRECTION</span>
-          <h2>Published market catalog</h2>
-          <p>Enable only the reviewed Kraken USD pairs. The stored version, market, direction, return, and reference prices are fixed on each new contract; editing this catalog never changes an existing one.</p>
-          <label className="amount-field" htmlFor="flashback-direction-config">Catalog and schedule</label>
-          <textarea
-            id="flashback-direction-config"
-            value={flashbackDirectionConfig}
-            aria-label="Flashback Direction catalog and schedule"
-            onChange={(event) => setFlashbackDirectionConfig(event.target.value)}
-            placeholder='{"version":1,"markets":[{"symbol":"BTC","pair":"XBTUSD","enabled":true}],"schedule":[...]}'
-          />
-          <button className="primary-action" disabled={!flashbackDirectionConfig.trim() || isAdminActionPending("flashback-direction:config")} aria-busy={isAdminActionPending("flashback-direction:config")} onClick={() => void saveFlashbackDirectionConfig()}>
-            {isAdminActionPending("flashback-direction:config") ? "Saving catalog…" : "Save Direction catalog"}
-          </button>
-          <div className="section-heading"><h3>Settlement audit</h3><span>{flashbackDirectionHistory.length} latest</span></div>
-          {flashbackDirectionHistory.length ? <AdminScrollableList label="Flashback Direction settlement audit">
-            {flashbackDirectionHistory.map((session) => (
-            <div className="admin-row" key={session.id}>
-              <div><strong>{session.market}/USD · {String(session.direction || "").toUpperCase()} · {session.state}</strong><small className="mono">{money(Number(session.allocation_usd || 0))} ENTRY / {money(Number(session.return_usd || 0))} RETURNED / {money(Number(session.user_net_usd || 0))} NET / {session.close_reason || "PENDING"}</small></div>
-            </div>
-            ))}
-          </AdminScrollableList> : <p className="mono">NO DIRECTION CONTRACTS HAVE SETTLED OR OPENED.</p>}
         </GradientPanel>
         <GradientPanel className="admin-table">
           <span className="eyebrow">BROADCAST COMPOSER</span>
@@ -2996,87 +2919,6 @@ export function AdminWorkspace({
           </button>
         </GradientPanel>
         <GradientPanel className="admin-table">
-          <span className="eyebrow">APPROVED VAULT DESTINATIONS</span>
-          <h2>Environment-scoped treasury routes</h2>
-          <p>
-            {environment.toUpperCase()} only. Saving a route here cannot modify
-            the other workspace.
-          </p>
-          <select
-            value={vaultChain}
-            aria-label="Treasury vault network"
-            onChange={(event) => setVaultChain(event.target.value)}
-          >
-            {admin.chains.map((chain) => (
-              <option key={chain.id} value={chain.id}>
-                {chain.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={vaultAsset}
-            aria-label="Treasury vault asset"
-            onChange={(event) => setVaultAsset(event.target.value)}
-          >
-            <option value="USDT">USDT</option>
-            <option value="USDC">USDC</option>
-          </select>
-          <input
-            value={vaultAddress}
-            aria-label="Approved treasury vault address"
-            onChange={(event) =>
-              setVaultAddress(event.target.value.replace(/\s/g, ""))
-            }
-            placeholder="Approved vault address"
-          />
-          <button
-            className="primary-action"
-            disabled={!vaultChain || !vaultAsset || !vaultAddress || vaultSavePending}
-            aria-busy={vaultSavePending}
-            onClick={async () => {
-              if (vaultSavePending) return;
-              setVaultSavePending(true);
-              try {
-                await request("/v1/admin/vaults", {
-                  method: "POST",
-                  body: JSON.stringify({
-                    chain: vaultChain,
-                    asset: vaultAsset,
-                    address: vaultAddress,
-                  }),
-                });
-                setVaultAddress("");
-                const response = await request("/v1/admin/vaults");
-                setVaults(Array.isArray(response.vaults) ? response.vaults : []);
-                onNotice("Approved vault destination saved.");
-              } catch (error) {
-                logDeskFailure("admin.vault-save", error);
-              } finally {
-                setVaultSavePending(false);
-              }
-            }}
-          >
-            {vaultSavePending ? "Saving…" : "Save vault route"} <ShieldCheck />
-          </button>
-          {vaults.length ? (
-            <AdminScrollableList label="Approved vault routes" emptyMessage="No approved routes for this network.">
-              {vaults
-              .filter((vault) => admin.chains.some((chain) => chain.id === vault.chain))
-              .map((vault) => (
-                <div className="admin-row" key={`${vault.chain}-${vault.asset}`}>
-                  <div>
-                    <strong>{vault.asset} / {vault.chain}</strong>
-                    <small className="mono">{vault.address}</small>
-                  </div>
-                  <span className="status-chip running">approved</span>
-                </div>
-              ))}
-            </AdminScrollableList>
-          ) : (
-            <p>No approved routes in this workspace.</p>
-          )}
-        </GradientPanel>
-        <GradientPanel className="admin-table">
           <span className="eyebrow">SYNTHETIC CONTROLS</span>
           <h2>Live settlement and exposure</h2>
           <p>These controls apply to the shared engine. Mainnet and testnet balances remain isolated.</p>
@@ -3136,29 +2978,6 @@ export function AdminWorkspace({
             </div>
             ))}
           </AdminScrollableList> : <p role="status">No recent Auto rejections.</p>}
-        </GradientPanel>
-        <GradientPanel className="admin-table">
-          <span className="eyebrow">ENGINE SETTLEMENTS</span>
-          <h2>Environment-scoped results</h2>
-          <p>Completed bot results recorded for this workspace.</p>
-          {admin.engine.length ? (
-            <AdminScrollableList label="Engine settlements">
-              {admin.engine.map((row) => (
-              <div className="admin-row" key={row.event_key}>
-                <div>
-                  <strong>{row.bot_name || "Trading bot"}</strong>
-                  <small className="mono">{row.event_key.slice(0, 14)}</small>
-                </div>
-                <div className="admin-row-value">
-                  <strong>{money(row.net_realized)}</strong>
-                  <small className="mono">{row.status}</small>
-                </div>
-              </div>
-              ))}
-            </AdminScrollableList>
-          ) : (
-            <p>No engine settlements in this workspace.</p>
-          )}
         </GradientPanel>
           </div>
         </details>
