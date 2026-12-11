@@ -172,7 +172,8 @@ test("dashboard retries are bounded, expose manual recovery, and preserve the 40
   );
 
   assert.match(shell, /if \(response\.status === 401\) \{/);
-  assert.match(shell, /path === "\/v1\/dashboard" \|\| path === "\/v1\/auth\/miniapp\/verify"/);
+  assert.match(shell, /const requestRoute = path\.split\("\\?", 1\)\[0\]/);
+  assert.match(shell, /requestRoute === "\/v1\/dashboard" \|\| requestRoute === "\/v1\/auth\/miniapp\/verify"/);
   assert.match(shell, /setSessionHandoffRequired\(true\)/);
   assert.match(shell, /if \(!shouldRetryDashboardRead\(error, retryCount\)\) throw error;/);
   assert.match(shell, /DASHBOARD_REQUEST_TIMEOUT_MS/);
