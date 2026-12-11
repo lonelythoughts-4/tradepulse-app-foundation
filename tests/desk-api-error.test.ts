@@ -170,6 +170,10 @@ test("dashboard retries are bounded, expose manual recovery, and preserve the 40
     new URL("../components/desk-loading.tsx", import.meta.url),
     "utf8",
   );
+  const miniAppRoute = await readFile(
+    new URL("../app/api/v1/auth/miniapp/verify/route.ts", import.meta.url),
+    "utf8",
+  );
 
   assert.match(shell, /if \(response\.status === 401\) \{/);
   assert.match(shell, /const requestRoute = path\.split\("\\?", 1\)\[0\]/);
@@ -177,6 +181,7 @@ test("dashboard retries are bounded, expose manual recovery, and preserve the 40
   assert.match(shell, /setSessionHandoffRequired\(true\)/);
   assert.match(shell, /if \(!shouldRetryDashboardRead\(error, retryCount\)\) throw error;/);
   assert.match(shell, /DASHBOARD_REQUEST_TIMEOUT_MS/);
+  assert.match(miniAppRoute, /proxyPlatformRequest\(request, '/v1\/auth\/miniapp\/verify'\)/);
   assert.match(shell, /onRetry=\{notice \? \(\) => \{ void load\(\); \} : undefined\}/);
   assert.match(shell, /request\(\s*"\/v1\/auth\/miniapp\/verify"[\s\S]*?snapshot\.user\.id === verifiedUserId/);
   assert.match(loading, /Retry connection/);
@@ -200,7 +205,7 @@ test("saved browser dashboards hydrate before background auth and never bypass T
   assert.match(shell, /if \(next && verifiedDashboardRef\.current\) persistDashboardSnapshot\(next\)/);
   assert.match(
     shell,
-    /if \(response\.status === 401\) \{\s*if \(path === "\/v1\/dashboard" \|\| path === "\/v1\/auth\/miniapp\/verify"\) \{[\s\S]*?setSessionHandoffRequired\(true\)/,
+    /if \(response\.status === 401\) \{[\s\S]*?requestRoute = path\.split\("\\?", 1\)\[0\][\s\S]*?setSessionHandoffRequired\(true\)/,
   );
   assert.match(shell, /optimisticSnapshotHydratedRef\.current = true;\s*activeDashboardSnapshotScopeRef\.current = scope/);
   assert.match(shell, /const checkingSession = !data && !optimisticSnapshotHydratedRef\.current/);
