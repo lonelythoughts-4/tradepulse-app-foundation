@@ -5,9 +5,9 @@ import { AccessibleDialog } from "./accessible-dialog";
 import { DeskLocalized } from "./desk-language";
 import { logDeskFailure } from "../lib/desk-api";
 
-export type WebNotice = { id: string; title: string; body: string; kind?: string; created_at?: number };
+export type WebNotice = { id: string; title: string; body: string; kind?: string; created_at?: number; read?: boolean };
 
-export function useNoticeCenter(scope: string, initial: WebNotice[], load: (signal?: AbortSignal) => Promise<WebNotice[]>) {
+export function useNoticeCenter(scope: string, initial: WebNotice[], load: (signal?: AbortSignal) => Promise<WebNotice[]>, persistRead?: (id: string) => Promise<void>) {
   const [open, setOpen] = useState(false);
   const [notices, setNotices] = useState<WebNotice[]>([]);
   const [read, setRead] = useState<string[]>([]);
@@ -24,7 +24,7 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
       const value: unknown = JSON.parse(localStorage.getItem(`tradepulse.notice-read:${scope}`) || "[]");
       if (Array.isArray(value)) saved = value.filter((id): id is string => typeof id === "string");
     } catch { /* Read state remains available for this session. */ }
-    setRead(saved);
+    setRead([...new Set([...saved, ...initialRef.current.filter((item) => item.read).map((item) => item.id)])]);
     if (!scope) return;
     let cancelled = false;
     let inFlight = false;
@@ -36,6 +36,7 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
         const next = await loadRef.current(controller.signal);
         if (cancelled) return;
         setNotices(next);
+        setRead((current) => [...new Set([...current, ...next.filter((item) => item.read).map((item) => item.id)])].slice(-500));
       } catch (error) {
         if (!cancelled && !controller.signal.aborted) logDeskFailure("notifications.refresh", error);
       } finally { inFlight = false; }
@@ -57,6 +58,7 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
       catch { /* The current session can still show notices without browser storage. */ }
       return next;
     });
+    if (persistRead) void persistRead(id).catch((error) => logDeskFailure("notifications.mark-read", error));
   };
   const openNotices = () => {
     setOpen(true);

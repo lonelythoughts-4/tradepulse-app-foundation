@@ -7291,6 +7291,11 @@ function LiveTradePulse() {
     // Notification refreshes must not replace the desk projection.
     const result = await request("/v1/account/notices", { signal });
     return result.notices || [];
+  }, async (id) => {
+    await request("/v1/account/notices", {
+      method: "POST",
+      body: JSON.stringify({ event_id: id }),
+    });
   });
   const load = async (targetEnvironment = webEnvironment): Promise<boolean> => {
     // Every view reads the same account projection.  Reuse an in-flight read
