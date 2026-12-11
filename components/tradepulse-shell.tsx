@@ -7252,7 +7252,7 @@ function LiveTradePulse() {
           });
           if (response.status === 401) {
             const requestRoute = path.split("?", 1)[0];
-            if (requestRoute === "/v1/dashboard" || requestRoute === "/v1/auth/miniapp/verify") {
+            if (!data || requestRoute === "/v1/dashboard" || requestRoute === "/v1/auth/miniapp/verify") {
               dashboardAuthenticationRejectedRef.current = true;
               setTelegramIdentityPending(false);
               setTelegramLaunchContext(false);
