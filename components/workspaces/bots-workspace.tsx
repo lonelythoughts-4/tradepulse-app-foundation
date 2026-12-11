@@ -139,6 +139,9 @@ type ArbitrageSnapshot = {
     settled_cycles?: number;
     settled_net_pnl_usd?: number;
     daily_target_percent?: number;
+    scheduled_cycles?: number;
+    pending_cycles?: number;
+    execution_status?: string;
   };
 };
 
@@ -1572,9 +1575,12 @@ export function BotsWorkspace({
               )}
               <div className="fact-block">
                 <span>CYCLES <b>{Number(currentArbitrageSnapshot?.daily?.settled_cycles || 0)}</b></span>
-                <span>SHARED DAILY TARGET <b>{Number(currentArbitrageSnapshot?.daily?.daily_target_percent || 0) >= 0 ? "+" : "−"}{Math.abs(Number(currentArbitrageSnapshot?.daily?.daily_target_percent || 0)).toFixed(2)}%</b></span>
+                <span>SHARED DAILY RECOVERY TARGET <b>+{Math.abs(Number(currentArbitrageSnapshot?.daily?.daily_target_percent || 0)).toFixed(2)}%</b></span>
                 <span>TODAY&apos;S SETTLED P&amp;L <b>{Number(currentArbitrageSnapshot?.daily?.settled_net_pnl_usd || 0) >= 0 ? "+" : "−"}{money(Math.abs(Number(currentArbitrageSnapshot?.daily?.settled_net_pnl_usd || 0)))}</b></span>
                 <span>SHARED UTC SCHEDULE <b>{currentArbitrageSnapshot?.shared_schedule_id || "Loading"}</b></span>
+                <span>EXECUTION STATUS <b>{currentArbitrageSnapshot?.daily?.execution_status === "recovery_waiting_for_quote"
+                  ? `RECOVERY · ${Number(currentArbitrageSnapshot?.daily?.pending_cycles || 0)} SLOT${Number(currentArbitrageSnapshot?.daily?.pending_cycles || 0) === 1 ? "" : "S"} PENDING`
+                  : currentArbitrageSnapshot?.daily?.execution_status === "complete" ? "COMPLETE" : "RUNNING"}</b></span>
               </div>
               <div className="support-ticket-list">
                 {arbitragePositions.length ? arbitragePositions.slice(0, 8).map((position, index) => {
