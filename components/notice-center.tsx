@@ -71,7 +71,8 @@ export function NoticeCenter({ center, onPreferences }: {
 }) {
   if (!center.open) return null;
   const unreadNotices = center.notices.filter((item) => !center.read.includes(item.id));
-  const markAllRead = () => unreadNotices.forEach((item) => center.markRead(item.id));
+  const visibleNotices = center.notices.slice(0, 12);
+  const markAllRead = () => center.notices.forEach((item) => center.markRead(item.id));
   return <DeskLocalized><AccessibleDialog label="Notifications" onClose={() => center.setOpen(false)}>
     <div className="notification-dialog">
       <div className="notification-heading">
@@ -79,10 +80,14 @@ export function NoticeCenter({ center, onPreferences }: {
         {unreadNotices.length ? <button type="button" className="text-action notification-mark-all" onClick={markAllRead}>Mark all read</button> : null}
       </div>
       <div className="notification-list">
-        {unreadNotices.length ? unreadNotices.map((item) => <button type="button" className="notification-item" key={item.id} onClick={() => center.markRead(item.id)}>
+        {visibleNotices.length ? visibleNotices.map((item) => {
+          const isRead = center.read.includes(item.id);
+          const stamp = item.created_at ? new Date(item.created_at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+          return <button type="button" className={`notification-item ${isRead ? "is-read" : ""}`} key={item.id} onClick={() => center.markRead(item.id)}>
           <span className={`notification-dot notification-dot-${item.kind || "info"}`} aria-hidden="true" />
-          <span className="notification-copy"><strong>{item.title}</strong><span>{item.body}</span><small>Mark as read</small></span>
-        </button>) : <p className="notification-empty">No unread notifications.</p>}
+          <span className="notification-copy"><strong>{item.title}</strong><span className="notification-body">{item.body}</span><small>{isRead ? "Read" : "Mark as read"}{stamp ? ` · ${stamp}` : ""}</small></span>
+        </button>;
+        }) : <p className="notification-empty">No recent notifications.</p>}
       </div>
     </div>
     <button type="button" className="ghost-action" onClick={onPreferences}>Telegram notification preferences</button>

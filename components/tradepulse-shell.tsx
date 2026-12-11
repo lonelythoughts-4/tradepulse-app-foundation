@@ -7548,11 +7548,12 @@ function LiveTradePulse() {
     } catch {
       /* storage is optional */
     }
-    const next = data.notices.find(
-      (item) => !seen[item.id] || seen[item.id] < now,
-    );
+    // A durable notice is surfaced as a toast once per browser/account scope.
+    // The notification drawer remains the place to review it; popup TTL must
+    // never turn an old settlement into a recurring alert.
+    const next = data.notices.find((item) => !seen[item.id]);
     if (!next) return;
-    seen[next.id] = now + Math.max(30, data.popup_ttl_seconds || 600) * 1000;
+    seen[next.id] = now;
     try {
       window.localStorage.setItem(key, JSON.stringify(seen));
     } catch {

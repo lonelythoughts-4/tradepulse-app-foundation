@@ -1131,6 +1131,7 @@ html[data-theme="light"] .synthetic-demo-panel .status-chip.running{color:var(--
 .notification-mark-all{min-height:36px;padding:7px 0;font-size:11px;white-space:nowrap}
 .notification-list{display:grid;gap:8px;max-height:min(52vh,430px);overflow-y:auto;padding-right:3px;scrollbar-color:var(--primary) transparent;scrollbar-width:thin}
 .notification-item{display:grid;grid-template-columns:8px minmax(0,1fr);align-items:start;gap:12px;width:100%;padding:13px 12px;border:1px solid var(--border);border-radius:var(--tp-radius-sm);background:var(--tp-surface-raised);color:var(--tp-ink);text-align:left;transition:border-color .16s ease,background .16s ease,transform .16s ease}
+.notification-item.is-read{opacity:.68;background:var(--tp-surface)}
 .notification-item:hover{border-color:color-mix(in srgb,var(--primary) 38%,var(--border));background:var(--tp-accent-wash);transform:translateY(-1px)}
 .notification-item:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .notification-dot{width:8px;height:8px;margin-top:5px;border-radius:50%;background:var(--tp-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--tp-accent) 14%,transparent)}
@@ -1138,7 +1139,7 @@ html[data-theme="light"] .synthetic-demo-panel .status-chip.running{color:var(--
 .notification-dot-error,.notification-dot-danger{background:var(--tp-negative);box-shadow:0 0 0 4px color-mix(in srgb,var(--tp-negative) 14%,transparent)}
 .notification-copy{display:grid;gap:5px;min-width:0}
 .notification-copy strong{font:600 13px var(--font-space-grotesk),sans-serif;color:var(--tp-ink)}
-.notification-copy span{color:var(--tp-supporting-text);font:400 12px/1.55 var(--font-inter),sans-serif;overflow-wrap:anywhere}
+.notification-copy .notification-body{display:block;color:var(--tp-supporting-text);font:400 12px/1.55 var(--font-inter),sans-serif;overflow-wrap:anywhere;white-space:normal}
 .notification-copy small{color:var(--tp-accent);font:600 9px var(--font-jetbrains-mono),monospace;letter-spacing:.06em;text-transform:uppercase}
 .notification-empty{margin:0;padding:30px 12px;color:var(--tp-supporting-text);text-align:center;font-size:12px}
 @media(max-width:520px){.notification-heading{align-items:flex-start}.notification-heading h2{font-size:20px}.notification-item{padding:12px 10px}.notification-list{max-height:min(48vh,360px)}}
