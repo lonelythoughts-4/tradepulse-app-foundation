@@ -112,7 +112,7 @@ function SyntheticSignalList({ signals }: {
   }, [signals.length]);
   const currentSignals = signals.filter((signal) => signal.expires_at * 1000 > now).slice(0, 3);
   return <section className="synthetic-signal-section" aria-labelledby="synthetic-signals-title">
-    <div className="synthetic-section-heading"><h3 id="synthetic-signals-title">Current signals</h3><span>Auto feed</span></div>
+    <div className="synthetic-section-heading"><h3 id="synthetic-signals-title">Current Auto signals</h3><span>Auto feed</span></div>
     {currentSignals.map((signal) => <div className="activity-row" key={signal.id}><div className="activity-info"><strong>{signal.market} · {signal.direction} shared signal</strong><small>Auto evaluates eligible signals; no order is guaranteed. Expires in {Math.max(0, Math.ceil((signal.expires_at * 1000 - now) / 1000))}s</small></div></div>)}
     {!currentSignals.length && <p className="synthetic-empty-state" role="status">No current signals. Waiting for the next update.</p>}
   </section>;
