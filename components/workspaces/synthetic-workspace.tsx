@@ -397,8 +397,33 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
   const syntheticBot = account.bots.find((bot) => bot.product === "synthetic");
   const syntheticAutoOn = syntheticBot?.state === "running" && Number(syntheticBot.capital_usd || 0) > 0;
   const syntheticClosing = syntheticBot?.state === "closing";
-  const executionStatus = syntheticBot?.state === "paused" ? "Paused" : syntheticClosing ? "Closing allocation" : syntheticAutoOn ? "Auto on" : "Waiting for funding";
-  const executionLabel = syntheticBot?.state === "paused" ? "PAUSED" : syntheticClosing ? "CLOSING" : syntheticAutoOn ? "AUTO" : "WAITING";
+  const statusDataPending = (snapshot.partial === true && snapshotCheckedKey !== resourceKey)
+    || snapshotRefreshFailed
+    || snapshot.positions_available === false
+    || snapshot.positions_stale === true;
+  const hasOpenSyntheticPosition = snapshot.positions.some((position) => position.status === "open");
+  const executionStatus = syntheticBot?.state === "paused"
+    ? "Paused"
+    : syntheticClosing
+      ? "Closing allocation"
+      : statusDataPending
+        ? "Checking"
+        : hasOpenSyntheticPosition
+          ? "Position open"
+          : syntheticAutoOn
+            ? "Monitoring"
+            : "Waiting for funding";
+  const executionLabel = syntheticBot?.state === "paused"
+    ? "PAUSED"
+    : syntheticClosing
+      ? "CLOSING"
+      : statusDataPending
+        ? "CHECKING"
+        : hasOpenSyntheticPosition
+          ? "OPEN"
+          : syntheticAutoOn
+            ? "MONITORING"
+            : "WAITING";
   const snapshotPending = (snapshot.partial === true && snapshotCheckedKey !== resourceKey)
     || snapshotRefreshFailed
     || snapshot.positions_available === false

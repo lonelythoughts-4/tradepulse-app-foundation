@@ -694,9 +694,9 @@ export function BotsWorkspace({
         : syntheticChartHistoryUnavailable
           ? "History unavailable"
           : syntheticChartPoints.length
-            ? "Simulation feed"
+            ? "Index feed"
             : "Connecting";
-  const syntheticChartStatusTone = syntheticChartStatus === "Simulation feed" ? "running" : "paused";
+  const syntheticChartStatusTone = syntheticChartStatus === "Index feed" ? "running" : "paused";
   const actionKeyFor = (path: string, payload: Record<string, unknown>) => {
     const botAction = path.match(/^\/v1\/bots\/(\d+)\/actions$/);
     if (botAction) {
@@ -1276,7 +1276,7 @@ export function BotsWorkspace({
               </label>}
               {product === "synthetic" && data.environment === "mainnet" && <p>Future Synthetic top-ups are also available to Auto.</p>}
               {product === "arbitrage" && <>
-                <p>Simulated execution · 1:1 allocation · settled net results update TradeMemo wallet and bot balances. Trading fees, MEV protection, slippage, and gas are estimates.</p>
+                <p>Active execution · 1:1 allocation · settled net results update TradeMemo wallet and bot balances. Trading fees, MEV protection, slippage, and gas are estimates.</p>
                 <label className="toggle-row">
                   <span>I understand.</span>
                   <input type="checkbox" checked={arbitrageDisclosureAcknowledged} disabled={isActionPending("bot:create")} onChange={(event) => setArbitrageDisclosureAcknowledged(event.target.checked)} />
@@ -1814,13 +1814,13 @@ export function BotsWorkspace({
               <span className="eyebrow">FINAL REVIEW</span>
               <h2>Close {selected.name}?</h2>
               <p>{selected.product === "arbitrage"
-                ? "Closing stops future shared cycles. If a cycle is open, let it settle and retry. Settled results update your TradeMemo wallet and bot balance. The reserved principal returns to available balance when the strategy closes."
+                ? "Closing stops future opportunities. If a position is open, let it settle and retry. Settled results update your TradeMemo wallet and bot balance. The reserved allocation returns when the strategy closes."
                 : isClosing
                 ? selected.product === "synthetic"
-                  ? "Synthetic Auto is stopped. Close any remaining simulated positions in Synthetic, then finish closing here to return the remaining allocation."
+                  ? "Synthetic Auto is stopped. Close any remaining Synthetic positions, then finish closing here to return the remaining allocation."
                   : "No new Memecoin positions will open. Existing positions remain protected while the bot finishes closing them at executable market prices; the remaining allocation returns after settlement."
                 : selected.product === "synthetic"
-                  ? "Closing stops Synthetic Auto first. It does not close simulated positions: close each one in Synthetic, then finish closing here to return the remaining allocation."
+                  ? "Closing stops Synthetic Auto first. It does not close open positions: close each one in Synthetic, then finish closing here to return the remaining allocation."
                   : "Closing stops new Memecoin entries and closes open positions at executable market prices. The remaining allocation returns after settlements finish."}</p>
               {reviewError && <p className="security-feedback" role="alert">{reviewError}</p>}
               <button className="danger-action" disabled={isActionPending(`bot:${selected.id}:close`)} aria-busy={isActionPending(`bot:${selected.id}:close`)} onClick={async () => {
@@ -1864,11 +1864,11 @@ export function BotsWorkspace({
             const isSynthetic = bot.product === "synthetic";
             const isArbitrage = bot.product === "arbitrage";
             const syntheticExecution = bot.state === "closing"
-              ? "Closing simulation"
+              ? "Closing allocation"
               : bot.state === "paused"
               ? "Paused"
               : bot.state === "running" && Number(bot.capital_usd || 0) > 0
-                ? "Auto on"
+                ? data.synthetic?.open_positions?.length ? "Position open" : "Monitoring"
                 : "Waiting for funding";
             const realizedSynthetic = Number(data.synthetic?.realized_pnl_usd || 0);
             const recentSyntheticSettlements = isSynthetic
