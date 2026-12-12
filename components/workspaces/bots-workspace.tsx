@@ -594,7 +594,10 @@ export function BotsWorkspace({
     return label && !["unknown", "unknown launch"].includes(label.toLowerCase()) ? label : "";
   };
   const catalogueAssetFor = (symbol: string, marketId?: string) => memecoinCatalog.find((asset) =>
-    (marketId && String(asset.market_id || "").toLowerCase() === marketId.toLowerCase())
+    (marketId && (
+      String(asset.market_id || "").toLowerCase() === marketId.toLowerCase()
+      || String(asset.symbol || "").toLowerCase() === marketId.toLowerCase()
+    ))
     || String(asset.symbol || "").toUpperCase() === symbol.toUpperCase(),
   );
   const memecoinMarketLabel = (symbol: string) => {
