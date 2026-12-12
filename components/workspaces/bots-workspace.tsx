@@ -1538,7 +1538,7 @@ export function BotsWorkspace({
                     })}
                     {!(memecoinAdminObservability.trench_eligible?.length || memecoinAdminObservability.trench_pending?.length) && <div className="activity-row"><div className="activity-info"><small>No Trench candidates are currently ready for review.</small></div></div>}
                   </div>
-                  <div className="support-ticket-list">
+                  <div className="support-ticket-list memecoin-state-list">
                     <div className="activity-row"><div className="activity-info"><strong>Current strategy state</strong><small>Qualified appears only during final entry checks. Completed trades remain in the trade history.</small></div></div>
                     {currentMemecoinDecisionStates.map((decision, index) => {
                       const rawAction = String(decision.decision || "").toLowerCase();
