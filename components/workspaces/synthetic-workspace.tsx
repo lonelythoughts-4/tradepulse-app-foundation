@@ -113,7 +113,7 @@ function SyntheticSignalList({ signals }: {
   const currentSignals = signals.filter((signal) => signal.expires_at * 1000 > now).slice(0, 3);
   return <section className="synthetic-signal-section" aria-labelledby="synthetic-signals-title">
     <div className="synthetic-section-heading"><h3 id="synthetic-signals-title">Current Auto signals</h3><span>Auto feed</span></div>
-    {currentSignals.map((signal) => <div className="activity-row" key={signal.id}><div className="activity-info"><strong>{signal.market} · {signal.direction} shared signal</strong><small>Auto evaluates eligible signals; no order is guaranteed. Expires in {Math.max(0, Math.ceil((signal.expires_at * 1000 - now) / 1000))}s</small></div></div>)}
+    {currentSignals.map((signal) => <div className="activity-row" key={signal.id}><div className="activity-info"><strong>{signal.market} · {signal.direction}</strong><small>Auto signal · expires in {Math.max(0, Math.ceil((signal.expires_at * 1000 - now) / 1000))}s</small></div></div>)}
     {!currentSignals.length && <p className="synthetic-empty-state" role="status">No current signals. Waiting for the next update.</p>}
   </section>;
 }
@@ -217,6 +217,9 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
   const storedSnapshot = snapshots?.[resourceKey] ?? null;
   const fallbackSnapshot = useMemo<Snapshot>(() => ({ market, partial: true, latest: { market }, ticks: [], positions: [], settings: {} }), [market]);
   const snapshot = storedSnapshot?.market === market ? storedSnapshot : fallbackSnapshot;
+  const syntheticBot = account.bots.find((bot) => bot.product === "synthetic");
+  const hasSyntheticAllocation = environment === "testnet" && account.user.is_admin
+    || Number(syntheticBot?.capital_usd || 0) > 0;
   const snapshotPositionCount = snapshot.positions.length;
   const [snapshotCheckedKey, setSnapshotCheckedKey] = useState<string | null>(null);
   const [snapshotRefreshFailed, setSnapshotRefreshFailed] = useState(false);
@@ -271,6 +274,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
     setSnapshotRefreshFailed(false);
   }, [environment, market]);
   useResourcePoller<Snapshot>(async (_token, signal) => {
+    if (!hasSyntheticAllocation && environment === "mainnet") return undefined;
     try {
       return await request("/v1/synthetic/" + market + "?view=trading", { signal }, environment) as Snapshot;
     }
@@ -302,6 +306,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
     }) ? current : next);
   }, 2000, true, `synthetic-signals:${environment}:${market}`, (error) => logDeskFailure("synthetic.signals", error), "Synthetic");
   useResourcePoller<Record<string, unknown>>(async (_token, signal) => {
+    if (!hasSyntheticAllocation && environment === "mainnet") return undefined;
     return await request("/v1/synthetic/stream?market=" + market, { signal }, environment);
   }, (stream) => {
     if (market !== marketRef.current) return;
@@ -395,14 +400,13 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
       }
     }
   };
-  const syntheticBot = account.bots.find((bot) => bot.product === "synthetic");
-  const syntheticAutoOn = syntheticBot?.state === "running" && Number(syntheticBot.capital_usd || 0) > 0;
+  const syntheticAutoOn = syntheticBot?.state === "running" && hasSyntheticAllocation;
   const syntheticClosing = syntheticBot?.state === "closing";
-  const positionsPending = (snapshot.partial === true && snapshotCheckedKey !== resourceKey)
+  const positionsPending = hasSyntheticAllocation && ((snapshot.partial === true && snapshotCheckedKey !== resourceKey)
     || snapshotRefreshFailed
     || snapshot.positions_available === false
     || snapshot.positions_stale === true
-    || account.synthetic?.positions_available === false;
+    || account.synthetic?.positions_available === false);
   const capacityPending = snapshot.execution_preferences_available === false;
   const statusDataPending = positionsPending || capacityPending;
   const hasOpenSyntheticPosition = snapshot.positions.some((position) => position.status === "open");
@@ -463,7 +467,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
       {environment === "mainnet" ? <>
         <section className="synthetic-auto-panel" aria-labelledby="synthetic-auto-title">
           <div className="synthetic-auto-heading">
-            <div className="synthetic-auto-title"><h3 id="synthetic-auto-title">Automatic execution</h3><p>Auto evaluates shared signals using 100% of your funded Synthetic allocation. One scheduled position opens at a time; top-ups are included automatically.</p></div>
+            <div className="synthetic-auto-title"><h3 id="synthetic-auto-title">Automatic execution</h3><p>Auto uses your funded Synthetic allocation and includes eligible top-ups automatically.</p></div>
             <div className="synthetic-auto-state" role="status" aria-live="polite" aria-atomic="true"><span className={"status-chip " + (syntheticAutoOn ? "running" : "paused")}><i />{executionStatus}</span></div>
           </div>
           <div className="synthetic-auto-capacity" aria-label="Auto available and locked margin"><span>Auto available <b>{capacityValue(snapshot.execution?.auto_available_usd, snapshotPending)}</b></span><span>Auto locked margin <b>{capacityValue(snapshot.execution?.auto_locked_usd, snapshotPending)}</b></span></div>
@@ -476,10 +480,10 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
         <button className="small-action" disabled={pendingFor(testnetShortKey)} aria-busy={pendingFor(testnetShortKey)} onClick={() => void act("/v1/synthetic/actions", testnetShortPayload).catch(() => undefined)}>{pendingFor(testnetShortKey) ? "Opening…" : "Open $20 short"}</button>
         <button className="danger-action" disabled={pendingFor(testnetResetKey)} aria-busy={pendingFor(testnetResetKey)} onClick={() => void act("/v1/synthetic/actions", testnetResetPayload).catch(() => undefined)}>{pendingFor(testnetResetKey) ? "Resetting…" : "Reset virtual balance"}</button>
       </div> : <p>Testnet is reserved for administrator testing. Switch to mainnet for live synthetic access.</p>}
-      <SyntheticPositionList positions={snapshot.positions} pending={snapshotPending || snapshot.positions_stale === true} pendingFor={pendingFor} onClose={(positionId) => void act("/v1/synthetic/positions/" + positionId + "/close", {}).catch(() => undefined)} />
+      {hasSyntheticAllocation && <SyntheticPositionList positions={snapshot.positions} pending={snapshotPending || snapshot.positions_stale === true} pendingFor={pendingFor} onClose={(positionId) => void act("/v1/synthetic/positions/" + positionId + "/close", {}).catch(() => undefined)} />}
       <SyntheticSettlementList settlements={recentSettlements} />
     </div>
   </div>
-  {helpOpen && <AccessibleDialog label="How Synthetic quotes work" onClose={() => setHelpOpen(false)}><span className="eyebrow">SYNTHETIC QUOTES</span><h2>How quotes work</h2><p>Each index uses TradeMemo’s shared model feed. The displayed reference updates about once a second; it is not an external spot-market price.</p><div className="fact-block"><span>ORDER PRICE <b>Checked again at execution</b></span><span>SPREAD <b>Shown before review</b></span><span>TIER FEE <b>Applied at execution</b></span></div><p>A stale or unavailable quote prevents a new order. Existing positions remain unchanged until a valid close can be priced.</p><button type="button" className="primary-action" onClick={() => setHelpOpen(false)}>Back to market</button></AccessibleDialog>}
+  {helpOpen && <AccessibleDialog label="How Synthetic quotes work" onClose={() => setHelpOpen(false)}><span className="eyebrow">SYNTHETIC QUOTES</span><h2>How quotes work</h2><p>Each index uses TradeMemo’s market feed. The displayed reference updates about once a second; it is not an external spot-market price.</p><div className="fact-block"><span>ORDER PRICE <b>Checked again at execution</b></span><span>SPREAD <b>Shown before review</b></span><span>TIER FEE <b>Applied at execution</b></span></div><p>A stale or unavailable quote prevents a new order. Existing positions remain unchanged until a valid close can be priced.</p><button type="button" className="primary-action" onClick={() => setHelpOpen(false)}>Back to market</button></AccessibleDialog>}
   </div></DeskLocalized>;
 }
