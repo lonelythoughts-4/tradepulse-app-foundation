@@ -593,6 +593,11 @@ export function BotsWorkspace({
     const catalogueName = memecoinCatalog.find((asset) => asset.symbol === symbol)?.name;
     return catalogueName || memecoinNames[symbol.toUpperCase()] || "Memecoin market";
   };
+  const memecoinWatchlistLabel = (item: { name?: string; symbol?: string }) => {
+    const candidate = String(item.name || "").trim();
+    const isPlaceholder = !candidate || ["unknown", "unknown launch"].includes(candidate.toLowerCase());
+    return isPlaceholder ? memecoinMarketLabel(String(item.symbol || "")) : candidate;
+  };
   const memecoinPositionIdentity = (symbol: string) => {
     const catalogueAsset = memecoinCatalog.find((asset) => asset.symbol === symbol);
     const approvedName = catalogueAsset?.name || memecoinNames[symbol.toUpperCase()];
@@ -1483,7 +1488,7 @@ export function BotsWorkspace({
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
                     {[...(memecoinAdminObservability.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinAdminObservability.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].map((item, index) => (
                       <div className="activity-row" key={`${item.symbol || "market"}-${index}`}>
-                        <div className="activity-info"><strong><MemecoinMark symbol={String(item.symbol || "?")} compact />{item.name || memecoinMarketLabel(String(item.symbol || ""))} · {item.status}</strong><small>{item.chain_label || "Market route"}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{item.reason ? ` · ${item.reason}` : ""}</small></div>
+                        <div className="activity-info"><strong><MemecoinMark symbol={String(item.symbol || "?")} compact />{memecoinWatchlistLabel(item)} · {item.status}</strong><small>{item.chain_label || "Market route"}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{item.reason ? ` · ${item.reason}` : ""}</small></div>
                       </div>
                     ))}
                     {!(memecoinAdminObservability.trench_eligible?.length || memecoinAdminObservability.trench_pending?.length) && <div className="activity-row"><div className="activity-info"><small>No Trench candidates are currently ready for review.</small></div></div>}
