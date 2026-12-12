@@ -612,6 +612,17 @@ export function BotsWorkspace({
       title: approvedName || "Market label is being verified",
     };
   };
+  const currentMemecoinDecisionStates = (() => {
+    const latest = new Map<string, NonNullable<MemecoinAdminObservability["decisions"]>[number]>();
+    const decisions = [...(memecoinAdminObservability?.decisions || [])]
+      .sort((left, right) => Number(right.created_at || 0) - Number(left.created_at || 0));
+    for (const decision of decisions) {
+      if (!["strategy_decision", "strategy_rejected", "trench_decision"].includes(String(decision.kind || ""))) continue;
+      const key = String(decision.symbol || "").trim() || "__strategy__";
+      if (!latest.has(key)) latest.set(key, decision);
+    }
+    return [...latest.values()].slice(0, 8);
+  })();
   useResourcePoller(
     async (_token, signal) => request(
       `/v1/memecoin/snapshot?bot_id=${selected?.id}&symbol=${memecoinMarket}`,
@@ -648,7 +659,7 @@ export function BotsWorkspace({
     "Bots",
   );
   useResourcePoller<MemecoinAdminObservability>(
-    async (_token, signal) => request("/v1/memecoin/admin-observability", { signal }),
+    async (_token, signal) => request(`/v1/memecoin/admin-observability?bot_id=${selected?.id || ""}`, { signal }),
     (payload) => {
       setMemecoinAdminObservability(payload || null);
     },
@@ -1499,14 +1510,15 @@ export function BotsWorkspace({
                     {!(memecoinAdminObservability.trench_eligible?.length || memecoinAdminObservability.trench_pending?.length) && <div className="activity-row"><div className="activity-info"><small>No Trench candidates are currently ready for review.</small></div></div>}
                   </div>
                   <div className="support-ticket-list">
-                    <div className="activity-row"><div className="activity-info"><strong>Recent decisions</strong><small>Decision receipts explain why a market was opened or held.</small></div></div>
-                    {(memecoinAdminObservability.decisions || []).slice(0, 8).map((decision, index) => {
-                      const action = decision.decision || (decision.kind === "strategy_rejected" ? "held" : decision.kind || "reviewed");
-                      const label = decision.symbol ? memecoinMarketLabel(decision.symbol) : "Memecoin market";
-                      const reason = decision.reason || (action === "hold" || action === "held" ? "Required conditions were not met." : "Recorded by the strategy engine.");
-                      return <div className="activity-row" key={`${decision.created_at || "decision"}-${index}`}><div className="activity-info"><strong>{label} · {action}</strong><small>{reason}{decision.direction ? ` · ${decision.direction.toUpperCase()}` : ""}</small></div></div>;
+                    <div className="activity-row"><div className="activity-info"><strong>Current strategy state</strong><small>One state per market. Completed trades remain in the trade history.</small></div></div>
+                    {currentMemecoinDecisionStates.map((decision, index) => {
+                      const rawAction = String(decision.decision || "").toLowerCase();
+                      const state = rawAction === "opened" ? "Open" : rawAction === "candidate" ? "Qualified" : rawAction === "hold" || decision.kind === "strategy_rejected" ? "Held" : "Reviewed";
+                      const label = decision.symbol ? memecoinMarketLabel(decision.symbol) : "Memecoin strategy";
+                      const reason = decision.reason || (state === "Held" ? "Required conditions were not met." : "State recorded by the strategy engine.");
+                      return <div className="activity-row" key={`${decision.symbol || "strategy"}-${index}`}><div className="activity-info"><strong>{label} · {state}</strong><small>{reason}{decision.direction ? ` · ${decision.direction.toUpperCase()}` : ""}</small></div></div>;
                     })}
-                    {!(memecoinAdminObservability.decisions?.length) && <div className="activity-row"><div className="activity-info"><small>No decision receipts are available yet.</small></div></div>}
+                    {!currentMemecoinDecisionStates.length && <div className="activity-row"><div className="activity-info"><small>No current strategy states are available yet.</small></div></div>}
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Market review</strong><small>Past results are not forecasts.</small></div></div>
