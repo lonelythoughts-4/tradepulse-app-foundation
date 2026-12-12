@@ -73,7 +73,10 @@ export function NoticeCenter({ center, onPreferences }: {
 }) {
   if (!center.open) return null;
   const unreadNotices = center.notices.filter((item) => !center.read.includes(item.id));
-  const visibleNotices = center.notices.slice(0, 12);
+  // The drawer is an actionable inbox, not an activity archive. Once an item
+  // is read locally or acknowledged by the server, remove it from the active
+  // list so old settlements cannot crowd out current alerts.
+  const visibleNotices = center.notices.filter((item) => !center.read.includes(item.id)).slice(0, 12);
   const markAllRead = () => center.notices.forEach((item) => center.markRead(item.id));
   return <DeskLocalized><AccessibleDialog className="notification-modal" label="Notifications" onClose={() => center.setOpen(false)}>
     <div className="notification-dialog">
