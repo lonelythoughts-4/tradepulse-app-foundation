@@ -632,10 +632,12 @@ export function BotsWorkspace({
   };
   const currentMemecoinDecisionStates = (() => {
     const latest = new Map<string, NonNullable<MemecoinAdminObservability["decisions"]>[number]>();
+    const qualifiedCutoff = Math.floor(Date.now() / 1000) - 120;
     const decisions = [...(memecoinAdminObservability?.decisions || [])]
       .sort((left, right) => Number(right.created_at || 0) - Number(left.created_at || 0));
     for (const decision of decisions) {
       if (!["strategy_decision", "strategy_rejected", "trench_decision"].includes(String(decision.kind || ""))) continue;
+      if (String(decision.decision || "").toLowerCase() === "candidate" && Number(decision.created_at || 0) < qualifiedCutoff) continue;
       const key = String(decision.symbol || "").trim() || "__strategy__";
       if (!latest.has(key)) latest.set(key, decision);
     }
@@ -1537,7 +1539,7 @@ export function BotsWorkspace({
                     {!(memecoinAdminObservability.trench_eligible?.length || memecoinAdminObservability.trench_pending?.length) && <div className="activity-row"><div className="activity-info"><small>No Trench candidates are currently ready for review.</small></div></div>}
                   </div>
                   <div className="support-ticket-list">
-                    <div className="activity-row"><div className="activity-info"><strong>Current strategy state</strong><small>One state per market. Completed trades remain in the trade history.</small></div></div>
+                    <div className="activity-row"><div className="activity-info"><strong>Current strategy state</strong><small>Qualified appears only during final entry checks. Completed trades remain in the trade history.</small></div></div>
                     {currentMemecoinDecisionStates.map((decision, index) => {
                       const rawAction = String(decision.decision || "").toLowerCase();
                       const state = rawAction === "opened" ? "Open" : rawAction === "candidate" ? "Qualified" : rawAction === "hold" || decision.kind === "strategy_rejected" ? "Held" : "Reviewed";
