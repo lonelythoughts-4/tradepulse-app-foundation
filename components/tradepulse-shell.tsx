@@ -6086,9 +6086,8 @@ function LiveWalletScreen({
       );
     } catch (error) {
       onNotice(
-        error instanceof Error
-          ? error.message
-          : "A deposit address could not be created. Choose another network or try again.",
+        customerSafeMessage(error instanceof DeskApiError ? error.responseMessage : "")
+          || "A deposit address could not be created. Choose another network or try again.",
       );
     } finally {
       setDepositPending(false);
@@ -6341,9 +6340,8 @@ function LiveWalletScreen({
                     );
                   } catch (error) {
                     onNotice(
-                      error instanceof Error
-                        ? error.message
-                        : "Deposit tracking could not start. Try again.",
+                      customerSafeMessage(error instanceof DeskApiError ? error.responseMessage : "")
+                        || "Deposit tracking could not start. Try again.",
                     );
                   } finally {
                     setDepositPending(false);

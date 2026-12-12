@@ -536,9 +536,7 @@ export function AdminWorkspace({
       setWithdrawalError(
         error instanceof DeskApiError && customerSafeMessage(error.responseMessage)
           ? customerSafeMessage(error.responseMessage)
-          : error instanceof Error && error.message
-            ? error.message
-            : "The withdrawal could not be updated. Check its current status before trying again.",
+          : "The withdrawal could not be updated. Check its current status before trying again.",
       );
       scheduleReconcile();
     } finally {
