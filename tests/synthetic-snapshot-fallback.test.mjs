@@ -82,7 +82,8 @@ test("one-second quote updates stay separate from account controls", () => {
   assert.match(source, /useResourcePoller<Record<string, unknown>>/);
   assert.match(source, /1000, true, `synthetic-quotes:\$\{environment\}:\$\{market\}`/);
   assert.match(source, /store\.applyResource\("syntheticQuotes",/);
-  assert.match(source, /\/v1\/synthetic\/stream\?market=" \+ market \+ "&include_history=1/);
+  assert.match(source, /\/v1\/synthetic\/stream\?market=" \+ market/);
+  assert.doesNotMatch(source, /\/v1\/synthetic\/stream\?market=" \+ market \+ "&include_history=1/);
   assert.match(source, /history_stale: stream\.history_stale === true/);
   assert.match(source, /const quotes = useDeskSelector\(store, selectQuotes\);/);
   assert.match(source, /const current = allSnapshots\[resourceKey\] \?\? null;/);

@@ -631,7 +631,7 @@ export function BotsWorkspace({
         throw new Error("Synthetic market data is unavailable for this account environment.");
       }
       return await request(
-        `/v1/synthetic/stream?market=${syntheticMarket}&include_history=1`,
+        `/v1/synthetic/stream?market=${syntheticMarket}`,
         { signal },
         syntheticChartEnvironment,
       );

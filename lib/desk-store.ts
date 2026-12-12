@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { customerSafeMessage } from "./desk-api";
 
 import type {
   ActionKey,
@@ -24,8 +25,8 @@ export interface DeskStore {
   subscribeSelector<T>(selector: DeskSelector<T>, listener: DeskListener): Unsubscribe;
 }
 
-function actionError(error: unknown): string {
-  return error instanceof Error ? error.message : "The requested action could not be completed.";
+function actionError(error: unknown): string | undefined {
+  return customerSafeMessage(error instanceof Error ? error.message : "") || undefined;
 }
 
 function initialState(initial: DeskSnapshot): DeskState {
@@ -104,7 +105,10 @@ export function createDeskStore(initial: DeskSnapshot): DeskStore {
 
       void action.then(
         () => setAction(key, { pending: false }),
-        (error) => setAction(key, { error: actionError(error), pending: false }),
+        (error) => {
+          const message = actionError(error);
+          setAction(key, message ? { error: message, pending: false } : { pending: false });
+        },
       ).finally(() => {
         inFlightActions.delete(key);
       });

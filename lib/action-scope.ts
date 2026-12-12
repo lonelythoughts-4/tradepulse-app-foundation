@@ -1,4 +1,5 @@
 import type { ActionKey, ActionState } from "./desk-types";
+import { customerSafeMessage } from "./desk-api";
 
 export interface ActionScope {
   begin(key: ActionKey): void;
@@ -8,8 +9,8 @@ export interface ActionScope {
   pending(key: ActionKey): boolean;
 }
 
-function messageFor(error: unknown): string {
-  return error instanceof Error ? error.message : "The requested action could not be completed.";
+function messageFor(error: unknown): string | undefined {
+  return customerSafeMessage(error instanceof Error ? error.message : "") || undefined;
 }
 
 export function createActionScope(): ActionScope {
@@ -26,7 +27,8 @@ export function createActionScope(): ActionScope {
       return states.get(key)?.error;
     },
     fail(key, error) {
-      states.set(key, { error: messageFor(error), pending: false });
+      const message = messageFor(error);
+      states.set(key, message ? { error: message, pending: false } : { pending: false });
     },
     pending(key) {
       return Boolean(states.get(key)?.pending);
