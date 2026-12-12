@@ -379,7 +379,6 @@ export function BotsWorkspace({
   const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; name?: string; chain_label?: string }>>([]);
   const [memecoinSnapshot, setMemecoinSnapshot] = useState<{ symbol?: string; bot_id?: number | null; environment?: string; partial?: boolean; points?: MarketPoint[]; candles?: MarketCandle[]; latest?: { source?: string }; positions?: Array<{ id: string; symbol: string; direction: string; status: string; margin_usd: number; entry_price: number; mark_price?: number; unrealized_pnl?: number; realized_pnl?: number; close_reason?: string; stop_loss_price?: number; take_profit_price?: number; execution_type?: "automatic" | "manual"; idempotency_key?: string }> }>({});
   const [memecoinAdminObservability, setMemecoinAdminObservability] = useState<MemecoinAdminObservability | null>(null);
-  const [memecoinAdminObservabilityUnavailable, setMemecoinAdminObservabilityUnavailable] = useState(false);
   const [arbitrageSnapshot, setArbitrageSnapshot] = useState<ArbitrageSnapshot | null>(null);
   const [arbitrageSnapshotUnavailable, setArbitrageSnapshotUnavailable] = useState(false);
   const [arbitrageClock, setArbitrageClock] = useState(() => Date.now());
@@ -642,14 +641,12 @@ export function BotsWorkspace({
     async (_token, signal) => request("/v1/memecoin/admin-observability", { signal }),
     (payload) => {
       setMemecoinAdminObservability(payload || null);
-      setMemecoinAdminObservabilityUnavailable(false);
     },
     15_000,
     Boolean(!flashbackOnly && view === "detail" && data.user.is_admin && selected?.product === "memecoin"),
     `memecoin-admin-observability:${selected?.id || ""}`,
     (error) => {
       logDeskFailure("bots.memecoin-admin-observability", error);
-      setMemecoinAdminObservabilityUnavailable(true);
     },
     "Bots",
   );
@@ -1470,14 +1467,8 @@ export function BotsWorkspace({
             <GradientPanel className="compound-panel memecoin-admin-intelligence-panel">
               <div className="synthetic-bot-chart-heading">
                 <div className="synthetic-bot-chart-title-region">
-                  <span className="eyebrow">ADMIN PILOT REVIEW</span>
-                  <h3>Memecoin intelligence</h3>
-                  <p>Normal Memecoin execution with an admin-only evidence layer. Customer presentation is unchanged.</p>
-                </div>
-                <div className="synthetic-bot-chart-status-region">
-                  <span className={`status-chip ${memecoinAdminObservabilityUnavailable ? "paused" : "running"}`} role="status" aria-live="polite">
-                    <i />{memecoinAdminObservabilityUnavailable ? "review feed retrying" : "review feed active"}
-                  </span>
+                  <span className="eyebrow">MEMECOIN</span>
+                  <h3>Intelligence</h3>
                 </div>
               </div>
               {memecoinAdminObservability ? (
@@ -1508,13 +1499,13 @@ export function BotsWorkspace({
                     {!(memecoinAdminObservability.decisions?.length) && <div className="activity-row"><div className="activity-info"><small>No decision receipts are available yet.</small></div></div>}
                   </div>
                   <div className="support-ticket-list">
-                    <div className="activity-row"><div className="activity-info"><strong>Delayed market review</strong><small>Aggregate evidence only; this is not a promise of future results.</small></div></div>
+                    <div className="activity-row"><div className="activity-info"><strong>Market review</strong><small>Past results are not forecasts.</small></div></div>
                     {(memecoinAdminObservability.arena || []).slice(0, 5).map((entry, index) => <div className="activity-row" key={`${entry.alias || "review"}-${index}`}><div className="activity-info"><strong>{entry.alias || "Market review"} · {entry.risk_band || "unrated"}</strong><small>ROI {Number(entry.roi || 0).toFixed(2)}% · Win rate {Number(entry.win_rate || 0).toFixed(2)}% · Max drawdown {Number(entry.max_drawdown || 0).toFixed(2)}%</small></div></div>)}
                     {!(memecoinAdminObservability.arena?.length) && <div className="activity-row"><div className="activity-info"><small>Aggregate review will appear after enough settled observations.</small></div></div>}
                   </div>
                 </>
               ) : (
-                <p className="empty-state">Admin review data is loading. The normal Memecoin controls remain available.</p>
+                <p className="empty-state">Loading…</p>
               )}
             </GradientPanel>
           )}
