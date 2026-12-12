@@ -146,9 +146,8 @@ function SyntheticPositionList({ positions, pending, pendingFor, onClose }: {
   </section>;
 }
 
-export function SyntheticSettlementList({ settlements, unavailable = false, titleId = "synthetic-settlements-title" }: {
+export function SyntheticSettlementList({ settlements, titleId = "synthetic-settlements-title" }: {
   settlements: NonNullable<NonNullable<Account["synthetic"]>["recent_settlements"]>;
-  unavailable?: boolean;
   titleId?: string;
 }) {
   const recent = settlements.slice(0, 5);
@@ -156,11 +155,11 @@ export function SyntheticSettlementList({ settlements, unavailable = false, titl
     <div className="synthetic-section-heading">
       <div className="synthetic-settlement-title-region">
         <h3 id={titleId}>Recent closed trades</h3>
-        <span>{unavailable ? (recent.length ? "Last confirmed" : "Checking") : recent.length === 5 ? "Latest 5" : `${recent.length} shown`}</span>
+        <span>{recent.length === 5 ? "Latest 5" : `${recent.length} shown`}</span>
       </div>
     </div>
     {!recent.length
-      ? <p className="synthetic-empty-state" role="status">{unavailable ? "Synthetic settlement history is temporarily unavailable. Retrying automatically; no financial state was changed." : "No closed Synthetic trades have been confirmed yet."}</p>
+      ? <p className="synthetic-empty-state" role="status">No closed Synthetic trades have been confirmed yet.</p>
       : recent.map((settlement) => {
         const netPnl = settlement.user_net_pnl_usd;
         const hasNetPnl = typeof netPnl === "number" && Number.isFinite(netPnl);
@@ -430,7 +429,6 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
             ? "MONITORING"
             : "WAITING";
   const snapshotPending = positionsPending || capacityPending;
-  const settlementHistoryUnavailable = positionsPending;
   const recentSettlements = confirmedSettlements.length
     ? confirmedSettlements
     : account.synthetic?.recent_settlements || [];
@@ -479,7 +477,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
         <button className="danger-action" disabled={pendingFor(testnetResetKey)} aria-busy={pendingFor(testnetResetKey)} onClick={() => void act("/v1/synthetic/actions", testnetResetPayload).catch(() => undefined)}>{pendingFor(testnetResetKey) ? "Resetting…" : "Reset virtual balance"}</button>
       </div> : <p>Testnet is reserved for administrator testing. Switch to mainnet for live synthetic access.</p>}
       <SyntheticPositionList positions={snapshot.positions} pending={snapshotPending || snapshot.positions_stale === true} pendingFor={pendingFor} onClose={(positionId) => void act("/v1/synthetic/positions/" + positionId + "/close", {}).catch(() => undefined)} />
-      <SyntheticSettlementList settlements={recentSettlements} unavailable={settlementHistoryUnavailable} />
+      <SyntheticSettlementList settlements={recentSettlements} />
     </div>
   </div>
   {helpOpen && <AccessibleDialog label="How Synthetic quotes work" onClose={() => setHelpOpen(false)}><span className="eyebrow">SYNTHETIC QUOTES</span><h2>How quotes work</h2><p>Each index uses TradeMemo’s shared model feed. The displayed reference updates about once a second; it is not an external spot-market price.</p><div className="fact-block"><span>ORDER PRICE <b>Checked again at execution</b></span><span>SPREAD <b>Shown before review</b></span><span>TIER FEE <b>Applied at execution</b></span></div><p>A stale or unavailable quote prevents a new order. Existing positions remain unchanged until a valid close can be priced.</p><button type="button" className="primary-action" onClick={() => setHelpOpen(false)}>Back to market</button></AccessibleDialog>}
