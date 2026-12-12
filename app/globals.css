@@ -126,10 +126,14 @@ html[data-theme="light"] .choice-grid button small,html[data-theme="light"] .cho
 .market-chart-status{transition:color var(--motion-duration-state) var(--motion-ease-state),background-color var(--motion-duration-state) var(--motion-ease-state)}
 .market-chart-status-stale{animation:state-stale-breathe 2.4s var(--motion-ease-state) infinite}
 .desk-toast{animation:state-toast-in var(--motion-duration-transition) var(--motion-ease-enter) both}
+.reveal-card{transition:transform var(--motion-duration-state) var(--motion-ease-enter),border-color var(--motion-duration-state) var(--motion-ease-state),box-shadow var(--motion-duration-state) var(--motion-ease-state)}
+.activity-row,.asset-row,.support-ticket-row{transition:background-color var(--motion-duration-state) var(--motion-ease-state),border-color var(--motion-duration-state) var(--motion-ease-state),transform var(--motion-duration-state) var(--motion-ease-state)}
+.reveal-card:focus-within{border-color:color-mix(in srgb,var(--tp-accent) 52%,var(--border));box-shadow:0 10px 28px color-mix(in srgb,var(--tp-accent) 9%,transparent)}
+@media (hover:hover) and (pointer:fine){.reveal-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--tp-accent) 38%,var(--border));box-shadow:0 12px 30px color-mix(in srgb,var(--tp-accent) 8%,transparent)}.activity-row:hover,.asset-row:hover{background:color-mix(in srgb,var(--tp-accent) 5%,transparent)}}
 @keyframes state-live-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
 @keyframes state-stale-breathe{0%,100%{opacity:.76}50%{opacity:1}}
 @keyframes state-toast-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
-@media(prefers-reduced-motion:reduce){.workspace-transition{will-change:auto}.status-chip.running i,.market-chart-status-stale{animation:none}.desk-toast{animation:none}}
+@media(prefers-reduced-motion:reduce){.workspace-transition{will-change:auto}.status-chip.running i,.market-chart-status-stale{animation:none}.desk-toast{animation:none}.reveal-card,.activity-row,.asset-row,.support-ticket-row{transition:none}.reveal-card:hover{transform:none}}
 
 /* Synthetic is an operating surface: market selection, current state, then the
    chart and order controls. The quote-method explanation lives in Help. */

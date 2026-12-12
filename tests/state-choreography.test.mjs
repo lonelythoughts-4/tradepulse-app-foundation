@@ -10,5 +10,7 @@ test("shared state choreography covers operational transitions and reduced motio
   assert.match(css, /\.workspace-transition\{/);
   assert.match(css, /\.status-chip\.running i\{animation:state-live-pulse/);
   assert.match(css, /\.market-chart-status-stale\{animation:state-stale-breathe/);
+  assert.match(css, /\.reveal-card:focus-within\{/);
+  assert.match(css, /\.activity-row,.asset-row,.support-ticket-row\{/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
 });
