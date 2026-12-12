@@ -147,9 +147,9 @@ type ArbitrageSnapshot = {
 
 type MemecoinAdminObservability = {
   health?: { status?: string; assets?: number; latest_tick_at?: number | null; trench_eligible?: number; trench_pending?: number };
-  catalogue?: Array<{ symbol?: string; name?: string; category?: string; eligible?: boolean; reason?: string; chain_label?: string; liquidity_usd?: number; volume_24h_usd?: number; transactions_24h?: number }>;
-  trench_eligible?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string }>;
-  trench_pending?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string }>;
+  catalogue?: Array<{ symbol?: string; market_id?: string; name?: string; category?: string; eligible?: boolean; reason?: string; chain_label?: string; liquidity_usd?: number; volume_24h_usd?: number; transactions_24h?: number; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
+  trench_eligible?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
+  trench_pending?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
   arena?: Array<{ alias?: string; roi?: number; win_rate?: number; max_drawdown?: number; risk_band?: string }>;
   insights?: Array<{ symbol?: string; available?: boolean; completed_positions?: number; participant_count?: number; positive_position_rate?: number }>;
   decisions?: Array<{ bot_id?: number; kind?: string; decision?: string; symbol?: string; direction?: string; reason?: string; momentum?: number; created_at?: number }>;
@@ -198,10 +198,12 @@ const memecoinLogos: Record<string, string> = {
   WIF: "/icons/crypto/wif.png", BONK: "/icons/crypto/bonk.svg",
 };
 
-function MemecoinMark({ symbol, compact = false }: { symbol: string; compact?: boolean }) {
+function MemecoinMark({ symbol, compact = false, logoUrl }: { symbol: string; compact?: boolean; logoUrl?: string }) {
   const normalized = symbol.toUpperCase();
   const size = compact ? 16 : 18;
   const source = memecoinLogos[normalized];
+  const [logoFailed, setLogoFailed] = useState(false);
+  if (logoUrl && !logoFailed) return <img className="memecoin-mark memecoin-token-logo" src={logoUrl} alt="" aria-hidden="true" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setLogoFailed(true)} />;
   return source
     ? <img className="memecoin-mark" src={source} alt="" aria-hidden="true" width={size} height={size} />
     : <span className="memecoin-mark memecoin-mark-fallback" aria-hidden="true" style={{ width: size, height: size }}>{normalized.slice(0, 1)}</span>;
@@ -376,7 +378,7 @@ export function BotsWorkspace({
   const [stateOverrides, setStateOverrides] = useState<Record<string, string>>({});
   const [closedBotIds, setClosedBotIds] = useState<string[]>([]);
   const [memecoinMarket, setMemecoinMarket] = useState("DOGE");
-  const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; market_id?: string; name?: string; chain_label?: string }>>([]);
+  const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; market_id?: string; name?: string; chain_label?: string; logo_url?: string }>>([]);
   const [memecoinSnapshot, setMemecoinSnapshot] = useState<{ symbol?: string; bot_id?: number | null; environment?: string; partial?: boolean; points?: MarketPoint[]; candles?: MarketCandle[]; latest?: { source?: string }; positions?: Array<{ id: string; symbol: string; direction: string; status: string; margin_usd: number; entry_price: number; mark_price?: number; unrealized_pnl?: number; realized_pnl?: number; close_reason?: string; stop_loss_price?: number; take_profit_price?: number; execution_type?: "automatic" | "manual"; idempotency_key?: string }> }>({});
   const [memecoinAdminObservability, setMemecoinAdminObservability] = useState<MemecoinAdminObservability | null>(null);
   const [arbitrageSnapshot, setArbitrageSnapshot] = useState<ArbitrageSnapshot | null>(null);
@@ -1509,11 +1511,20 @@ export function BotsWorkspace({
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
-                    {[...(memecoinAdminObservability.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinAdminObservability.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].map((item, index) => (
-                      <div className="activity-row" key={`${item.symbol || "market"}-${index}`}>
-                        <div className="activity-info"><strong><MemecoinMark symbol={String(item.symbol || "?")} compact />{memecoinWatchlistLabel(item)} · {item.status}</strong><small>{item.chain_label || "Market route"}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{item.reason ? ` · ${item.reason}` : ""}</small></div>
-                      </div>
-                    ))}
+                    {[...(memecoinAdminObservability.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinAdminObservability.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].map((item, index) => {
+                      const catalogueAsset = catalogueAssetFor(String(item.symbol || ""), item.market_id);
+                      const label = memecoinWatchlistLabel(item);
+                      const logoUrl = item.logo_url || catalogueAsset?.logo_url;
+                      const price = Number(item.price_usd);
+                      const change = Number(item.price_change_24h);
+                      const age = Number(item.pair_created_at);
+                      const ageLabel = Number.isFinite(age) && age > 0 ? `${Math.max(0, Math.floor((Date.now() / 1000 - age) / 3600))}h` : "—";
+                      return <div className="activity-row memecoin-watchlist-row" key={`${item.market_id || item.symbol || "market"}-${index}`}>
+                        <MemecoinMark symbol={String(item.symbol || "?")} compact logoUrl={logoUrl} />
+                        <div className="activity-info"><strong>{label} <span className="memecoin-venue-badge">{String(item.dex_id || "DEX").toLowerCase()}</span></strong><small>{item.chain_label || "Market route"} · {ageLabel}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{item.reason ? ` · ${item.reason}` : ""}</small></div>
+                        <div className="memecoin-watchlist-quote">{Number.isFinite(price) && price > 0 && <strong>${price < 0.01 ? price.toFixed(8) : price.toFixed(5)}</strong>}{Number.isFinite(change) && <small className={change >= 0 ? "up" : "down"}>{change >= 0 ? "+" : ""}{change.toFixed(2)}%</small>}</div>
+                      </div>;
+                    })}
                     {!(memecoinAdminObservability.trench_eligible?.length || memecoinAdminObservability.trench_pending?.length) && <div className="activity-row"><div className="activity-info"><small>No Trench candidates are currently ready for review.</small></div></div>}
                   </div>
                   <div className="support-ticket-list">
