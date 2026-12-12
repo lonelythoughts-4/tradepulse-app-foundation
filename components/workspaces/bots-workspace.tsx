@@ -589,18 +589,23 @@ export function BotsWorkspace({
       logDeskFailure("bots.memecoin-catalog", error);
     });
   }, [selected?.id, selected?.product, refreshMemecoinCatalog]);
+  const approvedMarketName = (value?: string) => {
+    const label = String(value || "").trim();
+    return label && !["unknown", "unknown launch"].includes(label.toLowerCase()) ? label : "";
+  };
   const memecoinMarketLabel = (symbol: string) => {
-    const catalogueName = memecoinCatalog.find((asset) => asset.symbol === symbol)?.name;
-    return catalogueName || memecoinNames[symbol.toUpperCase()] || "Memecoin market";
+    const normalizedSymbol = symbol.toUpperCase();
+    const catalogueName = approvedMarketName(memecoinCatalog.find((asset) => String(asset.symbol || "").toUpperCase() === normalizedSymbol)?.name);
+    return catalogueName || memecoinNames[normalizedSymbol] || "Memecoin market";
   };
   const memecoinWatchlistLabel = (item: { name?: string; symbol?: string }) => {
-    const candidate = String(item.name || "").trim();
-    const isPlaceholder = !candidate || ["unknown", "unknown launch"].includes(candidate.toLowerCase());
-    return isPlaceholder ? memecoinMarketLabel(String(item.symbol || "")) : candidate;
+    const symbol = String(item.symbol || "");
+    const catalogueName = approvedMarketName(memecoinCatalog.find((asset) => String(asset.symbol || "").toUpperCase() === symbol.toUpperCase())?.name);
+    return catalogueName || memecoinNames[symbol.toUpperCase()] || approvedMarketName(item.name) || "Memecoin market";
   };
   const memecoinPositionIdentity = (symbol: string) => {
-    const catalogueAsset = memecoinCatalog.find((asset) => asset.symbol === symbol);
-    const approvedName = catalogueAsset?.name || memecoinNames[symbol.toUpperCase()];
+    const catalogueAsset = memecoinCatalog.find((asset) => String(asset.symbol || "").toUpperCase() === symbol.toUpperCase());
+    const approvedName = approvedMarketName(catalogueAsset?.name) || memecoinNames[symbol.toUpperCase()];
     return {
       chainLabel: catalogueAsset?.chain_label,
       label: approvedName || "Memecoin market",
