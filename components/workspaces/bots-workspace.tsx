@@ -605,7 +605,7 @@ export function BotsWorkspace({
   const memecoinWatchlistLabel = (item: { name?: string; symbol?: string; market_id?: string }) => {
     const symbol = String(item.symbol || "");
     const catalogueName = approvedMarketName(catalogueAssetFor(symbol, item.market_id)?.name);
-    return catalogueName || memecoinNames[symbol.toUpperCase()] || approvedMarketName(item.name);
+    return catalogueName || memecoinNames[symbol.toUpperCase()] || approvedMarketName(item.name) || symbol || String(item.market_id || "");
   };
   const memecoinPositionIdentity = (symbol: string) => {
     const catalogueAsset = catalogueAssetFor(symbol);
@@ -1506,7 +1506,7 @@ export function BotsWorkspace({
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
-                    {[...(memecoinAdminObservability.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinAdminObservability.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].filter((item) => Boolean(memecoinWatchlistLabel(item))).map((item, index) => (
+                    {[...(memecoinAdminObservability.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinAdminObservability.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].map((item, index) => (
                       <div className="activity-row" key={`${item.symbol || "market"}-${index}`}>
                         <div className="activity-info"><strong><MemecoinMark symbol={String(item.symbol || "?")} compact />{memecoinWatchlistLabel(item)} · {item.status}</strong><small>{item.chain_label || "Market route"}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{item.reason ? ` · ${item.reason}` : ""}</small></div>
                       </div>
