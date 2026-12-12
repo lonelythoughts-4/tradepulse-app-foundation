@@ -19,7 +19,7 @@ import { ChevronRight, ProductPnlSummary, type ProductPnlSummaryData } from "./s
 export { SYNTHETIC_MARKETS };
 type Market = SyntheticMarket;
 type Signal = { id: string; market: string; direction: string; reference_price: number; expires_at: number };
-type Snapshot = { market: string; partial?: boolean; history_available?: boolean; history_stale?: boolean; positions_stale?: boolean; positions_available?: boolean; latest: { market?: string; price?: number; reference?: number; sequence?: number; timestamp?: number; created_at?: number }; ticks: Array<{ market?: string; sequence?: number; price?: number; reference?: number; timestamp?: number; created_at?: number }>; positions: Array<{ id: string; market: string; direction: string; margin_usd: number; status: string; clearing_type?: string; spread_charged_usd?: number; tier_fee_usd?: number; user_net_unrealized_pnl_usd?: number; signal_id?: string; contract_type?: string; contract_expires_at?: number; maximum_loss_percent?: number; manual_stop_loss_percent?: number; contract_reason?: string }>; execution?: { auto_allocation_usd?: number | null; auto_available_usd?: number | null; auto_locked_usd?: number | null; manual_available_usd?: number | null; auto_margin_usd?: number | null; capacity_refresh_required?: boolean; daily_outcome?: "win" | "loss" | null; daily_goal_percent?: number | null; daily_goal_usd?: number | null; daily_settled_net_pnl_usd?: number; daily_open_net_pnl_usd?: number; daily_net_pnl_usd?: number; daily_loss_target_usd?: number | null; daily_loss_target_reached?: boolean; daily_safety_guard_reached?: boolean; daily_schedule_complete?: boolean; daily_execution_locked?: boolean; daily_lock_reason?: string | null; daily_goal_reached?: boolean }; auto_activity?: Array<{ timestamp: number; event_type: string; reason?: string; market?: string }>; settings?: Record<string, string>; allocation?: { available_usd: number; auto_allocation_usd?: number | null; manual_allocation_usd?: number | null; auto_available_usd?: number | null; manual_available_usd?: number | null } };
+type Snapshot = { market: string; partial?: boolean; execution_preferences_available?: boolean; history_available?: boolean; history_stale?: boolean; positions_stale?: boolean; positions_available?: boolean; latest: { market?: string; price?: number; reference?: number; sequence?: number; timestamp?: number; created_at?: number }; ticks: Array<{ market?: string; sequence?: number; price?: number; reference?: number; timestamp?: number; created_at?: number }>; positions: Array<{ id: string; market: string; direction: string; margin_usd: number; status: string; clearing_type?: string; spread_charged_usd?: number; tier_fee_usd?: number; user_net_unrealized_pnl_usd?: number; signal_id?: string; contract_type?: string; contract_expires_at?: number; maximum_loss_percent?: number; manual_stop_loss_percent?: number; contract_reason?: string }>; execution?: { auto_allocation_usd?: number | null; auto_available_usd?: number | null; auto_locked_usd?: number | null; manual_available_usd?: number | null; auto_margin_usd?: number | null; capacity_refresh_required?: boolean; daily_outcome?: "win" | "loss" | null; daily_goal_percent?: number | null; daily_goal_usd?: number | null; daily_settled_net_pnl_usd?: number; daily_open_net_pnl_usd?: number; daily_net_pnl_usd?: number; daily_loss_target_usd?: number | null; daily_loss_target_reached?: boolean; daily_safety_guard_reached?: boolean; daily_schedule_complete?: boolean; daily_execution_locked?: boolean; daily_lock_reason?: string | null; daily_goal_reached?: boolean }; auto_activity?: Array<{ timestamp: number; event_type: string; reason?: string; market?: string }>; settings?: Record<string, string>; allocation?: { available_usd: number; auto_allocation_usd?: number | null; manual_allocation_usd?: number | null; auto_available_usd?: number | null; manual_available_usd?: number | null } };
 type SyntheticQuote = { market: string; latest: Snapshot["latest"]; ticks: Snapshot["ticks"]; history_available?: boolean; history_stale?: boolean; received_at: number; server_updated_at: number };
 type SyntheticSnapshots = Record<string, Snapshot | undefined>;
 type SyntheticQuotes = Record<string, SyntheticQuote | undefined>;
@@ -403,11 +403,13 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
   const syntheticBot = account.bots.find((bot) => bot.product === "synthetic");
   const syntheticAutoOn = syntheticBot?.state === "running" && Number(syntheticBot.capital_usd || 0) > 0;
   const syntheticClosing = syntheticBot?.state === "closing";
-  const statusDataPending = (snapshot.partial === true && snapshotCheckedKey !== resourceKey)
+  const positionsPending = (snapshot.partial === true && snapshotCheckedKey !== resourceKey)
     || snapshotRefreshFailed
     || snapshot.positions_available === false
     || snapshot.positions_stale === true
     || account.synthetic?.positions_available === false;
+  const capacityPending = snapshot.execution_preferences_available === false;
+  const statusDataPending = positionsPending || capacityPending;
   const hasOpenSyntheticPosition = snapshot.positions.some((position) => position.status === "open");
   const executionStatus = syntheticBot?.state === "paused"
     ? "Paused"
@@ -431,12 +433,8 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
           : syntheticAutoOn
             ? "MONITORING"
             : "WAITING";
-  const snapshotPending = (snapshot.partial === true && snapshotCheckedKey !== resourceKey)
-    || snapshotRefreshFailed
-    || snapshot.positions_available === false
-    || snapshot.positions_stale === true
-    || account.synthetic?.positions_available === false;
-  const settlementHistoryUnavailable = snapshotPending || account.synthetic?.positions_available === false;
+  const snapshotPending = positionsPending || capacityPending;
+  const settlementHistoryUnavailable = positionsPending;
   const recentSettlements = confirmedSettlements.length
     ? confirmedSettlements
     : account.synthetic?.recent_settlements || [];
