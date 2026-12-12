@@ -7575,7 +7575,7 @@ function LiveTradePulse() {
     } catch {
       /* the in-memory toast still works */
     }
-    setNotice(`${next.title} — ${next.body}`);
+    setScopedNotice(`${next.title} — ${next.body}`);
   }, [data, notice]);
   useEffect(() => {
     if (
@@ -7886,7 +7886,7 @@ function LiveTradePulse() {
         body: JSON.stringify(payload),
       });
       applyActionResult(path, payload, response);
-      setNotice(response.message || "Saved successfully.");
+      setScopedNotice(response.message || "Saved successfully.");
       return true;
     } catch {
       setNotice("");

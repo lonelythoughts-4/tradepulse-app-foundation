@@ -167,6 +167,16 @@ test("the language rollback preserves locale without exposing API error copy", a
   assert.match(shell, /setNotice\(""\);\s*throw error;/);
 });
 
+test("shell mutation and durable notices use the scoped customer-safe notice boundary", async () => {
+  const shell = await readFile(
+    new URL("../components/tradepulse-shell.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(shell, /setScopedNotice\(response\.message \|\| "Saved successfully\."\)/);
+  assert.match(shell, /setScopedNotice\(`\$\{next\.title\} — \$\{next\.body\}`\)/);
+});
+
 test("dashboard retries are bounded, expose manual recovery, and preserve the 401 handoff", async () => {
   const shell = await readFile(
     new URL("../components/tradepulse-shell.tsx", import.meta.url),
