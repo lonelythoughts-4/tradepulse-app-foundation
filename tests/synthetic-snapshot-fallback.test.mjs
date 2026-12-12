@@ -29,6 +29,7 @@ test("a delayed account snapshot keeps its last verified value and logs refresh 
   assert.match(source, /snapshot\.positions_available === false/);
   assert.match(source, /next\.positions_available === false && current\?\.market === market/);
   assert.match(source, /The list may be incomplete; the Synthetic allocation remains protected until current positions are confirmed/);
+  assert.doesNotMatch(source, /Synthetic position data is temporarily unavailable\. The allocation remains protected while the dedicated read is retried/);
   assert.match(source, /const capacityValue = \(value: number \| null \| undefined, pending: boolean, fallback\?: number\)/);
   assert.doesNotMatch(source, /snapshot\.partial \? "Unavailable"/);
   assert.match(source, /syntheticResourceKey\(environment, market\)/);
