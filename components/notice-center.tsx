@@ -75,7 +75,7 @@ export function NoticeCenter({ center, onPreferences }: {
   const unreadNotices = center.notices.filter((item) => !center.read.includes(item.id));
   const visibleNotices = center.notices.slice(0, 12);
   const markAllRead = () => center.notices.forEach((item) => center.markRead(item.id));
-  return <DeskLocalized><AccessibleDialog label="Notifications" onClose={() => center.setOpen(false)}>
+  return <DeskLocalized><AccessibleDialog className="notification-modal" label="Notifications" onClose={() => center.setOpen(false)}>
     <div className="notification-dialog">
       <div className="notification-heading">
         <div><span className="eyebrow">Updates</span><h2>Notifications</h2><p>{unreadNotices.length ? `${unreadNotices.length} unread` : "You're all caught up"}</p></div>
