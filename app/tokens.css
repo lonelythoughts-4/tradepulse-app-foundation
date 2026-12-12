@@ -2,6 +2,7 @@
   --motion-duration-micro: 120ms;
   --motion-duration-feedback: 160ms;
   --motion-duration-transition: 240ms;
+  --motion-duration-state: 220ms;
   --motion-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
   --motion-ease-state: cubic-bezier(0.65, 0, 0.35, 1);
@@ -14,6 +15,7 @@
     --motion-duration-micro: 1ms;
     --motion-duration-feedback: 120ms;
     --motion-duration-transition: 120ms;
+    --motion-duration-state: 1ms;
     --motion-distance-feedback: 0px;
     --motion-distance-panel: 0px;
   }

@@ -104,6 +104,7 @@ html[data-theme="light"] .choice-grid button small,html[data-theme="light"] .cho
 .motion-dialog-backdrop{animation:motion-backdrop-in var(--motion-duration-transition) var(--motion-ease-enter) both}
 .motion-dialog-panel{animation:motion-dialog-in var(--motion-duration-transition) var(--motion-ease-enter) both}
 .action-feedback{display:inline-flex;align-items:center;min-height:1lh}
+.action-feedback{min-width:0;transition:color var(--motion-duration-state) var(--motion-ease-state),opacity var(--motion-duration-state) var(--motion-ease-state)}
 .action-feedback[data-action-feedback="pending"]{animation:motion-feedback-pending var(--motion-duration-feedback) var(--motion-ease-state) both}
 .action-feedback[data-action-feedback="success"]{animation:motion-feedback-success var(--motion-duration-feedback) var(--motion-ease-enter) both}
 .action-feedback[data-action-feedback="error"]{animation:motion-feedback-error var(--motion-duration-feedback) var(--motion-ease-state) both}
@@ -113,6 +114,22 @@ html[data-theme="light"] .choice-grid button small,html[data-theme="light"] .cho
 @keyframes motion-feedback-success{from{opacity:.72;transform:translateY(var(--motion-distance-feedback))}to{opacity:1;transform:none}}
 @keyframes motion-feedback-error{50%{opacity:.82;transform:translateX(calc(var(--motion-distance-feedback) * -1))}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.motion-dialog-backdrop,.motion-dialog-panel,.action-feedback[data-action-feedback]{animation-duration:var(--motion-duration-transition);animation-iteration-count:1}.motion-dialog-panel{animation-name:motion-backdrop-in}.action-feedback[data-action-feedback="pending"]{animation-name:motion-feedback-pending}.action-feedback[data-action-feedback="success"],.action-feedback[data-action-feedback="error"]{animation-name:motion-backdrop-in}}
+
+/* Shared operational state language: motion confirms a state change, while
+   color and copy remain sufficient when motion is reduced or unavailable. */
+.workspace-transition{min-width:0;will-change:opacity,transform}
+.status-chip,.activity-status,.positive-chip,.compound-chip{transition:color var(--motion-duration-state) var(--motion-ease-state),background-color var(--motion-duration-state) var(--motion-ease-state),border-color var(--motion-duration-state) var(--motion-ease-state),box-shadow var(--motion-duration-state) var(--motion-ease-state)}
+.status-chip.running,.activity-status.complete,.activity-status.verified{box-shadow:0 0 0 0 color-mix(in srgb,var(--tp-positive) 24%,transparent)}
+.status-chip.running i{animation:state-live-pulse 1.8s var(--motion-ease-state) infinite}
+.status-chip.review,.status-chip.paused,.activity-status.pending,.activity-status.review{box-shadow:0 0 0 0 color-mix(in srgb,var(--tp-warning) 22%,transparent)}
+.status-chip.danger,.activity-status.loss{box-shadow:0 0 0 0 color-mix(in srgb,var(--tp-negative) 22%,transparent)}
+.market-chart-status{transition:color var(--motion-duration-state) var(--motion-ease-state),background-color var(--motion-duration-state) var(--motion-ease-state)}
+.market-chart-status-stale{animation:state-stale-breathe 2.4s var(--motion-ease-state) infinite}
+.desk-toast{animation:state-toast-in var(--motion-duration-transition) var(--motion-ease-enter) both}
+@keyframes state-live-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
+@keyframes state-stale-breathe{0%,100%{opacity:.76}50%{opacity:1}}
+@keyframes state-toast-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){.workspace-transition{will-change:auto}.status-chip.running i,.market-chart-status-stale{animation:none}.desk-toast{animation:none}}
 
 /* Synthetic is an operating surface: market selection, current state, then the
    chart and order controls. The quote-method explanation lives in Help. */
