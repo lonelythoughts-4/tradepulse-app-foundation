@@ -37,6 +37,50 @@ function initialState(initial: DeskSnapshot): DeskState {
   };
 }
 
+function historyRowKey(row: unknown, index: number): string {
+  if (!row || typeof row !== "object") return `index:${index}`;
+  const value = row as Record<string, unknown>;
+  if (value.id !== undefined && value.id !== null) return `id:${String(value.id)}`;
+  return [value.kind, value.asset, value.created_at, value.status, index].join(":");
+}
+
+function mergeHistory(current: unknown, incoming: unknown): unknown {
+  if (!Array.isArray(current) || !Array.isArray(incoming)) return incoming;
+  const rows = new Map<string, unknown>();
+  current.forEach((row, index) => rows.set(historyRowKey(row, index), row));
+  incoming.forEach((row, index) => rows.set(historyRowKey(row, index), row));
+  return Array.from(rows.values())
+    .sort((left, right) => {
+      const leftTime = typeof left === "object" && left ? Number((left as Record<string, unknown>).closed_at ?? (left as Record<string, unknown>).created_at ?? 0) : 0;
+      const rightTime = typeof right === "object" && right ? Number((right as Record<string, unknown>).closed_at ?? (right as Record<string, unknown>).created_at ?? 0) : 0;
+      return rightTime - leftTime;
+    })
+    .slice(0, 32);
+}
+
+function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
+  if (!current || !incoming || typeof current !== "object" || typeof incoming !== "object") return incoming;
+  const previous = current as Record<string, unknown>;
+  const next = incoming as Record<string, unknown>;
+  if (previous.environment !== next.environment) return incoming;
+  const merged = { ...next };
+  for (const section of ["synthetic", "memecoin"]) {
+    const previousSection = previous[section];
+    const nextSection = next[section];
+    if (previousSection && nextSection && typeof previousSection === "object" && typeof nextSection === "object") {
+      merged[section] = {
+        ...(nextSection as Record<string, unknown>),
+        recent_settlements: mergeHistory(
+          (previousSection as Record<string, unknown>).recent_settlements,
+          (nextSection as Record<string, unknown>).recent_settlements,
+        ),
+      };
+    }
+  }
+  merged.ledger = mergeHistory(previous.ledger, next.ledger);
+  return merged;
+}
+
 export function createDeskStore(initial: DeskSnapshot): DeskStore {
   let state = initialState(initial);
   const listeners = new Set<DeskListener>();
@@ -77,11 +121,14 @@ export function createDeskStore(initial: DeskSnapshot): DeskStore {
       const nextRevision = revision ?? currentRevision + 1;
       if (nextRevision < currentRevision) return false;
 
+      const nextValue = resource === "dashboard"
+        ? mergeDashboardHistory(state.resources[resource], value)
+        : value;
       update({
         ...state,
         resources: {
           ...state.resources,
-          [resource]: value,
+          [resource]: nextValue,
         },
         revisions: {
           ...state.revisions,
