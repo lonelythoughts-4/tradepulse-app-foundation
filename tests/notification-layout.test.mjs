@@ -8,6 +8,7 @@ test("notification drawer keeps its panel and message copy measurable", async ()
 
   assert.match(component, /className=\"notification-modal\"/);
   assert.match(css, /\.notification-modal\s*\{/);
+  assert.match(css, /\.notification-item\s*\{[^}]*display:\s*flex/);
   assert.match(css, /\.notification-copy\s*\{[^}]*display:\s*flex/);
   assert.match(css, /\.notification-copy strong\s*\{[^}]*display:\s*block/);
   assert.match(css, /\.notification-copy \.notification-body\s*\{[^}]*overflow-wrap:\s*anywhere/);
