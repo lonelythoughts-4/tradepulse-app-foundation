@@ -1149,8 +1149,9 @@ html[data-theme="light"] .synthetic-demo-panel .status-chip.running{color:var(--
 .notification-heading h2{line-height:1.2;overflow-wrap:anywhere}
 .notification-item{display:flex;align-items:flex-start;height:auto;min-height:0;line-height:1.35;white-space:normal}
 .notification-item>.notification-dot{flex:0 0 8px}
-.notification-item>.notification-copy{flex:1 1 auto;width:100%;overflow:visible}
+.notification-item>.notification-copy{flex:1 1 auto;width:100%;min-height:0;overflow:hidden}
 .notification-copy{display:flex;flex-direction:column;align-items:stretch;gap:5px}
 .notification-copy strong{display:block;line-height:1.3;overflow-wrap:anywhere}
+.notification-copy .notification-body{display:-webkit-box;overflow:hidden;line-height:1.45;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .notification-copy small{display:block;line-height:1.35;overflow-wrap:anywhere}
 @media(max-width:520px){.notification-modal{width:calc(100vw - 16px);padding:18px 16px 24px}}
