@@ -148,8 +148,8 @@ type ArbitrageSnapshot = {
 type MemecoinAdminObservability = {
   health?: { status?: string; assets?: number; latest_tick_at?: number | null; trench_eligible?: number; trench_pending?: number };
   catalogue?: Array<{ symbol?: string; name?: string; category?: string; eligible?: boolean; reason?: string; chain_label?: string; liquidity_usd?: number; volume_24h_usd?: number; transactions_24h?: number }>;
-  trench_eligible?: Array<{ symbol?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string }>;
-  trench_pending?: Array<{ symbol?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string }>;
+  trench_eligible?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string }>;
+  trench_pending?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string }>;
   arena?: Array<{ alias?: string; roi?: number; win_rate?: number; max_drawdown?: number; risk_band?: string }>;
   insights?: Array<{ symbol?: string; available?: boolean; completed_positions?: number; participant_count?: number; positive_position_rate?: number }>;
   decisions?: Array<{ bot_id?: number; kind?: string; decision?: string; symbol?: string; direction?: string; reason?: string; momentum?: number; created_at?: number }>;
@@ -376,7 +376,7 @@ export function BotsWorkspace({
   const [stateOverrides, setStateOverrides] = useState<Record<string, string>>({});
   const [closedBotIds, setClosedBotIds] = useState<string[]>([]);
   const [memecoinMarket, setMemecoinMarket] = useState("DOGE");
-  const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; name?: string; chain_label?: string }>>([]);
+  const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; market_id?: string; name?: string; chain_label?: string }>>([]);
   const [memecoinSnapshot, setMemecoinSnapshot] = useState<{ symbol?: string; bot_id?: number | null; environment?: string; partial?: boolean; points?: MarketPoint[]; candles?: MarketCandle[]; latest?: { source?: string }; positions?: Array<{ id: string; symbol: string; direction: string; status: string; margin_usd: number; entry_price: number; mark_price?: number; unrealized_pnl?: number; realized_pnl?: number; close_reason?: string; stop_loss_price?: number; take_profit_price?: number; execution_type?: "automatic" | "manual"; idempotency_key?: string }> }>({});
   const [memecoinAdminObservability, setMemecoinAdminObservability] = useState<MemecoinAdminObservability | null>(null);
   const [arbitrageSnapshot, setArbitrageSnapshot] = useState<ArbitrageSnapshot | null>(null);
@@ -593,18 +593,22 @@ export function BotsWorkspace({
     const label = String(value || "").trim();
     return label && !["unknown", "unknown launch"].includes(label.toLowerCase()) ? label : "";
   };
+  const catalogueAssetFor = (symbol: string, marketId?: string) => memecoinCatalog.find((asset) =>
+    (marketId && String(asset.market_id || "").toLowerCase() === marketId.toLowerCase())
+    || String(asset.symbol || "").toUpperCase() === symbol.toUpperCase(),
+  );
   const memecoinMarketLabel = (symbol: string) => {
     const normalizedSymbol = symbol.toUpperCase();
-    const catalogueName = approvedMarketName(memecoinCatalog.find((asset) => String(asset.symbol || "").toUpperCase() === normalizedSymbol)?.name);
+    const catalogueName = approvedMarketName(catalogueAssetFor(symbol)?.name);
     return catalogueName || memecoinNames[normalizedSymbol] || "Memecoin market";
   };
-  const memecoinWatchlistLabel = (item: { name?: string; symbol?: string }) => {
+  const memecoinWatchlistLabel = (item: { name?: string; symbol?: string; market_id?: string }) => {
     const symbol = String(item.symbol || "");
-    const catalogueName = approvedMarketName(memecoinCatalog.find((asset) => String(asset.symbol || "").toUpperCase() === symbol.toUpperCase())?.name);
-    return catalogueName || memecoinNames[symbol.toUpperCase()] || approvedMarketName(item.name) || "Memecoin market";
+    const catalogueName = approvedMarketName(catalogueAssetFor(symbol, item.market_id)?.name);
+    return catalogueName || memecoinNames[symbol.toUpperCase()] || approvedMarketName(item.name);
   };
   const memecoinPositionIdentity = (symbol: string) => {
-    const catalogueAsset = memecoinCatalog.find((asset) => String(asset.symbol || "").toUpperCase() === symbol.toUpperCase());
+    const catalogueAsset = catalogueAssetFor(symbol);
     const approvedName = approvedMarketName(catalogueAsset?.name) || memecoinNames[symbol.toUpperCase()];
     return {
       chainLabel: catalogueAsset?.chain_label,
@@ -1502,7 +1506,7 @@ export function BotsWorkspace({
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
-                    {[...(memecoinAdminObservability.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinAdminObservability.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].map((item, index) => (
+                    {[...(memecoinAdminObservability.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinAdminObservability.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].filter((item) => Boolean(memecoinWatchlistLabel(item))).map((item, index) => (
                       <div className="activity-row" key={`${item.symbol || "market"}-${index}`}>
                         <div className="activity-info"><strong><MemecoinMark symbol={String(item.symbol || "?")} compact />{memecoinWatchlistLabel(item)} · {item.status}</strong><small>{item.chain_label || "Market route"}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{item.reason ? ` · ${item.reason}` : ""}</small></div>
                       </div>
