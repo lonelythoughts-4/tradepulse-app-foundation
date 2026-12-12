@@ -7,7 +7,7 @@ import { DeskLocalized } from "../desk-language";
 import { ActionFeedback } from "../ui/action-feedback";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
 import { flashbackSettlementPresentation } from "../../lib/financial-flow-reconciliation";
-import { DeskApiError, logDeskFailure } from "../../lib/desk-api";
+import { customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
 import {
   getFlashbackStartAvailability,
@@ -787,8 +787,8 @@ export function BotsWorkspace({
       const isArbitrageCycleClose = /^\/v1\/arbitrage\/positions\/[^/]+\/close$/.test(path);
       setReviewError(
         isArbitrageCycleClose
-          ? error instanceof DeskApiError && error.responseMessage
-            ? error.responseMessage
+          ? error instanceof DeskApiError && customerSafeMessage(error.responseMessage)
+            ? customerSafeMessage(error.responseMessage)
             : "Cycle close could not be confirmed. Refresh the cycle status before retrying."
           : payload.action === "close"
             ? "Close status is not confirmed yet. Your allocation remains protected until the bot state is verified."

@@ -47,6 +47,7 @@ import { translateDesk, translateDeskPhrase, type DeskMessageKey, type LanguageC
 import {
   DASHBOARD_REQUEST_TIMEOUT_MS,
   DeskApiError,
+  customerSafeMessage,
   shouldRetryDashboardRead,
 } from "../lib/desk-api";
 import {
@@ -6136,9 +6137,8 @@ function LiveWalletScreen({
       setReviewWithdrawal(false);
     } catch (error) {
       const responseMessage = error instanceof DeskApiError ? error.responseMessage.trim() : "";
-      const message = responseMessage || (error instanceof Error && error.message
-        ? error.message
-        : "The withdrawal request could not be created. Check the details and try again.");
+      const message = customerSafeMessage(responseMessage || (error instanceof Error ? error.message : ""))
+        || "The withdrawal request could not be created. Check the details and try again.";
       setWithdrawalError(message);
       onNotice(message);
     } finally {
@@ -6892,6 +6892,16 @@ function LiveTradePulse() {
   const [botEntryView, setBotEntryView] = useState<"fleet" | "create">("fleet");
   const [identityPending, setIdentityPending] = useState(false);
   const [notice, setNotice] = useState("");
+  const noticeScopeRef = useRef<{ tab: DeskTab; epoch: number }>({ tab, epoch: 0 });
+  if (noticeScopeRef.current.tab !== tab) {
+    noticeScopeRef.current = { tab, epoch: noticeScopeRef.current.epoch + 1 };
+  }
+  const noticeEpoch = noticeScopeRef.current.epoch;
+  const setScopedNotice = useCallback((message: string) => {
+    if (noticeScopeRef.current.epoch !== noticeEpoch) return;
+    setNotice(customerSafeMessage(message));
+  }, [noticeEpoch]);
+  useEffect(() => { setNotice(""); }, [tab]);
   const [openNotificationsRequest, setOpenNotificationsRequest] = useState(false);
   const [loading, setLoading] = useState(true);
   const [telegramIdentityPending, setTelegramIdentityPending] = useState(false);
@@ -7980,7 +7990,7 @@ function LiveTradePulse() {
   if (!data.user.onboarding_complete)
     return (
       <DeskLanguageProvider language={uiLanguage}>
-        <ActivationJourney data={data} request={request} onComplete={reloadDashboard} onNotice={setNotice} onLanguageChange={changeLanguage} />
+        <ActivationJourney data={data} request={request} onComplete={reloadDashboard} onNotice={setScopedNotice} onLanguageChange={changeLanguage} />
       </DeskLanguageProvider>
     );
   const gasLow = data.wallet.tank < data.wallet.tank_capacity * 0.25;
@@ -8370,7 +8380,7 @@ function LiveTradePulse() {
               request={request}
               reload={reloadDashboard}
               onActionResult={applyActionResult}
-              onNotice={setNotice}
+              onNotice={setScopedNotice}
               initialBotId={botEntryId}
               initialView={botEntryView}
             />
@@ -8381,7 +8391,7 @@ function LiveTradePulse() {
               request={request}
               reload={reloadDashboard}
               onActionResult={applyActionResult}
-              onNotice={setNotice}
+              onNotice={setScopedNotice}
               onBackToBots={openBotFleet}
             />
           )}
@@ -8406,7 +8416,7 @@ function LiveTradePulse() {
                     : current,
                 )
               }
-              onNotice={setNotice}
+              onNotice={setScopedNotice}
               initialView={walletEntry}
             />
           )}
@@ -8415,7 +8425,7 @@ function LiveTradePulse() {
               data={data}
               request={request}
               reload={reloadDashboard}
-              onNotice={setNotice}
+              onNotice={setScopedNotice}
             />
           )}
           {tab === "Earn" && <LiveEarnScreen data={data} />}
@@ -8423,14 +8433,14 @@ function LiveTradePulse() {
             <HelpWorkspace
               data={data}
               request={request}
-              onNotice={setNotice}
+              onNotice={setScopedNotice}
             />
           )}
           {tab === "Account" && (
             <AccountWorkspace
               data={data}
               request={request}
-              onNotice={setNotice}
+              onNotice={setScopedNotice}
               avatarId={avatarId}
               onAvatarClick={() => setAvatarPickerOpen(true)}
               onIdentityUtility={openIdentityUtility}
@@ -8451,7 +8461,7 @@ function LiveTradePulse() {
               environment={webEnvironment}
               marketChart={MarketChart}
               onDashboardPatch={updateDashboard}
-              onNotice={setNotice}
+              onNotice={setScopedNotice}
               onPickStrategy={openBotStrategyPicker}
               request={request}
               reload={reloadDashboard}
@@ -8469,7 +8479,7 @@ function LiveTradePulse() {
                 request={request}
                 reload={refreshAdmin}
                 onEnvironment={switchAdminEnvironment}
-                onNotice={setNotice}
+                onNotice={setScopedNotice}
                 onLiveDeskEnabledChange={(enabled) => updateDashboard((current) => current
                   ? { ...current, features: { ...current.features, live_desk_enabled: enabled } }
                   : current)}

@@ -12,7 +12,7 @@ import { liveNetPnlLabel } from "../../lib/synthetic-position-pnl";
 import { syntheticMarketFromSearch, SYNTHETIC_MARKETS, type SyntheticMarket } from "../../lib/synthetic-market";
 import { syntheticQuoteStatus } from "../../lib/synthetic-quote-status";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
-import { DeskApiError, logDeskFailure } from "../../lib/desk-api";
+import { customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { useResourcePoller } from "./use-resource-poller";
 import { ChevronRight, ProductPnlSummary, type ProductPnlSummaryData } from "./shared-ui";
 
@@ -387,11 +387,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
       return true;
     } catch (error) {
       logDeskFailure("synthetic.action", error);
-      onNotice(
-        error instanceof DeskApiError && error.responseMessage
-          ? error.responseMessage
-          : "TradeMemo could not complete this request. Please try again.",
-      );
+      onNotice(customerSafeMessage(error instanceof DeskApiError ? error.responseMessage : ""));
       throw error;
     } finally {
       inFlightActionKeysRef.current.delete(key);

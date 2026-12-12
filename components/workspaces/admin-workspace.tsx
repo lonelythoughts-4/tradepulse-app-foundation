@@ -4,7 +4,7 @@ import { Children, useEffect, useId, useRef, useState, type ReactNode } from "re
 import { AccessibleDialog } from "../accessible-dialog";
 import { DeskLocalized } from "../desk-language";
 import { GradientPanel, Send, ShieldCheck, X } from "./shared-ui";
-import { DeskApiError, logDeskFailure } from "../../lib/desk-api";
+import { customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { fundingFeedback, type FundingOutcome } from "../../lib/admin-funding-feedback";
 import { getIdempotencyKeyForPayload } from "../../lib/idempotency-key";
 
@@ -534,8 +534,8 @@ export function AdminWorkspace({
     } catch (error) {
       logDeskFailure("admin.withdrawal-review", error);
       setWithdrawalError(
-        error instanceof DeskApiError && error.responseMessage
-          ? error.responseMessage
+        error instanceof DeskApiError && customerSafeMessage(error.responseMessage)
+          ? customerSafeMessage(error.responseMessage)
           : error instanceof Error && error.message
             ? error.message
             : "The withdrawal could not be updated. Check its current status before trying again.",
@@ -628,8 +628,8 @@ export function AdminWorkspace({
     } catch (error) {
       logDeskFailure("admin.action", error);
       onNotice(
-        error instanceof DeskApiError && error.responseMessage
-          ? error.responseMessage
+        error instanceof DeskApiError && customerSafeMessage(error.responseMessage)
+          ? customerSafeMessage(error.responseMessage)
           : "TradeMemo could not complete this request. Please try again.",
       );
       return false;
@@ -1601,8 +1601,8 @@ export function AdminWorkspace({
             } catch (error) {
               logDeskFailure("admin.support-reply", error);
               onNotice(
-                error instanceof DeskApiError && error.responseMessage
-                  ? error.responseMessage
+                error instanceof DeskApiError && customerSafeMessage(error.responseMessage)
+                  ? customerSafeMessage(error.responseMessage)
                   : "TradeMemo could not send the reply. Please try again.",
               );
               scheduleReconcile();

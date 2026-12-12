@@ -7,6 +7,7 @@ import {
   DASHBOARD_REQUEST_TIMEOUT_MS,
   DeskApi,
   DeskApiError,
+  customerSafeMessage,
   isRetryableDashboardReadError,
   logDeskFailure,
   shouldRetryDashboardRead,
@@ -49,6 +50,11 @@ test("API errors retain diagnostics without exposing customer-facing error copy"
   assert.equal(error.message, "");
   assert.equal(error.responseMessage, "The service could not save this preference.");
   assert.equal(error.reference, "request-17");
+});
+
+test("technical provider wording is suppressed while existing product copy survives", () => {
+  assert.equal(customerSafeMessage("datapool busy; MongoDB timed out"), "");
+  assert.equal(customerSafeMessage("The selected network route is unavailable."), "The selected network route is unavailable.");
 });
 
 test("DeskApi attaches a server request reference to API errors", async () => {

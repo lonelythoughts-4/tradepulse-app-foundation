@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AccessibleDialog } from "../accessible-dialog";
 import { applyResourceIfUnchanged, useDeskSelector, type DeskStore } from "../../lib/desk-store";
-import { DeskApiError, logDeskFailure } from "../../lib/desk-api";
+import { customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import type { DeskState } from "../../lib/desk-types";
 import { getIdempotencyKeyForPayload } from "../../lib/idempotency-key";
 import { translateDeskPhrase } from "../../lib/desk-i18n";
@@ -643,8 +643,9 @@ function WalletWorkspaceBody({
     } catch (error) {
       logDeskFailure("wallet.withdrawal-create", error);
       const responseMessage = error instanceof DeskApiError ? error.responseMessage.trim() : "";
-      const message = responseMessage
-        ? t(responseMessage)
+      const safeResponseMessage = customerSafeMessage(responseMessage);
+      const message = safeResponseMessage
+        ? t(safeResponseMessage)
         : t("The withdrawal request could not be created. Check the details and try again.");
       setWithdrawalError(message);
       onNotice(message);

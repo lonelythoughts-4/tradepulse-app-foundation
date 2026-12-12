@@ -22,6 +22,14 @@ export class DeskApiError extends Error {
   }
 }
 
+const TECHNICAL_NOTICE_PATTERN = /datapool|data\s*pool|mongo(?:db)?|database|provider|too many requests|\b429\b|\b5\d\d\b|timeout|timed out|network|fetch|connection refused|internal server|stack trace|traceback|synthetic engine|engine service/i;
+
+/** Keep provider and infrastructure wording out of customer notices. */
+export function customerSafeMessage(message: unknown): string {
+  const value = typeof message === "string" ? message.trim() : "";
+  return value && !TECHNICAL_NOTICE_PATTERN.test(value) ? value : "";
+}
+
 // A confirmed browser handoff must outlive the same first-party proxy window
 // that is allowed to complete the dashboard response.  Eight seconds made a
 // valid session look unauthenticated whenever the server finished just after
