@@ -63,14 +63,14 @@ test("Synthetic uses the full allocation and keeps risk acknowledgement in bot c
 test("a dashboard outage does not send an existing browser session to sign-in", () => {
   const request = shellSource.slice(shellSource.indexOf("const request = useCallback"), shellSource.indexOf("const noticeCenter"));
   const load = shellSource.slice(shellSource.indexOf("const load = async"), shellSource.indexOf("const reloadDashboard"));
-  const dashboardRequest = load.search(/request(?:<[^>]+>)?\("\/v1\/dashboard"/);
+  const dashboardRequest = load.search(/request<LiveDashboard>\(`\/v1\/dashboard\?include_details=/);
   const catchStart = load.indexOf("} catch (error) {", dashboardRequest);
   const catchEnd = load.indexOf("} finally", catchStart);
   const loadCatch = load.slice(catchStart, catchEnd);
   assert.match(request, /if \(response\.status === 401\) \{[\s\S]*?const requestRoute = path\.split\("\?", 1\)\[0\];[\s\S]*?if \(!data \|\| requestRoute === "\/v1\/dashboard" \|\| requestRoute === "\/v1\/auth\/miniapp\/verify"\) \{[\s\S]*?setSessionHandoffRequired\(true\)/);
   assert.ok(dashboardRequest >= 0);
   assert.ok(catchStart >= 0);
-  assert.match(load, /request(?:<[^>]+>)?\("\/v1\/dashboard", \{\}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS\)/);
+  assert.match(load, /request<LiveDashboard>\(`\/v1\/dashboard\?include_details=\$\{includeDetails\}`, \{\}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS\)/);
   assert.match(shellSource, /setNotice\("Connecting securely\. Please wait a moment\."\)/);
   assert.match(shellSource, /status=\{notice \|\| "Opening your desk…"\}/);
   assert.match(shellSource, /onRetry=\{notice && !sessionHandoffRequired \? \(\) => \{ void load\(\); \} : undefined\}/);
