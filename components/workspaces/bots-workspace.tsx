@@ -611,7 +611,8 @@ export function BotsWorkspace({
     const candidate = String(value || "").trim();
     const identifier = String(marketId || "").trim().split(":").slice(1).join(":");
     return Boolean(candidate && (
-      /^0x[0-9a-f]+$/i.test(candidate)
+      /^0x[0-9a-f]{20,}$/i.test(candidate)
+      || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(candidate)
       || (identifier.length >= 8 && identifier.toLowerCase().startsWith(candidate.toLowerCase()))
     ));
   };

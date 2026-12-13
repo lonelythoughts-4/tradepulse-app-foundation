@@ -60,4 +60,5 @@ test("Memecoin positions use catalogue identity and logo data when available", a
   const source = await readFile("components/workspaces/bots-workspace.tsx", "utf8");
   assert.match(source, /logoUrl: catalogueAsset\?\.logo_url/);
   assert.match(source, /MemecoinMark symbol=\{position\.symbol\} compact logoUrl=\{identity\.logoUrl\}/);
+  assert.match(source, /\[1-9A-HJ-NP-Za-km-z\]\{32,44\}/);
 });
