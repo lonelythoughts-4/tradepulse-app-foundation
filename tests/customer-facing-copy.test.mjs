@@ -64,3 +64,9 @@ test("Memecoin positions use catalogue identity and logo data when available", a
   assert.match(source, /MemecoinMark symbol=\{position\.symbol\} compact logoUrl=\{identity\.logoUrl\}/);
   assert.match(source, /\[1-9A-HJ-NP-Za-km-z\]\{32,44\}/);
 });
+
+test("admin issue rows do not render raw backend error text", async () => {
+  const admin = await readFile("components/workspaces/admin-workspace.tsx", "utf8");
+  assert.match(admin, /const issueDetail = customerSafeMessage\(issue\.last_error\) \|\| "Action requires attention\."/);
+  assert.doesNotMatch(admin, /\/\{issue\.last_error\}/);
+});

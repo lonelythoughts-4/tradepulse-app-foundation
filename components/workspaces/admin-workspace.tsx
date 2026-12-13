@@ -2461,10 +2461,11 @@ export function AdminWorkspace({
             <AdminScrollableList label="Auto-user retry and blocked issues">
               {(autouserData.issues || []).map((issue) => {
               const issueKey = `retry:${issue.issue_type}:${issue.issue_id}`;
+              const issueDetail = customerSafeMessage(issue.last_error) || "Action requires attention.";
               return <div className="admin-row" key={`${issue.issue_type}:${issue.issue_id}`}>
                 <div>
                   <strong>{issue.kind.replace(/_/g, " ")} / run {issue.run_id.slice(0, 8)}{issue.issue_count > 1 ? ` / ${issue.issue_count} rows` : ""}</strong>
-                  <small className="mono">{issue.retryable ? "READY FOR MANUAL RETRY" : "AUTOMATIC RETRY OR OPERATOR REVIEW"} / ATTEMPT {issue.attempts} / {issue.last_error}</small>
+                  <small className="mono">{issue.retryable ? "READY FOR MANUAL RETRY" : "AUTOMATIC RETRY OR OPERATOR REVIEW"} / ATTEMPT {issue.attempts} / {issueDetail}</small>
                 </div>
                 {Boolean(issue.retryable) && <button className="small-action" disabled={Boolean(autouserRunPending[issueKey])} aria-busy={Boolean(autouserRunPending[issueKey])} onClick={() => void retryAutouserIssue(issue)}>{autouserRunPending[issueKey] ? "Retrying…" : "Retry issue"}</button>}
               </div>;
