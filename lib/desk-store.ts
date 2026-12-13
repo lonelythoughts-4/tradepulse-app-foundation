@@ -83,6 +83,16 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
   const previous = current as Record<string, unknown>;
   const next = incoming as Record<string, unknown>;
   if (previous.environment !== next.environment) return incoming;
+  const previousUser = previous.user;
+  const nextUser = next.user;
+  if (
+    previousUser && nextUser
+    && typeof previousUser === "object"
+    && typeof nextUser === "object"
+    && "id" in previousUser
+    && "id" in nextUser
+    && String((previousUser as Record<string, unknown>).id) !== String((nextUser as Record<string, unknown>).id)
+  ) return incoming;
   const merged = { ...next };
   for (const section of ["synthetic", "memecoin"]) {
     const previousSection = previous[section];

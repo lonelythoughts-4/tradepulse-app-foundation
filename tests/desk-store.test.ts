@@ -145,3 +145,23 @@ test("a partial dashboard response cannot erase the other product section", () =
     { id: "synthetic-1", status: "closed", closed_at: 20 },
   ]);
 });
+
+test("history preservation is scoped to the signed-in account", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        synthetic: { recent_settlements: [{ id: "account-a", status: "closed", closed_at: 20 }] },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 42 },
+    synthetic: {},
+  }, 1), true);
+
+  assert.deepEqual((store.getState().resources.dashboard as any).synthetic, {});
+});
