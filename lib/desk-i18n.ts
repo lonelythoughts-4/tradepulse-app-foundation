@@ -831,6 +831,9 @@ const workspacePhraseCatalog: Record<string, PhraseTranslations> = {
   "Reset": ["Сбросить", "रीसेट करें", "Restablecer", "Reimposta", "重置", "リセット", "Resetează"],
   "RSI (14)": ["RSI (14)", "RSI (14)", "RSI (14)", "RSI (14)", "RSI（14）", "RSI (14)", "RSI (14)"],
   "Messages for support ticket {id}": ["Сообщения по обращению {id}", "सहायता टिकट {id} के संदेश", "Mensajes de la solicitud {id}", "Messaggi per il ticket {id}", "支持工单 {id} 的消息", "サポートチケット {id} のメッセージ", "Mesaje pentru tichetul {id}"],
+  "Saved destination removed.": ["Сохранённый адрес удалён.", "सहेजा हुआ पता हटा दिया गया।", "Destino guardado eliminado.", "Destinazione salvata rimossa.", "已删除保存的地址。", "保存済みの送金先を削除しました。", "Destinația salvată a fost eliminată."],
+  "Recover security code": ["Восстановить код безопасности", "सुरक्षा कोड पुनर्प्राप्त करें", "Recuperar código de seguridad", "Recupera codice di sicurezza", "恢复安全码", "セキュリティコードを復旧", "Recuperează codul de securitate"],
+  "Forgot your code?": ["Забыли код?", "कोड भूल गए?", "¿Olvidaste el código?", "Hai dimenticato il codice?", "忘记安全码？", "コードを忘れましたか？", "Ai uitat codul?"],
 };
 
 const allPhraseCatalog = { ...phraseCatalog, ...workspacePhraseCatalog };

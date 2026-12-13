@@ -62,7 +62,7 @@ export function AccountWorkspace({
   onLogout: () => Promise<void>;
 }) {
   const [modal, setModal] = useState<
-    "" | "code" | "language" | "notifications" | "whitelist" | "reset" | "logout"
+    "" | "code" | "recovery" | "language" | "notifications" | "whitelist" | "reset" | "logout"
   >("");
   const [code, setCode] = useState("");
   const [currentCode, setCurrentCode] = useState("");
@@ -71,7 +71,12 @@ export function AccountWorkspace({
   const [chain, setChain] = useState("ERC20");
   const [nickname, setNickname] = useState("");
   const [address, setAddress] = useState("");
+  const [recoveryToken, setRecoveryToken] = useState("");
+  const [recoveryBotUrl, setRecoveryBotUrl] = useState("");
+  const [recoveryStatus, setRecoveryStatus] = useState<"" | "pending" | "confirmed" | "expired">("");
+  const [removingRoute, setRemovingRoute] = useState<string | number | null>(null);
   const [notificationState, setNotificationState] = useState(data.notifications);
+  const [whitelistState, setWhitelistState] = useState(data.whitelist);
   const [securityCodeSet, setSecurityCodeSet] = useState(Boolean(data.user.security_code_set));
   const language = useDeskLanguage();
   const enabledNotificationCount = ["fills", "fees", "deposits", "hwm_breaks"].filter((key) => Boolean(notificationState[key])).length;
@@ -90,11 +95,25 @@ export function AccountWorkspace({
     }
   }, [modal]);
   useEffect(() => {
+    if (modal !== "recovery" || !recoveryToken || recoveryStatus === "confirmed" || recoveryStatus === "expired") return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const result = await request(`/v1/account/security-code/recovery/status?token=${encodeURIComponent(recoveryToken)}`);
+        if (!cancelled) setRecoveryStatus(result.status === "confirmed" ? "confirmed" : result.status === "expired" ? "expired" : "pending");
+      } catch { if (!cancelled) setRecoveryStatus("pending"); }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 2500);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [modal, recoveryToken, recoveryStatus, request]);
+  useEffect(() => {
     setNotificationState(data.notifications);
   }, [data.notifications]);
   useEffect(() => {
     setSecurityCodeSet(Boolean(data.user.security_code_set));
   }, [data.user.security_code_set]);
+  useEffect(() => { setWhitelistState(data.whitelist); }, [data.whitelist]);
   useEffect(() => {
     if (!openNotificationsRequest) return;
     setModal("notifications");
@@ -303,7 +322,7 @@ export function AccountWorkspace({
       {modal && (
         <AccessibleDialog
           className="account-modal"
-          label={{ code: securityCodeSet ? "Change security code" : "Set security code", language: "Language preference", notifications: "Notification preferences", whitelist: "Withdrawal whitelist", reset: "Reset desk preferences", logout: "Log out" }[modal]}
+          label={{ code: securityCodeSet ? "Change security code" : "Set security code", recovery: "Recover security code", language: "Language preference", notifications: "Notification preferences", whitelist: "Withdrawal whitelist", reset: "Reset desk preferences", logout: "Log out" }[modal]}
           onClose={() => setModal("")}
           dismissible={!modalPending}
         >
@@ -408,6 +427,40 @@ export function AccountWorkspace({
                 >
                   {accountPending ? "Saving…" : securityCodeSet ? "Confirm code change" : "Save security code"} <ShieldCheck />
                 </button>
+                {securityCodeSet && (
+                  <button className="ghost-action" disabled={accountPending} onClick={async () => {
+                    setAccountPending(true); setModalFeedback(null);
+                    try {
+                      const result = await request("/v1/account/security-code/recovery/start", { method: "POST", body: "{}" });
+                      setRecoveryToken(String(result.token || "")); setRecoveryBotUrl(String(result.bot_url || "")); setRecoveryStatus("pending"); setModal("recovery");
+                    } catch { setModalFeedback({ message: "Recovery is not available right now. Try again later.", error: true }); }
+                    finally { setAccountPending(false); }
+                  }}>Forgot your code?</button>
+                )}
+              </>
+            )}
+            {modal === "recovery" && (
+              <>
+                <span className="eyebrow">ACCOUNT / SECURITY</span>
+                <h2>Recover security code</h2>
+                {recoveryStatus !== "confirmed" ? (
+                  <>
+                    <p>Open the secure TradeMemo link in Telegram to confirm this account. This request expires in five minutes.</p>
+                    <a className="primary-action" href={recoveryBotUrl || undefined} target="_blank" rel="noreferrer">Confirm in Telegram</a>
+                    <p role="status">{recoveryStatus === "expired" ? "This request expired. Start again from Account." : "Waiting for confirmation…"}</p>
+                  </>
+                ) : (
+                  <>
+                    <p>Confirmation received. Choose a new six-digit security code.</p>
+                    <label className="amount-field"><span>NEW CODE</span><input inputMode="numeric" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
+                    <label className="amount-field"><span>CONFIRM CODE</span><input inputMode="numeric" value={confirmCode} onChange={(event) => setConfirmCode(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
+                    <button className="primary-action" disabled={code.length !== 6 || code !== confirmCode || accountPending} onClick={async () => {
+                      if (code !== confirmCode) return setModalFeedback({ message: "New code and confirmation must match.", error: true });
+                      const saved = await post("/v1/account/security-code/recovery/complete", { token: recoveryToken, code }, "Security code saved.");
+                      if (saved) setSecurityCodeSet(true);
+                    }}>{accountPending ? "Saving…" : "Save security code"} <ShieldCheck /></button>
+                  </>
+                )}
               </>
             )}
             {modal === "language" && (
@@ -475,8 +528,8 @@ export function AccountWorkspace({
                   Save a trusted destination. Always verify the entire address
                   before a withdrawal.
                 </p>
-                {data.whitelist.length ? (
-                  data.whitelist.map((route) => {
+                {whitelistState.length ? (
+                  whitelistState.map((route) => {
                     const cooling =
                       Number(route.cooling_until || 0) * 1000 > Date.now();
                     return (
@@ -493,6 +546,16 @@ export function AccountWorkspace({
                         >
                           {cooling ? "cooling" : "ready"}
                         </span>
+                        <button className="ghost-action" disabled={removingRoute === route.id || accountPending} onClick={async () => {
+                          if (!window.confirm("Remove this saved destination?")) return;
+                          setRemovingRoute(route.id);
+                          try {
+                            const result = await request(`/v1/account/whitelist/${encodeURIComponent(String(route.id))}`, { method: "DELETE" });
+                            if (Array.isArray(result.routes)) setWhitelistState(result.routes);
+                            onNotice(translateDeskPhrase(language, "Saved destination removed."));
+                          } catch { onNotice(""); }
+                          finally { setRemovingRoute(null); }
+                        }}>{removingRoute === route.id ? "Removing…" : "Remove"}</button>
                       </div>
                     );
                   })
