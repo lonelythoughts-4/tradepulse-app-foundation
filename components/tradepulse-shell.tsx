@@ -5743,7 +5743,7 @@ function MarketChart({
       style={{ touchAction: "none" }}
     >
       <div className={`market-chart-status ${feedError ? "market-chart-status-stale" : ""}`} role="status">
-        {feedError ? "Feed reconnecting" : `Showing ${candleLabel} candles`}
+        {feedError ? "Updating market feed" : `Showing ${candleLabel} candles`}
       </div>
       <div className="market-chart-main" style={{ gridTemplateColumns: `minmax(0, 1fr) ${priceAxisWidth}px` }}>
         <svg ref={priceSvgRef} viewBox="0 0 560 204" preserveAspectRatio="none" role="img" aria-label={`${market} price candles. Latest visible close ${formatMarketPrice(candles[candles.length - 1].close)}, low ${formatMarketPrice(low)}, high ${formatMarketPrice(high)}.`}>
@@ -6898,7 +6898,7 @@ function LiveTradePulse() {
   const noticeEpoch = noticeScopeRef.current.epoch;
   const setScopedNotice = useCallback((message: string) => {
     if (noticeScopeRef.current.epoch !== noticeEpoch) return;
-    setNotice(customerSafeMessage(message));
+    setNotice(customerNotice(message, ""));
   }, [noticeEpoch]);
   useEffect(() => { setNotice(""); }, [tab]);
   const [openNotificationsRequest, setOpenNotificationsRequest] = useState(false);

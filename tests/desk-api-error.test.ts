@@ -181,6 +181,7 @@ test("shell mutation and durable notices use the scoped customer-safe notice bou
   );
 
   assert.match(shell, /setScopedNotice\(customerNotice\(response\.message, "Saved successfully\."\)\)/);
+  assert.match(shell, /setNotice\(customerNotice\(message, ""\)\)/);
   assert.match(shell, /setScopedNotice\(`\$\{next\.title\} — \$\{next\.body\}`\)/);
 });
 
