@@ -1031,7 +1031,7 @@ export function AdminWorkspace({
       const result = await request("/v1/admin/autousers/runs", { method: "POST", body: form }, "testnet", 60_000);
       setAutouserFile(null);
       if (autouserFileRef.current) autouserFileRef.current.value = "";
-      onNotice(result.message || "Auto-user testnet deposit run scheduled.");
+      onNotice(customerNotice(result.message, "Activity run scheduled."));
       scheduleReconcile();
     } catch (error) {
       logDeskFailure("admin.autouser-run-create", error);
@@ -1047,7 +1047,7 @@ export function AdminWorkspace({
     setAutouserRunPending((current) => ({ ...current, [actionKey]: true }));
     try {
       const result = await request(`/v1/admin/autousers/runs/${runId}/actions`, { method: "POST", body: JSON.stringify({ action }) }, "testnet");
-      onNotice(result.message || `Auto-user run ${action}d.`);
+      onNotice(customerNotice(result.message, `Activity run ${action}d.`));
       scheduleReconcile();
       return true;
     } catch (error) {
@@ -1071,7 +1071,7 @@ export function AdminWorkspace({
         ? `/v1/admin/autousers/runs/${encodeURIComponent(issue.run_id)}/retry-import`
         : `/v1/admin/autousers/issues/${issue.issue_type}/${encodeURIComponent(issue.issue_id)}/retry`;
       const result = await request(path, { method: "POST", body: JSON.stringify({}) }, "testnet");
-      onNotice(result.message || "Auto-user issue queued for retry.");
+      onNotice(customerNotice(result.message, "Issue queued for review."));
       scheduleReconcile();
     } catch (error) {
       logDeskFailure("admin.autouser-retry", error);
@@ -1332,7 +1332,7 @@ export function AdminWorkspace({
         }),
       }, "testnet");
       setAutouserManualAmount("");
-      onNotice(result.message || "Testnet activity scheduled.");
+      onNotice(customerNotice(result.message, "Activity scheduled."));
       scheduleReconcile();
       void refreshAutouserSchedule(date, true);
     } catch (error) {
@@ -1354,7 +1354,7 @@ export function AdminWorkspace({
         method: "POST",
         body: JSON.stringify({ run_id: item.run_id }),
       }, "testnet");
-      onNotice(result.message || "Scheduled item removed.");
+      onNotice(customerNotice(result.message, "Scheduled item removed."));
       scheduleReconcile();
       void refreshAutouserSchedule(date, true);
     } catch (error) {
@@ -1389,7 +1389,7 @@ export function AdminWorkspace({
       setBroadcast("");
       setConfirm("");
       setBroadcastTarget("");
-      onNotice(result.message || "Broadcast queued for delivery.");
+      onNotice(customerNotice(result.message, "Broadcast queued for delivery."));
       scheduleReconcile();
     } catch (error) {
       logDeskFailure("admin.broadcast", error);

@@ -205,7 +205,7 @@ export function MarketChart({
       style={{ touchAction: "none" }}
     >
       <div className={`market-chart-status ${isShowingLastVerified || feedError ? "market-chart-status-stale" : ""}`} role="status">
-        {feedError ? "Feed reconnecting" : isShowingLastVerified ? `Feed reconnecting · showing last received ${sourceLabel || "market"} candles` : isWarming ? `First ${sourceLabel || "live"} tick received · building candle` : `Showing ${sourceLabel || "market"} candles`}
+        {feedError ? "Updating market feed" : isShowingLastVerified ? `Showing last confirmed ${sourceLabel || "market"} candles` : isWarming ? `First ${sourceLabel || "live"} tick received · building candle` : `Showing ${sourceLabel || "market"} candles`}
       </div>
       <div className="market-chart-main" style={{ gridTemplateColumns: `minmax(0, 1fr) ${priceAxisWidth}px` }}>
         <svg ref={priceSvgRef} viewBox="0 0 560 204" preserveAspectRatio="none" role="img" aria-label={`${market} price candles. Latest visible close ${formatMarketPrice(candles[candles.length - 1].close)}, low ${formatMarketPrice(low)}, high ${formatMarketPrice(high)}.`}>
