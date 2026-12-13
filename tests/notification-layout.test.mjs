@@ -20,4 +20,7 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   assert.match(css, /\.notification-copy strong\s*\{[^}]*display:\s*block/);
   assert.match(css, /\.notification-copy \.notification-body\s*\{[^}]*overflow-wrap:\s*anywhere/);
   assert.match(css, /\.notification-copy \.notification-body\s*\{[^}]*-webkit-line-clamp:\s*3/);
+  assert.match(css, /\.notification-list\s*\{[^}]*scrollbar-gutter:\s*stable/);
+  assert.match(css, /\.flashback-history-list\s*\{[^}]*max-height:min\(52vh,360px\)/);
+  assert.match(css, /\.flashback-history-list\s*\{[^}]*overflow-y:auto/);
 });
