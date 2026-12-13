@@ -47,6 +47,28 @@ test("describes a settled market outcome with the actual market and exit", () =>
   });
 });
 
+test("does not expose contract or mint identifiers as customer activity titles", () => {
+  const evm = describeActivity({
+    kind: "trading_profit",
+    status: "settled",
+    trade_detail: {
+      bot_name: "Memecoin",
+      position: { symbol: "0x9B5E260000000000000000000000000000000000", close_reason: "take_profit" },
+    },
+  });
+  const solana = describeActivity({
+    kind: "trading_profit",
+    status: "settled",
+    trade_detail: {
+      bot_name: "Memecoin",
+      position: { symbol: "So11111111111111111111111111111111111111112", close_reason: "take_profit" },
+    },
+  });
+
+  assert.equal(evm.title, "Memecoin trade profit");
+  assert.equal(solana.title, "Memecoin trade profit");
+});
+
 test("normalizes legacy game exits from the signed customer P&L", () => {
   const profit = describeActivity({
     kind: "trading_profit",

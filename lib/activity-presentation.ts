@@ -58,6 +58,11 @@ const titleWords = (value: string) => value
   .replaceAll("_", " ")
   .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
+function isOpaqueMarketIdentifier(value: string): boolean {
+  return /^0x[0-9a-f]{20,}$/i.test(value)
+    || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
+}
+
 export function formatActivityStatus(status = ""): string {
   const normalized = status.toLowerCase();
   return statusNames[normalized] || titleWords(normalized || "recorded");
@@ -182,7 +187,7 @@ export function describeActivity(entry: ActivityRecord): ActivityPresentation {
   if (["trading_profit", "profit", "trading_loss", "loss", "trading_settlement", "synthetic_settlement"].includes(kind)) {
     const outcome = kind.includes("profit") ? "profit" : kind.includes("loss") ? "loss" : "settlement";
     const title = `${strategyName} trade ${outcome}`;
-    if (position?.symbol) {
+    if (position?.symbol && !isOpaqueMarketIdentifier(position.symbol.trim())) {
       return {
         title: position.symbol,
         summary: formatActivityExitReason(
