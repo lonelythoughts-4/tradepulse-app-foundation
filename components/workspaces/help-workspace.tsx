@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { DeskLocalized } from "../desk-language";
 import { logDeskFailure } from "../../lib/desk-api";
+import { formatCustomerState } from "../../lib/activity-presentation";
 import {
   GradientPanel,
   Send,
@@ -187,7 +188,7 @@ export function HelpWorkspace({
               <div className="activity-row" key={recovery.id}>
                 <div className="activity-info">
                   <strong>RC-{recovery.id} · {recovery.asset} / {recovery.network}</strong>
-                  <small>{recovery.status.replace("_", " ")} · no automatic credit or transfer</small>
+                  <small>{formatCustomerState(recovery.status, "Under review")} · no automatic credit or transfer</small>
                 </div>
               </div>
             ))}
