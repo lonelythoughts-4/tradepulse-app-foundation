@@ -73,3 +73,51 @@ test("a dashboard poll cannot overwrite a local update made after the request be
   assert.equal(applyResourceIfUnchanged(store, "dashboard", { source: "stale-poll" }, requestRevision), false);
   assert.deepEqual(store.getState().resources.dashboard, { source: "action" });
 });
+
+test("a partial stale settlement cannot regress a confirmed history row", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        synthetic: {
+          recent_settlements: [
+            { id: "settlement-1", status: "closed", closed_at: 20, pnl: 4.25, outcome: "profit" },
+          ],
+        },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    synthetic: {
+      recent_settlements: [{ id: "settlement-1", status: "open", created_at: 19 }],
+    },
+  }, 1), true);
+
+  assert.deepEqual(
+    (store.getState().resources.dashboard as any).synthetic.recent_settlements,
+    [{ id: "settlement-1", status: "closed", closed_at: 20, pnl: 4.25, outcome: "profit", created_at: 19 }],
+  );
+});
+
+test("an incomplete dashboard response cannot erase confirmed history", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        ledger: [{ id: "ledger-1", created_at: 20, amount: 4.25 }],
+        synthetic: { recent_settlements: [{ id: "settlement-1", status: "closed", closed_at: 20 }] },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    synthetic: {},
+  }, 1), true);
+
+  const dashboard = store.getState().resources.dashboard as any;
+  assert.deepEqual(dashboard.ledger, [{ id: "ledger-1", created_at: 20, amount: 4.25 }]);
+  assert.deepEqual(dashboard.synthetic.recent_settlements, [{ id: "settlement-1", status: "closed", closed_at: 20 }]);
+});

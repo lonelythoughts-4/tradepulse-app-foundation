@@ -44,11 +44,31 @@ function historyRowKey(row: unknown, index: number): string {
   return [value.kind, value.asset, value.created_at, value.status, index].join(":");
 }
 
+function isConfirmedHistoryRow(row: unknown): boolean {
+  if (!row || typeof row !== "object") return false;
+  const value = row as Record<string, unknown>;
+  return Boolean(value.closed_at) || ["closed", "settled", "completed"].includes(String(value.status ?? "").toLowerCase());
+}
+
+function mergeHistoryRow(current: unknown, incoming: unknown): unknown {
+  if (!current || typeof current !== "object" || !incoming || typeof incoming !== "object") return incoming;
+  const currentConfirmed = isConfirmedHistoryRow(current);
+  const incomingConfirmed = isConfirmedHistoryRow(incoming);
+  if (currentConfirmed && !incomingConfirmed) {
+    return { ...(incoming as Record<string, unknown>), ...(current as Record<string, unknown>) };
+  }
+  return { ...(current as Record<string, unknown>), ...(incoming as Record<string, unknown>) };
+}
+
 function mergeHistory(current: unknown, incoming: unknown): unknown {
-  if (!Array.isArray(current) || !Array.isArray(incoming)) return incoming;
+  if (!Array.isArray(current)) return incoming;
+  if (!Array.isArray(incoming)) return current;
   const rows = new Map<string, unknown>();
   current.forEach((row, index) => rows.set(historyRowKey(row, index), row));
-  incoming.forEach((row, index) => rows.set(historyRowKey(row, index), row));
+  incoming.forEach((row, index) => {
+    const key = historyRowKey(row, index);
+    rows.set(key, rows.has(key) ? mergeHistoryRow(rows.get(key), row) : row);
+  });
   return Array.from(rows.values())
     .sort((left, right) => {
       const leftTime = typeof left === "object" && left ? Number((left as Record<string, unknown>).closed_at ?? (left as Record<string, unknown>).created_at ?? 0) : 0;
@@ -77,7 +97,9 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
       };
     }
   }
-  merged.ledger = mergeHistory(previous.ledger, next.ledger);
+  if (Array.isArray(previous.ledger) || Array.isArray(next.ledger)) {
+    merged.ledger = mergeHistory(previous.ledger, next.ledger);
+  }
   return merged;
 }
 
