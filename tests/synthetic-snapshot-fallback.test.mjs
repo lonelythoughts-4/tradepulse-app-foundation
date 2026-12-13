@@ -73,7 +73,7 @@ test("a dashboard outage does not send an existing browser session to sign-in", 
   assert.match(load, /request(?:<[^>]+>)?\("\/v1\/dashboard", \{\}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS\)/);
   assert.match(shellSource, /setNotice\("Connecting securely\. Please wait a moment\."\)/);
   assert.match(shellSource, /status=\{notice \|\| "Opening your desk…"\}/);
-  assert.match(shellSource, /onRetry=\{notice \? \(\) => \{ void load\(\); \} : undefined\}/);
+  assert.match(shellSource, /onRetry=\{notice && !sessionHandoffRequired \? \(\) => \{ void load\(\); \} : undefined\}/);
   assert.doesNotMatch(loadCatch, /setSessionHandoffRequired\(true\)/);
   assert.match(shellSource, /if \(!sessionHandoffRequired\) \{\s+return \(\s+<DeskLoading[\s\S]*?busy=\{false\}/);
   assert.match(shellSource, /if \(!sessionBootstrapComplete \|\| loading\) \{\s+return <DeskLoading status="Checking your saved session…"/);
@@ -111,7 +111,7 @@ test("the chart retains same-market cached ticks and rejects a late market respo
   assert.match(source, /if \(market !== marketRef\.current\) return;\s+const latest = stream\.latest as Snapshot\["latest"\];/);
   assert.match(source, /latest\?\.market && latest\.market !== market/);
   assert.doesNotMatch(source, /Chart history is delayed\./);
-  assert.match(source, /snapshot\.positions_available === false && <p role="status">Position data is unavailable\./);
+  assert.doesNotMatch(source, /Position data is unavailable\./);
 });
 
 test("bot close errors use safe guidance without exposing raw backend copy", () => {
