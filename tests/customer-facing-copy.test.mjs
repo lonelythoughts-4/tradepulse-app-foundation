@@ -79,3 +79,9 @@ test("Memecoin watchlist reasons use the customer-safe copy boundary", async () 
   const bots = await readFile("components/workspaces/bots-workspace.tsx", "utf8");
   assert.match(bots, /customerSafeMessage\(item\.reason\)/);
 });
+
+test("deposit confirmation copy does not expose backend status values", async () => {
+  const shell = await readFile("components/tradepulse-shell.tsx", "utf8");
+  assert.doesNotMatch(shell, /Transfer detected\. Status: \$\{result\.status\}/);
+  assert.match(shell, /Transfer detected\. Credit happens after confirmation\./);
+});

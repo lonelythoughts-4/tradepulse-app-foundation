@@ -6336,7 +6336,7 @@ function LiveWalletScreen({
                     );
                     onNotice(
                       result.detected
-                        ? `Transfer detected. Status: ${result.status}. Credit happens after confirmation.`
+                        ? "Transfer detected. Credit happens after confirmation."
                         : `Monitoring started. The background watcher will check this address. No transfer was detected yet; nothing was credited.`,
                     );
                   } catch (error) {
