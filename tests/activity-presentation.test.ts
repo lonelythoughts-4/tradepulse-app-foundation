@@ -129,6 +129,7 @@ test("customer state labels never echo unknown engine values", () => {
   assert.equal(formatCustomerState("awaiting_authorization"), "Activation pending");
   assert.equal(formatCustomerState("closed"), "Closed");
   assert.equal(formatCustomerState("provider_timeout"), "Recorded");
+  assert.equal(formatCustomerState("LEG_2_DEX_HOP"), "DEX route");
 });
 
 test("describes Synthetic activity with its market and settlement outcome", () => {

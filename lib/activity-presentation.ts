@@ -91,6 +91,10 @@ const customerStateNames: Record<string, string> = {
   ready_to_reveal: "Finalising",
   sealed: "Active",
   revealed: "Settled",
+  routing: "Routing",
+  leg_1_cex_fill: "CEX fill",
+  leg_2_dex_hop: "DEX route",
+  settled_cycle: "Settled",
 };
 
 /** Convert provider/engine state codes into bounded customer-facing labels. */

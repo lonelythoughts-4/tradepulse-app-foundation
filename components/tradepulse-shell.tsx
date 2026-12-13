@@ -1158,7 +1158,7 @@ function BotCard({
             <strong>{bot.name}</strong>
             <span className={`status-chip ${factual ? factualTone : bot.state}`}>
               <i />
-              {factual?.status || bot.state}
+              {formatCustomerState(factual?.status || bot.state)}
             </span>
           </div>
           <span className="bot-allocation">
@@ -2350,7 +2350,7 @@ function BotOverviewCard({
             <strong>{bot.name}</strong>
             <span className={`status-chip ${bot.state}`}>
               <i />
-              {bot.state}
+              {formatCustomerState(bot.state)}
             </span>
           </div>
           <span className="eyebrow">ALLOCATION</span>

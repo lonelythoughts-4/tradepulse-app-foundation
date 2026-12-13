@@ -1639,7 +1639,7 @@ export function BotsWorkspace({
                   <div className="arbitrage-agent" key={agent.name}>
                     <strong>{agent.name}</strong>
                     <span className={`status-chip ${agent.status === "Executing" ? "running" : agent.status === "Scanning" ? "paused" : ""}`}>
-                      {agent.status || "Standby"}
+                      {formatCustomerState(agent.status, "Standby")}
                     </span>
                   </div>
                 ))}
@@ -1667,7 +1667,7 @@ export function BotsWorkspace({
                       <p>{activeArbitragePosition.asset_label || "Market"} · {activeArbitragePosition.route_path?.join(" → ") || "Cross-venue route"} · Shared daily opportunity</p>
                     </div>
                     <div className="synthetic-bot-chart-status-region">
-                      <span className="status-chip running" role="status" aria-live="polite" aria-atomic="true">{activeLifecycle.state?.replace(/_/g, " ") || "SCANNING"}</span>
+                      <span className="status-chip running" role="status" aria-live="polite" aria-atomic="true">{formatCustomerState(activeLifecycle.state, "Scanning")}</span>
                     </div>
                   </div>
                   <ol className="arbitrage-stepper" aria-label="Cycle progress">
@@ -1777,7 +1777,7 @@ export function BotsWorkspace({
                           <ol aria-label="Five-step execution timeline">{receiptTimeline.map((item, stepIndex) => (
                             <li key={`${item.agent || "agent"}:${item.state || "stage"}:${stepIndex}`}>
                               <strong>{item.agent || "Sub-agent"} · {arbitrageStepLabel(item.state)}</strong>
-                              <span>{timeLabel(item.at)} · {item.status}</span>
+                              <span>{timeLabel(item.at)} · {formatCustomerState(item.status)}</span>
                             </li>
                           ))}</ol>
                         </details>
