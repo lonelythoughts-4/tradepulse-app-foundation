@@ -7443,13 +7443,9 @@ function LiveTradePulse() {
       return true;
     } catch (error) {
       if (checkingSession && !dashboardAuthenticationRejectedRef.current) {
-        setNotice(
-          error instanceof DeskApiError && error.status === 503
-            ? "The desk is temporarily busy. Retrying your secure connection…"
-            : error instanceof Error && error.name === "TimeoutError"
-              ? "The desk is taking longer than expected. Retrying your secure connection…"
-              : "The desk is reconnecting securely. Please wait a moment.",
-        );
+        // Keep transport and provider conditions out of the customer surface.
+        // The structured failure is already recorded by the request layer.
+        setNotice("Connecting securely. Please wait a moment.");
       } else {
         setNotice("");
       }
