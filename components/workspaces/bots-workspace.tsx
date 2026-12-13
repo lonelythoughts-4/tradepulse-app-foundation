@@ -755,7 +755,7 @@ export function BotsWorkspace({
   const syntheticChartStatus = !syntheticChartEnvironment
     ? "Market unavailable"
     : syntheticChartFeedError
-      ? "Feed reconnecting"
+      ? "Updating market feed"
       : syntheticChartHistoryDelayed
         ? "History delayed"
         : syntheticChartHistoryUnavailable
@@ -856,7 +856,7 @@ export function BotsWorkspace({
         isArbitrageCycleClose
           ? error instanceof DeskApiError && customerSafeMessage(error.responseMessage)
             ? customerSafeMessage(error.responseMessage)
-            : "Cycle close could not be confirmed. Refresh the cycle status before retrying."
+            : "Cycle close could not be confirmed. Refresh the cycle status before trying again."
           : payload.action === "close"
             ? "Close status is not confirmed yet. Your allocation remains protected until the bot state is verified."
             : "",
@@ -1026,7 +1026,7 @@ export function BotsWorkspace({
           {flashbackType === "sealed" && canStartSealedReturn && <>
             <GradientPanel className="compound-panel">
               <h2>A sealed return</h2>
-              <p>Choose an entry within the published range. Flashback locks its published return table, then keeps the randomly determined return sealed until the reveal window closes. It does not place or simulate a market trade.</p>
+              <p>Choose an entry within the published range. Flashback locks its published return table, then keeps the determined return sealed until the reveal window closes. It is a sealed return product, not a market order.</p>
               <label className="amount-field">ENTRY AMOUNT (USD)<div className="amount-input"><span>$</span><input type="text" inputMode="decimal" required aria-invalid={!flashbackAmountWithinLimits} aria-describedby="flashback-entry-help" value={flashbackAmount} onChange={(event) => setFlashbackAmount(event.target.value)} aria-label="Sealed Return entry amount" /></div></label>
               <small id="flashback-entry-help">Enter {money(flashbackMinEntry)}–{money(flashbackMaxEntry)} USD, within your available wallet balance.</small>
               {flashbackSealedTermsAvailable
@@ -1289,7 +1289,7 @@ export function BotsWorkspace({
                 <div className="synthetic-review-heading">
                   <div>
                     <h2>Review Cross-Venue Arbitrage</h2>
-                    <p>Admin-only strategy · joins the next shared daily market opportunity.</p>
+                    <p>Cross-Venue Arbitrage · joins the next shared daily market opportunity.</p>
                   </div>
                   <button
                     type="button"
@@ -1324,7 +1324,7 @@ export function BotsWorkspace({
                 {product === "memecoin" && <span>AUTO EXECUTION <b>ON AFTER CREATION</b></span>}
                 {product === "memecoin" && <span>TRADING CAPACITY <b>100% OF ALLOCATION, INCLUDING TOP-UPS</b></span>}
                 {product === "memecoin" && <span>TRENCH MODE <b>ON · CORE TOKENS INCLUDED</b></span>}
-                {product === "synthetic" && <span>AUTO EXECUTION <b>{data.environment === "mainnet" ? "ON AFTER CREATION" : "NOT AVAILABLE IN TESTNET"}</b></span>}
+                {product === "synthetic" && <span>AUTO EXECUTION <b>{data.environment === "mainnet" ? "ON AFTER CREATION" : "MAINNET ACCESS REQUIRED"}</b></span>}
                 {product === "arbitrage" && <span>EXECUTION <b>100% ALLOCATION · 1:1</b></span>}
                 {product === "arbitrage" && <span>SETTLEMENT <b>TRADEMEMO WALLET + BOT BALANCE</b></span>}
               </div>
@@ -1337,7 +1337,7 @@ export function BotsWorkspace({
                 </label>
               </>}
               {product === "synthetic" && data.environment === "mainnet" && <label className="toggle-row">
-                <span>All SYN markets run on an internal model-generated index price feed and do not execute trades on an external financial exchange. Auto allocates 100% of your bot&apos;s funded balance as 1:1 margin per position, keeping position sizing straightforward and free from leverage amplification.</span>
+                <span>Synthetic uses TradeMemo index references and settles within TradeMemo; no external exchange order is placed. Auto allocates 100% of your bot&apos;s funded balance as 1:1 margin per position, keeping position sizing straightforward and free from leverage amplification.</span>
                 <input type="checkbox" checked={syntheticRiskAcknowledged} disabled={isActionPending("bot:create")} onChange={(event) => setSyntheticRiskAcknowledged(event.target.checked)} />
                 <i aria-hidden="true" />
               </label>}
@@ -1607,9 +1607,9 @@ export function BotsWorkspace({
                 emptyMessage={!syntheticChartEnvironment
                   ? "Synthetic market data is unavailable for this account environment."
                   : syntheticChartFeedError
-                    ? "Synthetic feed reconnecting; waiting for market ticks."
+                    ? "Updating Synthetic market feed."
                     : "Waiting for Synthetic market ticks."}
-                feedError={syntheticChartFeedError ? "Synthetic feed reconnecting" : undefined}
+                    feedError={syntheticChartFeedError ? "Updating Synthetic market feed" : undefined}
               />
               <SyntheticSettlementList
                 settlements={data.synthetic?.recent_settlements || []}

@@ -269,7 +269,7 @@ export function DeskWorkspace({
           </div>
           <div className="analyst-panel-actions">
             <span className={`analyst-provider-status${!analystConfigured || analystProviderAvailable === false ? " needs-attention" : ""}`} role="status">
-              {!analystConfigured ? "Not configured" : analystProviderAvailable === false ? "Provider needs attention" : analystProviderAvailable ? "Available" : "Provider configured"}
+              {!analystConfigured ? "Unavailable" : analystProviderAvailable === false ? "Needs attention" : analystProviderAvailable ? "Available" : "Checking"}
             </span>
             <button type="button" className="small-action analyst-new-conversation" onClick={startNewAnalystConversation}>New conversation</button>
           </div>
@@ -289,7 +289,7 @@ export function DeskWorkspace({
           <div ref={analystThreadEndRef} />
         </div>
         {analystError && <p className="analyst-error" role="alert">{analystError}</p>}
-        {!analystConfigured && <p className="analyst-error" role="status">The AI provider is not configured. Contact support to restore the analyst.</p>}
+        {!analystConfigured && <p className="analyst-error" role="status">The analyst is unavailable right now. Contact support if you need help.</p>}
         <form
           className="analyst-composer"
           onSubmit={(event) => {

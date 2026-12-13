@@ -35,6 +35,9 @@ test("customer workspaces avoid internal and filler copy", async () => {
     "Action failed.",
   ];
   for (const phrase of forbidden) assert.equal(source.includes(phrase), false, phrase);
+  for (const phrase of ["Feed reconnecting", "internal model-generated", "simulate a market trade", "AI provider is not configured", "Provider needs attention", "NOT AVAILABLE IN TESTNET"]) {
+    assert.equal(source.includes(phrase), false, phrase);
+  }
   const protection = await readFile("components/workspaces/protection-workspace.tsx", "utf8");
   for (const phrase of ["testnet", "virtual funds", "simulated", "admin-only", "customer presentation"]) {
     assert.equal(protection.toLowerCase().includes(phrase), false, phrase);
