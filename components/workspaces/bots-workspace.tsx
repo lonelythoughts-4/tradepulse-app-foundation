@@ -1534,7 +1534,7 @@ export function BotsWorkspace({
                       const ageLabel = Number.isFinite(age) && age > 0 ? `${Math.max(0, Math.floor((Date.now() / 1000 - age) / 3600))}h` : "—";
                       return <div className="activity-row memecoin-watchlist-row" key={`${item.market_id || item.symbol || "market"}-${index}`}>
                         <MemecoinMark symbol={isMarketIdentifier(String(item.symbol || ""), item.market_id) ? label : String(item.symbol || "?")} compact logoUrl={logoUrl} />
-                        <div className="activity-info"><strong>{label} <span className="memecoin-venue-badge">{String(item.dex_id || "DEX").toLowerCase()}</span></strong><small>{item.chain_label || "Market route"} · {ageLabel}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{item.reason ? ` · ${item.reason}` : ""}</small></div>
+                        <div className="activity-info"><strong>{label} <span className="memecoin-venue-badge">{String(item.dex_id || "DEX").toLowerCase()}</span></strong><small>{item.chain_label || "Market route"} · {ageLabel}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{customerSafeMessage(item.reason) ? ` · ${customerSafeMessage(item.reason)}` : ""}</small></div>
                         <div className="memecoin-watchlist-quote">{Number.isFinite(price) && price > 0 && <strong>${price < 0.01 ? price.toFixed(8) : price.toFixed(5)}</strong>}{Number.isFinite(change) && <small className={change >= 0 ? "up" : "down"}>{change >= 0 ? "+" : ""}{change.toFixed(2)}%</small>}</div>
                       </div>;
                     })}

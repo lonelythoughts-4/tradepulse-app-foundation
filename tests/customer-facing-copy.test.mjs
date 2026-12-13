@@ -71,4 +71,11 @@ test("admin issue rows do not render raw backend error text", async () => {
   assert.doesNotMatch(admin, /\/\{issue\.last_error\}/);
   assert.match(admin, /customerSafeMessage\(admin\.user_metrics_status\.message\)/);
   assert.match(admin, /customerSafeMessage\(event\.render_error\) \|\| "delivery outcome needs review"/);
+  assert.match(admin, /customerSafeMessage\(admin\.community_cards\?\.renderer\?\.reason\)/);
+  assert.match(admin, /customerSafeMessage\(event\.reason\) \|\| "Auto signal was not eligible\."/);
+});
+
+test("Memecoin watchlist reasons use the customer-safe copy boundary", async () => {
+  const bots = await readFile("components/workspaces/bots-workspace.tsx", "utf8");
+  assert.match(bots, /customerSafeMessage\(item\.reason\)/);
 });

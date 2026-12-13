@@ -1484,7 +1484,7 @@ export function AdminWorkspace({
                           ? "QUEUED · TIME EDITABLE"
                           : "QUEUED · LESS THAN ONE MINUTE TO RUN"}
                       {" / RUN "}{item.run_id.slice(0, 8)}
-                      {item.detail && ` / ${item.detail}`}
+                      {customerSafeMessage(item.detail) && ` / ${customerSafeMessage(item.detail)}`}
                     </small>
                   </div>
                   <div className="autouser-schedule-edit">
@@ -2279,7 +2279,7 @@ export function AdminWorkspace({
           <p className="mono">
             {admin.community_cards?.renderer?.ready ? "RENDERER READY" : "RENDERER UNAVAILABLE"} / {admin.community_cards?.config?.enabled ? "PUBLICATION ON" : "PUBLICATION OFF"} / {admin.community_cards?.config?.stress_test_presentation ? "DEMO STRESS FORMAT" : "TEST LABELS"}
           </p>
-          <small>{admin.community_cards?.renderer?.reason || "Renderer status unavailable."}</small>
+          <small>{customerSafeMessage(admin.community_cards?.renderer?.reason) || "Renderer status unavailable."}</small>
           <small className="mono">FIXED CHANNEL  @TradememoLab / FINANCIAL + FLASHBACK TOPIC 2</small>
           <div className="admin-actions">
             <button
@@ -2789,7 +2789,7 @@ export function AdminWorkspace({
             <div className="admin-row" key={`${event.timestamp}:${event.user_id}:${event.signal_id}`}>
               <div>
                 <strong>User {event.user_id} · {event.signal_id || "signal unavailable"}</strong>
-                <small>{new Date(event.timestamp * 1000).toLocaleString()} · {event.reason}</small>
+                <small>{new Date(event.timestamp * 1000).toLocaleString()} · {customerSafeMessage(event.reason) || "Auto signal was not eligible."}</small>
               </div>
             </div>
             ))}
