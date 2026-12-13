@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   describeActivity,
   formatCustomerState,
+  formatCustomerMarket,
   isBotActivity,
   isDepositOrWithdrawal,
 } from "../lib/activity-presentation.ts";
@@ -68,6 +69,12 @@ test("does not expose contract or mint identifiers as customer activity titles",
 
   assert.equal(evm.title, "Memecoin trade profit");
   assert.equal(solana.title, "Memecoin trade profit");
+});
+
+test("does not expose contract or mint identifiers in activity details", () => {
+  assert.equal(formatCustomerMarket("WIF"), "WIF");
+  assert.equal(formatCustomerMarket("0x9B5E260000000000000000000000000000000000"), "Market");
+  assert.equal(formatCustomerMarket("So11111111111111111111111111111111111111112"), "Market");
 });
 
 test("normalizes legacy game exits from the signed customer P&L", () => {
