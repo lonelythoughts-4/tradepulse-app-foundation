@@ -8296,7 +8296,7 @@ function LiveTradePulse() {
                     <span className="live-indicator">
                       <i />
                       {isMemecoin
-                        ? chart.feedError ? "FEED RECONNECTING" : chart.points.length ? "MEMECOIN FEED · 10s" : "WAITING FOR MARKET TICKS"
+                        ? chart.feedError ? "UPDATING MARKET FEED" : chart.points.length ? "MEMECOIN FEED · 10s" : "WAITING FOR MARKET TICKS"
                         : "LIVE · 1s"}
                     </span>
                   </div>
@@ -8305,7 +8305,7 @@ function LiveTradePulse() {
                     market={displayMarket}
                     sourceLabel={isMemecoin ? "Memecoin market" : undefined}
                     emptyMessage={isMemecoin
-                      ? chart.feedError || "Waiting for the first Memecoin market tick."
+                      ? chart.feedError ? "Updating market feed." : "Waiting for the first Memecoin market tick."
                       : undefined}
                     feedError={isMemecoin ? chart.feedError : undefined}
                     accent={isMemecoin ? "#60a5fa" : "#34d399"}
