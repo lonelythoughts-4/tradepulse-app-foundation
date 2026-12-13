@@ -3,9 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { AccessibleDialog } from "./accessible-dialog";
 import { DeskLocalized } from "./desk-language";
-import { logDeskFailure } from "../lib/desk-api";
+import { customerNotice, logDeskFailure } from "../lib/desk-api";
 
 export type WebNotice = { id: string; title: string; body: string; kind?: string; created_at?: number; read?: boolean };
+
+function normalizeNotices(items: WebNotice[]): WebNotice[] {
+  return items.map((item) => ({
+    ...item,
+    title: customerNotice(item.title, "TradeMemo update"),
+    body: customerNotice(item.body, "Your account has a new update."),
+  }));
+}
 
 export function useNoticeCenter(scope: string, initial: WebNotice[], load: (signal?: AbortSignal) => Promise<WebNotice[]>, persistRead?: (id: string) => Promise<void>) {
   const [open, setOpen] = useState(false);
@@ -18,13 +26,14 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
   initialRef.current = initial;
   useEffect(() => {
     setOpen(false);
-    setNotices(initialRef.current);
+    const scopedInitial = normalizeNotices(initialRef.current);
+    setNotices(scopedInitial);
     let saved: string[] = [];
     try {
       const value: unknown = JSON.parse(localStorage.getItem(`tradepulse.notice-read:${scope}`) || "[]");
       if (Array.isArray(value)) saved = value.filter((id): id is string => typeof id === "string");
     } catch { /* Read state remains available for this session. */ }
-    setRead([...new Set([...saved, ...initialRef.current.filter((item) => item.read).map((item) => item.id)])]);
+    setRead([...new Set([...saved, ...scopedInitial.filter((item) => item.read).map((item) => item.id)])]);
     if (!scope) return;
     let cancelled = false;
     let inFlight = false;
@@ -35,8 +44,9 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
       try {
         const next = await loadRef.current(controller.signal);
         if (cancelled) return;
-        setNotices(next);
-        setRead((current) => [...new Set([...current, ...next.filter((item) => item.read).map((item) => item.id)])].slice(-500));
+        const normalized = normalizeNotices(next);
+        setNotices(normalized);
+        setRead((current) => [...new Set([...current, ...normalized.filter((item) => item.read).map((item) => item.id)])].slice(-500));
       } catch (error) {
         if (!cancelled && !controller.signal.aborted) logDeskFailure("notifications.refresh", error);
       } finally { inFlight = false; }
@@ -49,6 +59,12 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
       refreshRef.current = () => {};
     };
   }, [scope]);
+  useEffect(() => {
+    if (!scope || !initial.length) return;
+    const next = normalizeNotices(initial);
+    setNotices(next);
+    setRead((current) => [...new Set([...current, ...next.filter((item) => item.read).map((item) => item.id)])].slice(-500));
+  }, [initial, scope]);
   const markRead = (id: string) => {
     if (!scope) return;
     setRead((current) => {
