@@ -69,4 +69,6 @@ test("admin issue rows do not render raw backend error text", async () => {
   const admin = await readFile("components/workspaces/admin-workspace.tsx", "utf8");
   assert.match(admin, /const issueDetail = customerSafeMessage\(issue\.last_error\) \|\| "Action requires attention\."/);
   assert.doesNotMatch(admin, /\/\{issue\.last_error\}/);
+  assert.match(admin, /customerSafeMessage\(admin\.user_metrics_status\.message\)/);
+  assert.match(admin, /customerSafeMessage\(event\.render_error\) \|\| "delivery outcome needs review"/);
 });

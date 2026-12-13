@@ -1718,7 +1718,7 @@ export function AdminWorkspace({
         </summary>
         <p className="mono" role="status" aria-live="polite">
           {admin.user_metrics_status?.updated_at
-            ? `${admin.user_metrics_status.state === "stale" ? "Stale snapshot" : "Verified snapshot"} · ${new Date(admin.user_metrics_status.updated_at * 1000).toLocaleString()}${admin.user_metrics_status.message ? ` · ${admin.user_metrics_status.message}` : ""}`
+            ? `${admin.user_metrics_status.state === "stale" ? "Stale snapshot" : "Verified snapshot"} · ${new Date(admin.user_metrics_status.updated_at * 1000).toLocaleString()}${customerSafeMessage(admin.user_metrics_status.message) ? ` · ${customerSafeMessage(admin.user_metrics_status.message)}` : ""}`
             : admin.user_metrics_status?.message || "Statistics are unavailable until a verified snapshot is ready."}
         </p>
         <p className="mono" role="status" aria-live="polite">
@@ -2330,7 +2330,7 @@ export function AdminWorkspace({
             <div className="admin-row" key={event.id}>
               <div>
                 <strong>{event.kind.replace(/_/g, " ")} / {event.id.slice(0, 8)}</strong>
-                <small className="mono">ATTEMPTS {event.attempts} / {event.render_error || "delivery outcome needs review"}</small>
+                <small className="mono">ATTEMPTS {event.attempts} / {customerSafeMessage(event.render_error) || "delivery outcome needs review"}</small>
               </div>
               <button className="small-action" disabled={isAdminActionPending(`community:${event.id}:retry`)} aria-busy={isAdminActionPending(`community:${event.id}:retry`)} onClick={() => void post(`/v1/admin/community-cards/${event.id}/retry`, {}, "Card queued for an explicit retry.", `community:${event.id}:retry`)}>{isAdminActionPending(`community:${event.id}:retry`) ? "Retrying…" : "Retry"}</button>
             </div>
