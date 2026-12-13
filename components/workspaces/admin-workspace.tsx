@@ -4,7 +4,7 @@ import { Children, useEffect, useId, useRef, useState, type ReactNode } from "re
 import { AccessibleDialog } from "../accessible-dialog";
 import { DeskLocalized } from "../desk-language";
 import { GradientPanel, Send, ShieldCheck, X } from "./shared-ui";
-import { customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
+import { customerNotice, customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { fundingFeedback, type FundingOutcome } from "../../lib/admin-funding-feedback";
 import { getIdempotencyKeyForPayload } from "../../lib/idempotency-key";
 
@@ -619,7 +619,7 @@ export function AdminWorkspace({
       scheduleReconcile();
       onNotice(
         useResponseMessage && typeof response.message === "string"
-          ? response.message
+          ? customerNotice(response.message, message)
           : message,
       );
       return true;
@@ -944,7 +944,7 @@ export function AdminWorkspace({
       if (formRevision === fundingFormRevision.current) setFundingOutcome(outcome);
       fundingIdempotencyKeys.current.delete(fingerprint);
       scheduleReconcile();
-      onNotice(response.message || (outcome === "applied" ? "Funding applied." : "An equivalent funding action was already recorded."));
+      onNotice(customerNotice(response.message, outcome === "applied" ? "Funding applied." : "An equivalent funding action was already recorded."));
     } catch (error) {
       logDeskFailure("admin.funding", error);
       onNotice("");
