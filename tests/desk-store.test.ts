@@ -121,3 +121,27 @@ test("an incomplete dashboard response cannot erase confirmed history", () => {
   assert.deepEqual(dashboard.ledger, [{ id: "ledger-1", created_at: 20, amount: 4.25 }]);
   assert.deepEqual(dashboard.synthetic.recent_settlements, [{ id: "settlement-1", status: "closed", closed_at: 20 }]);
 });
+
+test("a partial dashboard response cannot erase the other product section", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        synthetic: { recent_settlements: [{ id: "synthetic-1", status: "closed", closed_at: 20 }] },
+        memecoin: { recent_settlements: [{ id: "memecoin-1", status: "closed", closed_at: 19 }] },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    synthetic: { recent_settlements: [{ id: "synthetic-2", status: "closed", closed_at: 21 }] },
+  }, 1), true);
+
+  const dashboard = store.getState().resources.dashboard as any;
+  assert.deepEqual(dashboard.memecoin.recent_settlements, [{ id: "memecoin-1", status: "closed", closed_at: 19 }]);
+  assert.deepEqual(dashboard.synthetic.recent_settlements, [
+    { id: "synthetic-2", status: "closed", closed_at: 21 },
+    { id: "synthetic-1", status: "closed", closed_at: 20 },
+  ]);
+});

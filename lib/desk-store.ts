@@ -87,6 +87,10 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
   for (const section of ["synthetic", "memecoin"]) {
     const previousSection = previous[section];
     const nextSection = next[section];
+    if (previousSection && !nextSection) {
+      merged[section] = previousSection;
+      continue;
+    }
     if (previousSection && nextSection && typeof previousSection === "object" && typeof nextSection === "object") {
       merged[section] = {
         ...(nextSection as Record<string, unknown>),
