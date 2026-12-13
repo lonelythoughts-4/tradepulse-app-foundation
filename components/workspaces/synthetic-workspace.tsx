@@ -31,7 +31,7 @@ const signedMoney = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : 
 const capacityValue = (value: number | null | undefined, pending: boolean, fallback?: number) => {
   if (pending) return "Checking";
   const amount = typeof value === "number" && Number.isFinite(value) ? value : fallback;
-  return typeof amount === "number" && Number.isFinite(amount) ? money(amount) : "Unavailable";
+  return typeof amount === "number" && Number.isFinite(amount) ? money(amount) : "—";
 };
 const selectSnapshots = (state: DeskState) => state.resources.syntheticSnapshots as SyntheticSnapshots | null;
 const selectQuotes = (state: DeskState) => state.resources.syntheticQuotes as SyntheticQuotes | null;
@@ -163,24 +163,22 @@ export function SyntheticSettlementList({ settlements, titleId = "synthetic-sett
       : recent.map((settlement) => {
         const netPnl = settlement.user_net_pnl_usd;
         const hasNetPnl = typeof netPnl === "number" && Number.isFinite(netPnl);
-        const pnlLabel = hasNetPnl
-          ? signedMoney(netPnl)
-          : "Net P&L unavailable";
+        const pnlLabel = hasNetPnl ? signedMoney(netPnl) : "—";
         const modeValue = String(settlement.mode || "").toLowerCase();
-        const mode = modeValue === "auto" ? "automatic" : modeValue === "manual" ? "manual" : "execution mode unavailable";
+        const mode = modeValue === "auto" ? "automatic" : modeValue === "manual" ? "manual" : "";
         const reasonValue = String(settlement.close_reason || "");
         const derivedReason = /^(game_|auto_daily_)/i.test(reasonValue);
         const exitReason = hasNetPnl || !derivedReason
           ? formatSettlementExitReason(reasonValue, hasNetPnl ? netPnl : undefined)
-          : "Exit reason unavailable";
+          : "Completed";
         const margin = settlement.margin_usd;
         const marginLabel = typeof margin === "number" && Number.isFinite(margin)
           ? `Margin ${money(margin)}`
-          : "Margin unavailable";
+          : "";
         return <div className="activity-row synthetic-settlement-row" key={settlement.id || `${settlement.market}-${settlement.closed_at}`}>
           <div className="activity-info">
-            <strong>{settlement.market || "Synthetic market"} · {String(settlement.direction || "—").toUpperCase()} · {mode} · closed</strong>
-            <small>{marginLabel} · P&amp;L <b className={hasNetPnl && netPnl > 0 ? "up" : hasNetPnl && netPnl < 0 ? "down" : ""}>{pnlLabel}</b> · {exitReason}</small>
+            <strong>{settlement.market || "Synthetic market"} · {String(settlement.direction || "—").toUpperCase()}{mode ? ` · ${mode}` : ""} · closed</strong>
+            <small>{marginLabel ? `${marginLabel} · ` : ""}P&amp;L <b className={hasNetPnl && netPnl > 0 ? "up" : hasNetPnl && netPnl < 0 ? "down" : ""}>{pnlLabel}</b> · {exitReason}</small>
           </div>
         </div>;
       })}
@@ -387,7 +385,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
       }
       const bot = path.match(/^\/v1\/bots\/(\d+)\/actions$/);
       if (bot && payload.action === "topup") onDashboardPatch((current) => current ? { ...current, wallet: response.wallet ? { ...current.wallet, ...response.wallet } : current.wallet, bots: current.bots.map((item) => item.id === bot[1] ? { ...item, ...(response.bot || {}) } : item) } : current);
-      onNotice(response.message || "Your changes were saved.");
+      onNotice(payload.action === "open" ? "Synthetic position opened." : payload.action === "reset" ? "Synthetic account reset." : durableAction ? "Synthetic position closed." : "Synthetic update saved.");
       return true;
     } catch (error) {
       logDeskFailure("synthetic.action", error);
@@ -460,7 +458,6 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
     <div className="segment-control synthetic-market-rail" role="group" aria-label="Synthetic markets">
       {SYNTHETIC_MARKETS.map((item) => <button key={item} className={market === item ? "active" : ""} aria-pressed={market === item} onClick={() => { if (item !== market) { setSignals([]); marketRef.current = item; setMarket(item); } }}>{item}</button>)}
     </div>
-    {environment === "testnet" && account.user.is_admin && <p className="synthetic-environment-note">Admin test environment · Virtual funds only.</p>}
     <div id="synthetic-market-snapshot" aria-label={market + " market snapshot"}>
       <MemoizedSyntheticMarketData account={account} environment={environment} executionLabel={executionLabel} market={market} marketChart={MarketChart} snapshot={snapshot} store={store} syntheticAutoOn={syntheticAutoOn} />
       <ProductPnlSummary product="Synthetic" summary={account.synthetic?.pnl_summary} />
@@ -479,7 +476,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
         <button className="small-action" disabled={pendingFor(testnetLongKey)} aria-busy={pendingFor(testnetLongKey)} onClick={() => void act("/v1/synthetic/actions", testnetLongPayload).catch(() => undefined)}>{pendingFor(testnetLongKey) ? "Opening…" : "Open $20 long"}</button>
         <button className="small-action" disabled={pendingFor(testnetShortKey)} aria-busy={pendingFor(testnetShortKey)} onClick={() => void act("/v1/synthetic/actions", testnetShortPayload).catch(() => undefined)}>{pendingFor(testnetShortKey) ? "Opening…" : "Open $20 short"}</button>
         <button className="danger-action" disabled={pendingFor(testnetResetKey)} aria-busy={pendingFor(testnetResetKey)} onClick={() => void act("/v1/synthetic/actions", testnetResetPayload).catch(() => undefined)}>{pendingFor(testnetResetKey) ? "Resetting…" : "Reset virtual balance"}</button>
-      </div> : <p>Testnet is reserved for administrator testing. Switch to mainnet for live synthetic access.</p>}
+      </div> : <p>Switch to mainnet to access Synthetic.</p>}
       {hasSyntheticAllocation && <SyntheticPositionList positions={snapshot.positions} pending={snapshotPending || snapshot.positions_stale === true} pendingFor={pendingFor} onClose={(positionId) => void act("/v1/synthetic/positions/" + positionId + "/close", {}).catch(() => undefined)} />}
       <SyntheticSettlementList settlements={recentSettlements} />
     </div>

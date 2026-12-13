@@ -37,6 +37,11 @@ test("a delayed account snapshot keeps its last verified value and logs refresh 
   assert.doesNotMatch(source, /loadError|Market data is temporarily unavailable/);
 });
 
+test("Synthetic customer copy does not expose internal environment or unavailable-state wording", () => {
+  assert.doesNotMatch(source, /Admin test environment|Virtual funds|Testnet is reserved|execution mode unavailable|Exit reason unavailable|Margin unavailable/);
+  assert.doesNotMatch(source, /onNotice\(response\.message/);
+});
+
 test("Synthetic uses the full allocation and keeps risk acknowledgement in bot creation", () => {
   assert.match(source, /Auto available/);
   assert.match(source, /Auto locked margin/);
