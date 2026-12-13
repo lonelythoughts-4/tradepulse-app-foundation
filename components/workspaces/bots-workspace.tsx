@@ -186,7 +186,7 @@ function BotProductCard({ name, description, selected, onClick }: { name: string
   return <DeskLocalized><button className={`product-card ${selected ? "selected" : ""}`} onClick={onClick}><span><strong>{name}</strong><small>{description}</small></span><ChevronRight /></button></DeskLocalized>;
 }
 function EmptyBots({ onLaunch, isAdmin = false }: { onLaunch?: () => void; isAdmin?: boolean }) {
-  return <DeskLocalized><GradientPanel className="empty-bots"><img src="/illustrations/empty-bots.png" alt="No bots running" className="illustration-empty-bots pointer-events-none select-none" draggable={false} decoding="async" loading="eager" /><span className="eyebrow">YOUR BOT FLEET</span><h2>Set up your first automation</h2><p>{isAdmin ? "Choose Memecoin, Synthetic Indices, or the admin-only Cross-Venue Arbitrage strategy when at least $20 is available." : "Choose Memecoin or Synthetic Indices when at least $20 is available."}</p><button className="empty-bots-action" onClick={onLaunch}>Choose a strategy <ChevronRight size={14} /></button></GradientPanel></DeskLocalized>;
+  return <DeskLocalized><GradientPanel className="empty-bots"><img src="/illustrations/empty-bots.png" alt="No bots running" className="illustration-empty-bots pointer-events-none select-none" draggable={false} decoding="async" loading="eager" /><span className="eyebrow">YOUR BOT FLEET</span><h2>Set up your first automation</h2><p>{isAdmin ? "Choose Memecoin, Synthetic Indices, or Cross-Venue Arbitrage when at least $20 is available." : "Choose Memecoin or Synthetic Indices when at least $20 is available."}</p><button className="empty-bots-action" onClick={onLaunch}>Choose a strategy <ChevronRight size={14} /></button></GradientPanel></DeskLocalized>;
 }
 
 const memecoinNames: Record<string, string> = {
@@ -1431,14 +1431,14 @@ export function BotsWorkspace({
       const arbitrageHasFreshQuote = arbitrageMarkets.some((market) => market.fresh === true);
       const arbitrageHasUsableQuote = arbitrageMarkets.some((market) => market.usable === true);
       const arbitrageStatus = arbitrageSnapshotUnavailable
-        ? "Scanner unavailable"
+        ? "Updating market feed"
         : !currentArbitrageSnapshot
           ? "Connecting"
           : arbitrageHasFreshQuote
             ? "Quotes live"
             : arbitrageHasUsableQuote
               ? "Recent quotes"
-              : "Quotes stale";
+              : "Updating market feed";
     return (
       <DeskLocalized>
       <div className="bot-detail">
@@ -1447,7 +1447,7 @@ export function BotsWorkspace({
         </button>
         <GradientPanel className="detail-hero">
           <div>
-            <span className="eyebrow">{selected.product === "arbitrage" ? "CROSS-VENUE ARBITRAGE · ADMIN ONLY" : "BOT"}</span>
+          <span className="eyebrow">{selected.product === "arbitrage" ? "CROSS-VENUE ARBITRAGE" : "BOT"}</span>
             <h2>{selected.name}</h2>
             <span className={`status-chip ${paused || awaitingAuthorization || isClosing ? "paused" : "running"}`}>
               <i />
@@ -1652,7 +1652,7 @@ export function BotsWorkspace({
                     <div className="activity-info">
                       <strong>{market.asset_label || "Market"}{market.asset_symbol ? ` · ${market.asset_symbol}` : ""}</strong>
                       <small>{market.buy_venue || "Kraken Spot"} → {market.sell_venue || market.dex_venue || "DEX"} · {market.chain_label || "DEX"}</small>
-                      <small>Liquidity {money(Number(market.liquidity_usd || 0))} · {market.status || "Quote status unknown"}{Number.isFinite(Number(market.dex_quote_age_seconds)) ? ` · DEX ${Number(market.dex_quote_age_seconds)}s old` : ""}</small>
+                      <small>Liquidity {money(Number(market.liquidity_usd || 0))} · {market.fresh ? "Fresh quote" : market.usable ? "Recent quote" : "Updating"}{Number.isFinite(Number(market.dex_quote_age_seconds)) ? ` · DEX ${Number(market.dex_quote_age_seconds)}s old` : ""}</small>
                       <small>Observed gross {Number.isFinite(gross) ? `${gross >= 0 ? "+" : ""}${gross.toFixed(4)}%` : "—"} · Venue fees {arbitrageMoney(Number(market.kraken_fee_estimate_usd || 0) + Number(market.dex_fee_estimate_usd || 0) + Number(market.hedge_estimate_usd || 0))} · MEV guard {arbitrageMoney(Number(market.mev_guard_estimate_usd || 0))} · Slippage {arbitrageMoney(Number(market.slippage_estimate_usd || 0))} · Gas {arbitrageMoney(Number(market.gas_estimate_usd || 0))} · Observed net {Number.isFinite(net) ? `${net >= 0 ? "+" : ""}${net.toFixed(4)}%` : "—"}{Number.isFinite(costs) ? ` · Total ${arbitrageMoney(costs)}` : ""}</small>
                     </div>
                   </div>;

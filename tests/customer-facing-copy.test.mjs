@@ -35,7 +35,7 @@ test("customer workspaces avoid internal and filler copy", async () => {
     "Action failed.",
   ];
   for (const phrase of forbidden) assert.equal(source.includes(phrase), false, phrase);
-  for (const phrase of ["Feed reconnecting", "internal model-generated", "simulate a market trade", "AI provider is not configured", "Provider needs attention", "NOT AVAILABLE IN TESTNET", "Retrying your secure connection", "desk is temporarily busy", "taking longer than expected", "Market unavailable", "History unavailable", "Market data could not be refreshed", "Synthetic market data is unavailable for this account environment", "Net P&L unavailable"]) {
+  for (const phrase of ["Feed reconnecting", "internal model-generated", "simulate a market trade", "AI provider is not configured", "Provider needs attention", "NOT AVAILABLE IN TESTNET", "Retrying your secure connection", "desk is temporarily busy", "taking longer than expected", "Market unavailable", "History unavailable", "Market data could not be refreshed", "Synthetic market data is unavailable for this account environment", "Net P&L unavailable", "Scanner unavailable", "Quotes stale", "Quote status unknown", "ADMIN ONLY"]) {
     assert.equal(source.includes(phrase), false, phrase);
   }
   const protection = await readFile("components/workspaces/protection-workspace.tsx", "utf8");
