@@ -6890,7 +6890,10 @@ function LiveTradePulse() {
   const [botEntryId, setBotEntryId] = useState<string | null>(null);
   const [botEntryView, setBotEntryView] = useState<"fleet" | "create">("fleet");
   const [identityPending, setIdentityPending] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNoticeValue] = useState("");
+  const setNotice = useCallback((message: string) => {
+    setNoticeValue(customerNotice(message, ""));
+  }, []);
   const noticeScopeRef = useRef<{ tab: DeskTab; epoch: number }>({ tab, epoch: 0 });
   if (noticeScopeRef.current.tab !== tab) {
     noticeScopeRef.current = { tab, epoch: noticeScopeRef.current.epoch + 1 };
@@ -6898,8 +6901,8 @@ function LiveTradePulse() {
   const noticeEpoch = noticeScopeRef.current.epoch;
   const setScopedNotice = useCallback((message: string) => {
     if (noticeScopeRef.current.epoch !== noticeEpoch) return;
-    setNotice(customerNotice(message, ""));
-  }, [noticeEpoch]);
+    setNotice(message);
+  }, [noticeEpoch, setNotice]);
   useEffect(() => { setNotice(""); }, [tab]);
   const [openNotificationsRequest, setOpenNotificationsRequest] = useState(false);
   const [loading, setLoading] = useState(true);
