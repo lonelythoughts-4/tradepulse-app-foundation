@@ -23,11 +23,20 @@ export class DeskApiError extends Error {
 }
 
 const TECHNICAL_NOTICE_PATTERN = /datapool|data\s*pool|mongo(?:db)?|database|provider|too many requests|\b429\b|\b5\d\d\b|timeout|timed out|network|fetch|connection refused|internal server|stack trace|traceback|synthetic engine|engine service/i;
+const INTERNAL_NOTICE_PATTERN = /testnet|virtual|simulat(?:ed|ion)|admin[ -]?only|pilot review|customer presentation|review feed|retrying|loading data/i;
 
 /** Keep provider and infrastructure wording out of customer notices. */
 export function customerSafeMessage(message: unknown): string {
   const value = typeof message === "string" ? message.trim() : "";
   return value && !TECHNICAL_NOTICE_PATTERN.test(value) ? value : "";
+}
+
+/** Normalize an optional server success message before it reaches a toast. */
+export function customerNotice(message: unknown, fallback: string): string {
+  const value = typeof message === "string" ? message.trim() : "";
+  return value && !TECHNICAL_NOTICE_PATTERN.test(value) && !INTERNAL_NOTICE_PATTERN.test(value)
+    ? value
+    : fallback;
 }
 
 // A confirmed browser handoff must outlive the same first-party proxy window

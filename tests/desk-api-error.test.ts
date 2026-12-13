@@ -8,6 +8,7 @@ import {
   DeskApi,
   DeskApiError,
   customerSafeMessage,
+  customerNotice,
   isRetryableDashboardReadError,
   logDeskFailure,
   shouldRetryDashboardRead,
@@ -55,6 +56,12 @@ test("API errors retain diagnostics without exposing customer-facing error copy"
 test("technical provider wording is suppressed while existing product copy survives", () => {
   assert.equal(customerSafeMessage("datapool busy; MongoDB timed out"), "");
   assert.equal(customerSafeMessage("The selected network route is unavailable."), "The selected network route is unavailable.");
+});
+
+test("success notices reject infrastructure and internal environment wording", () => {
+  assert.equal(customerNotice("datapool busy", "Saved."), "Saved.");
+  assert.equal(customerNotice("Testnet activity queued", "Saved."), "Saved.");
+  assert.equal(customerNotice("Preference saved.", "Saved."), "Preference saved.");
 });
 
 test("DeskApi attaches a server request reference to API errors", async () => {
@@ -173,7 +180,7 @@ test("shell mutation and durable notices use the scoped customer-safe notice bou
     "utf8",
   );
 
-  assert.match(shell, /setScopedNotice\(response\.message \|\| "Saved successfully\."\)/);
+  assert.match(shell, /setScopedNotice\(customerNotice\(response\.message, "Saved successfully\."\)\)/);
   assert.match(shell, /setScopedNotice\(`\$\{next\.title\} — \$\{next\.body\}`\)/);
 });
 

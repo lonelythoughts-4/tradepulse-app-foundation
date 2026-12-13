@@ -7,7 +7,7 @@ import { DeskLocalized } from "../desk-language";
 import { ActionFeedback } from "../ui/action-feedback";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
 import { flashbackSettlementPresentation } from "../../lib/financial-flow-reconciliation";
-import { customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
+import { customerNotice, customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
 import {
   getFlashbackStartAvailability,
@@ -797,7 +797,7 @@ export function BotsWorkspace({
       }, undefined, waitForDurableResult ? 40_000 : undefined);
       const isTopUp = payload.action === "topup" && /^\/v1\/bots\/\d+\/actions$/.test(path);
       const isCompound = payload.action === "compound" && /^\/v1\/bots\/\d+\/actions$/.test(path);
-      if (!isTopUp && !isCompound) onNotice(response.message || "Your changes were saved.");
+      if (!isTopUp && !isCompound) onNotice(customerNotice(response.message, "Your changes were saved."));
       // The parent owns the desk snapshot. Apply an authoritative response
       // there rather than reaching across component scope; only responses
       // without a usable projection are reconciled in the background. The

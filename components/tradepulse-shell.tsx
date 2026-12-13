@@ -47,6 +47,7 @@ import { translateDesk, translateDeskPhrase, type DeskMessageKey, type LanguageC
 import {
   DASHBOARD_REQUEST_TIMEOUT_MS,
   DeskApiError,
+  customerNotice,
   customerSafeMessage,
   shouldRetryDashboardRead,
 } from "../lib/desk-api";
@@ -7884,7 +7885,7 @@ function LiveTradePulse() {
         body: JSON.stringify(payload),
       });
       applyActionResult(path, payload, response);
-      setScopedNotice(response.message || "Saved successfully.");
+      setScopedNotice(customerNotice(response.message, "Saved successfully."));
       return true;
     } catch {
       setNotice("");
