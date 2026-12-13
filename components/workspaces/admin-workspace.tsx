@@ -2763,7 +2763,7 @@ export function AdminWorkspace({
             </div>
           ))}
           <div className="admin-row">
-            <div><strong>Recent Auto rejections</strong><small>Mainnet Auto scheduler · admin-only · last 24 hours</small></div>
+            <div><strong>Recent Auto rejections</strong><small>Mainnet Auto scheduler · last 24 hours</small></div>
             <span className="mono">{syntheticAutoRejections.length}</span>
           </div>
           {!syntheticAutoRejectionsLoaded ? (
