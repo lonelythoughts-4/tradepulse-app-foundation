@@ -230,7 +230,7 @@ test("saved browser dashboards hydrate before background auth and never bypass T
   assert.match(shell, /if \(next && verifiedDashboardRef\.current\) persistDashboardSnapshot\(next\)/);
   assert.match(
     shell,
-    /if \(response\.status === 401\) \{[\s\S]*?requestRoute = path\.split\("\\?", 1\)\[0\][\s\S]*?setSessionHandoffRequired\(true\)/,
+    /if \(response\.status === 401\) \{[\s\S]*?requestRoute = path\.split\("\?", 1\)\[0\][\s\S]*?setSessionHandoffRequired\(true\)/,
   );
   assert.match(shell, /optimisticSnapshotHydratedRef\.current = true;\s*activeDashboardSnapshotScopeRef\.current = scope/);
   assert.match(shell, /const checkingSession = !data && !optimisticSnapshotHydratedRef\.current/);
