@@ -12,7 +12,7 @@ import { liveNetPnlLabel } from "../../lib/synthetic-position-pnl";
 import { syntheticMarketFromSearch, SYNTHETIC_MARKETS, type SyntheticMarket } from "../../lib/synthetic-market";
 import { syntheticQuoteStatus } from "../../lib/synthetic-quote-status";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
-import { customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
+import { logDeskFailure } from "../../lib/desk-api";
 import { useResourcePoller } from "./use-resource-poller";
 import { ChevronRight, ProductPnlSummary, type ProductPnlSummaryData } from "./shared-ui";
 
@@ -47,12 +47,12 @@ function SyntheticQuoteStatus({ environment, error, market, store }: { environme
   }, []);
   const status = syntheticQuoteStatus({ error, market, now, quote });
   const label = status === "reconnecting"
-    ? "Feed reconnecting"
+    ? "Updating quote"
     : status === "live"
-      ? "SIM FEED · 1s"
+      ? "LIVE QUOTE"
       : status === "delayed"
-        ? "Quote delayed"
-        : "Connecting…";
+        ? "Updating quote"
+        : "Updating quote";
   return <span className="live-indicator" role="status"><i />{label}</span>;
 }
 
@@ -95,7 +95,6 @@ function SyntheticMarketData({ account, environment, executionLabel, market, mar
       <div><span className="eyebrow">ALLOCATION</span><strong>{money(syntheticCapital)}</strong></div>
       <div><span className="eyebrow">EXECUTION</span><strong className={`synthetic-execution-value ${syntheticAutoOn ? "is-running" : ""}`}>{executionLabel}</strong></div>
     </div>
-    {(snapshot.history_stale || currentQuote?.history_stale) ? <p role="status">Chart history is delayed. Showing the last verified ticks and current quote.</p> : (snapshot.history_available === false || currentQuote?.history_available === false) && <p role="status">Chart history is delayed. The latest available quote is shown.</p>}
   </>;
 }
 
@@ -389,7 +388,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
       return true;
     } catch (error) {
       logDeskFailure("synthetic.action", error);
-      onNotice(customerSafeMessage(error instanceof DeskApiError ? error.responseMessage : ""));
+      onNotice("Synthetic update not confirmed yet. Your allocation remains protected.");
       throw error;
     } finally {
       inFlightActionKeysRef.current.delete(key);
@@ -475,12 +474,12 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
       </> : account.user.is_admin ? <div className="button-row">
         <button className="small-action" disabled={pendingFor(testnetLongKey)} aria-busy={pendingFor(testnetLongKey)} onClick={() => void act("/v1/synthetic/actions", testnetLongPayload).catch(() => undefined)}>{pendingFor(testnetLongKey) ? "Opening…" : "Open $20 long"}</button>
         <button className="small-action" disabled={pendingFor(testnetShortKey)} aria-busy={pendingFor(testnetShortKey)} onClick={() => void act("/v1/synthetic/actions", testnetShortPayload).catch(() => undefined)}>{pendingFor(testnetShortKey) ? "Opening…" : "Open $20 short"}</button>
-        <button className="danger-action" disabled={pendingFor(testnetResetKey)} aria-busy={pendingFor(testnetResetKey)} onClick={() => void act("/v1/synthetic/actions", testnetResetPayload).catch(() => undefined)}>{pendingFor(testnetResetKey) ? "Resetting…" : "Reset virtual balance"}</button>
+        <button className="danger-action" disabled={pendingFor(testnetResetKey)} aria-busy={pendingFor(testnetResetKey)} onClick={() => void act("/v1/synthetic/actions", testnetResetPayload).catch(() => undefined)}>{pendingFor(testnetResetKey) ? "Resetting…" : "Reset account"}</button>
       </div> : <p>Switch to mainnet to access Synthetic.</p>}
       {hasSyntheticAllocation && <SyntheticPositionList positions={snapshot.positions} pending={snapshotPending || snapshot.positions_stale === true} pendingFor={pendingFor} onClose={(positionId) => void act("/v1/synthetic/positions/" + positionId + "/close", {}).catch(() => undefined)} />}
       <SyntheticSettlementList settlements={recentSettlements} />
     </div>
   </div>
-  {helpOpen && <AccessibleDialog label="How Synthetic quotes work" onClose={() => setHelpOpen(false)}><span className="eyebrow">SYNTHETIC QUOTES</span><h2>How quotes work</h2><p>Each index uses TradeMemo’s market feed. The displayed reference updates about once a second; it is not an external spot-market price.</p><div className="fact-block"><span>ORDER PRICE <b>Checked again at execution</b></span><span>SPREAD <b>Shown before review</b></span><span>TIER FEE <b>Applied at execution</b></span></div><p>A stale or unavailable quote prevents a new order. Existing positions remain unchanged until a valid close can be priced.</p><button type="button" className="primary-action" onClick={() => setHelpOpen(false)}>Back to market</button></AccessibleDialog>}
+  {helpOpen && <AccessibleDialog label="How Synthetic quotes work" onClose={() => setHelpOpen(false)}><span className="eyebrow">SYNTHETIC QUOTES</span><h2>How quotes work</h2><p>Each index uses TradeMemo’s market feed. The displayed reference updates about once a second; it is not an external spot-market price.</p><div className="fact-block"><span>ORDER PRICE <b>Checked again at execution</b></span><span>SPREAD <b>Shown before review</b></span><span>TIER FEE <b>Applied at execution</b></span></div><p>New entries use the latest confirmed quote. Existing positions remain unchanged until a valid close can be priced.</p><button type="button" className="primary-action" onClick={() => setHelpOpen(false)}>Back to market</button></AccessibleDialog>}
   </div></DeskLocalized>;
 }
