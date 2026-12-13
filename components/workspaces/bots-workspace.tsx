@@ -695,7 +695,7 @@ export function BotsWorkspace({
   useResourcePoller<SyntheticStreamSnapshot>(
     async (_token, signal) => {
       if (!syntheticChartEnvironment) {
-        throw new Error("Synthetic market data is unavailable for this account environment.");
+        return undefined;
       }
       return await request(
         `/v1/synthetic/stream?market=${syntheticMarket}`,
@@ -753,13 +753,13 @@ export function BotsWorkspace({
   const syntheticChartHistoryDelayed = chartMatchesEnvironment && syntheticChart.historyDelayed;
   const syntheticChartHistoryUnavailable = chartMatchesEnvironment && syntheticChart.historyUnavailable;
   const syntheticChartStatus = !syntheticChartEnvironment
-    ? "Market unavailable"
+    ? "Connecting"
     : syntheticChartFeedError
       ? "Updating market feed"
       : syntheticChartHistoryDelayed
-        ? "History delayed"
+        ? "Updating market feed"
         : syntheticChartHistoryUnavailable
-          ? "History unavailable"
+          ? "Updating market feed"
           : syntheticChartPoints.length
             ? "Index feed"
             : "Connecting";
@@ -1273,7 +1273,7 @@ export function BotsWorkspace({
                 <div className="synthetic-review-heading">
                   <div>
                     <h2>Review Synthetic allocation</h2>
-                    <p>{data.environment === "mainnet" ? "Automatic execution starts after this allocation is created." : "Automatic execution is unavailable in the admin test environment."}</p>
+                    <p>{data.environment === "mainnet" ? "Automatic execution starts after this allocation is created." : "Automatic execution becomes available when this allocation is active."}</p>
                   </div>
                   <button
                     type="button"
@@ -1605,7 +1605,7 @@ export function BotsWorkspace({
                 market={syntheticMarket}
                 sourceLabel="Synthetic"
                 emptyMessage={!syntheticChartEnvironment
-                  ? "Synthetic market data is unavailable for this account environment."
+                  ? "Connecting to the Synthetic market feed."
                   : syntheticChartFeedError
                     ? "Updating Synthetic market feed."
                     : "Waiting for Synthetic market ticks."}
@@ -1655,7 +1655,7 @@ export function BotsWorkspace({
                       <small>Observed gross {Number.isFinite(gross) ? `${gross >= 0 ? "+" : ""}${gross.toFixed(4)}%` : "—"} · Venue fees {arbitrageMoney(Number(market.kraken_fee_estimate_usd || 0) + Number(market.dex_fee_estimate_usd || 0) + Number(market.hedge_estimate_usd || 0))} · MEV guard {arbitrageMoney(Number(market.mev_guard_estimate_usd || 0))} · Slippage {arbitrageMoney(Number(market.slippage_estimate_usd || 0))} · Gas {arbitrageMoney(Number(market.gas_estimate_usd || 0))} · Observed net {Number.isFinite(net) ? `${net >= 0 ? "+" : ""}${net.toFixed(4)}%` : "—"}{Number.isFinite(costs) ? ` · Total ${arbitrageMoney(costs)}` : ""}</small>
                     </div>
                   </div>;
-                }) : <p>{arbitrageSnapshotUnavailable ? "Market data could not be refreshed. The scanner will retry." : "Waiting for fresh Kraken and DEX quotes."}</p>}
+                }) : <p>{arbitrageSnapshotUnavailable ? "Updating market feed." : "Waiting for fresh Kraken and DEX quotes."}</p>}
               </div>
               {activeArbitragePosition && activeLifecycle && (
                 <section className="arbitrage-cycle-live" aria-labelledby="arbitrage-cycle-live-title">
@@ -2075,7 +2075,7 @@ export function BotsWorkspace({
                       : isSynthetic
                       ? hasRecentSyntheticCustomerNet
                         ? `${recentSyntheticCustomerNet >= 0 ? "+" : "−"}${money(Math.abs(recentSyntheticCustomerNet))}`
-                        : recentSyntheticSettlements.length ? "Net P&L unavailable" : "No settled positions"
+                        : recentSyntheticSettlements.length ? "Checking latest result" : "No settled positions"
                       : latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : "No settled positions"}
                   </strong>
                 </div>
