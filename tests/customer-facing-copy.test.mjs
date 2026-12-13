@@ -35,6 +35,10 @@ test("customer workspaces avoid internal and filler copy", async () => {
     "Action failed.",
   ];
   for (const phrase of forbidden) assert.equal(source.includes(phrase), false, phrase);
+  const protection = await readFile("components/workspaces/protection-workspace.tsx", "utf8");
+  for (const phrase of ["testnet", "virtual funds", "simulated", "admin-only", "customer presentation"]) {
+    assert.equal(protection.toLowerCase().includes(phrase), false, phrase);
+  }
 });
 
 test("customer workspaces use clear action language", async () => {

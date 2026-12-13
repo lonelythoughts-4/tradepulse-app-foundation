@@ -66,7 +66,7 @@ export function ProtectionWorkspace({ data }: { data: LiveDashboard }) {
         <details className="protection-terms">
           <summary>Programme terms <span>What qualifies</span></summary>
           <div>
-            <p>Wallet-funded automatic orders qualify only when all market, risk, price-freshness, liquidity, and strategy checks passed before entry. Manual trades, user overrides, failed executions, virtual funds, and testnet activity do not qualify.</p>
+            <p>Wallet-funded automatic orders qualify only when all market, risk, price-freshness, liquidity, and strategy checks passed before entry. Manual trades, user overrides, failed executions, and activity outside a funded account do not qualify.</p>
             <p><strong>Strategy Protection is a platform programme, not insurance.</strong> Trading remains risky, losses can still occur, and profits are never guaranteed.</p>
           </div>
         </details>
