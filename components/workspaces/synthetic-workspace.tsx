@@ -310,7 +310,6 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
     }) ? current : next);
   }, 2000, true, `synthetic-signals:${environment}:${market}`, (error) => logDeskFailure("synthetic.signals", error), "Synthetic");
   useResourcePoller<Record<string, unknown>>(async (_token, signal) => {
-    if (!hasSyntheticAllocation && environment === "mainnet") return undefined;
     return await request("/v1/synthetic/stream?market=" + market, { signal }, environment);
   }, (stream) => {
     if (market !== marketRef.current) return;

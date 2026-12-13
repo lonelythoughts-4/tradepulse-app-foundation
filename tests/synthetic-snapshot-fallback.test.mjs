@@ -104,6 +104,8 @@ test("one-second quote updates stay separate from account controls", () => {
   assert.doesNotMatch(source, /value > capacity/);
   assert.doesNotMatch(source, /Set aside at least|Set aside for Auto|Auto amount per order/);
   assert.doesNotMatch(source, /manualOrderPending|disabled=\{manualOrderPending/);
+  const quotePoller = source.slice(source.indexOf("useResourcePoller<Record<string, unknown>>"), source.indexOf("const inFlightActionKeysRef"));
+  assert.doesNotMatch(quotePoller, /if \(!hasSyntheticAllocation && environment === "mainnet"\) return undefined;/);
 });
 
 test("the chart retains same-market cached ticks and rejects a late market response", () => {
