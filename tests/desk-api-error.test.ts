@@ -206,7 +206,7 @@ test("dashboard retries are bounded, expose manual recovery, and preserve the 40
   assert.match(shell, /setSessionHandoffRequired\(true\)/);
   assert.match(shell, /if \(!shouldRetryDashboardRead\(error, retryCount\)\) throw error;/);
   assert.match(shell, /DASHBOARD_REQUEST_TIMEOUT_MS/);
-  assert.match(miniAppRoute, /proxyPlatformRequest\(request, '/v1\/auth\/miniapp\/verify'\)/);
+  assert.match(miniAppRoute, /proxyPlatformRequest\(request, ['"]\/v1\/auth\/miniapp\/verify['"]\)/);
   assert.match(shell, /onRetry=\{notice \? \(\) => \{ void load\(\); \} : undefined\}/);
   assert.match(shell, /request\(\s*"\/v1\/auth\/miniapp\/verify"[\s\S]*?snapshot\.user\.id === verifiedUserId/);
   assert.match(loading, /Retry connection/);
