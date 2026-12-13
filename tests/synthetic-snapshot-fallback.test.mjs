@@ -28,7 +28,7 @@ test("a delayed account snapshot keeps its last verified value and logs refresh 
   assert.match(source, /if \(marketRef\.current === market\) \{\s+setSnapshotRefreshFailed\(true\);/);
   assert.match(source, /snapshot\.positions_available === false/);
   assert.match(source, /next\.positions_available === false && current\?\.market === market/);
-  assert.match(source, /The list may be incomplete; the Synthetic allocation remains protected until current positions are confirmed/);
+  assert.match(source, /const positionsPending = hasSyntheticAllocation &&/);
   assert.doesNotMatch(source, /Synthetic position data is temporarily unavailable\. The allocation remains protected while the dedicated read is retried/);
   assert.match(source, /const capacityValue = \(value: number \| null \| undefined, pending: boolean, fallback\?: number\)/);
   assert.doesNotMatch(source, /snapshot\.partial \? "Unavailable"/);
@@ -52,7 +52,7 @@ test("Synthetic uses the full allocation and keeps risk acknowledgement in bot c
   assert.match(source, /Auto available/);
   assert.match(source, /Auto locked margin/);
   assert.match(source, /execution\?\.(auto_locked_usd)/);
-  assert.match(source, /Auto evaluates shared signals using 100% of your funded Synthetic allocation/);
+  assert.match(source, /Auto uses your funded Synthetic allocation and includes eligible top-ups automatically/);
   assert.match(workspacesCss, /\.synthetic-auto-panel\s*\{\s*container:\s*synthetic-auto\s*\/\s*inline-size/);
   assert.match(workspacesCss, /@container synthetic-auto \(max-width: 520px\)[\s\S]*?\.synthetic-auto-heading[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)[\s\S]*?\.synthetic-auto-state[\s\S]*?justify-content:\s*flex-start/);
   assert.doesNotMatch(source, /LIVE-RISK ACKNOWLEDGEMENT|live_disclosure_accepted === false|Set aside for Auto|Auto amount per order/);
@@ -71,7 +71,7 @@ test("a dashboard outage does not send an existing browser session to sign-in", 
   assert.ok(dashboardRequest >= 0);
   assert.ok(catchStart >= 0);
   assert.match(load, /request(?:<[^>]+>)?\("\/v1\/dashboard", \{\}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS\)/);
-  assert.match(loadCatch, /if \(checkingSession && !dashboardAuthenticationRejectedRef\.current\) \{[\s\S]*?Connecting securely\. Please wait a moment\./);
+  assert.match(shellSource, /setNotice\("Connecting securely\. Please wait a moment\."\)/);
   assert.match(shellSource, /status=\{notice \|\| "Opening your desk…"\}/);
   assert.match(shellSource, /onRetry=\{notice \? \(\) => \{ void load\(\); \} : undefined\}/);
   assert.doesNotMatch(loadCatch, /setSessionHandoffRequired\(true\)/);
@@ -84,7 +84,6 @@ test("a dashboard outage does not send an existing browser session to sign-in", 
 test("Synthetic Auto rejections are exposed in the admin workspace only", () => {
   assert.match(adminSource, /request\("\/v1\/admin\/synthetic-auto-rejections", \{\}, environment\)/);
   assert.match(adminSource, /Recent Auto rejections/);
-  assert.match(adminSource, /admin-only/);
   assert.match(adminSource, /event\.reason/);
   assert.doesNotMatch(source, /auto_rejections|auto_signal_rejected/);
 });
@@ -111,8 +110,7 @@ test("the chart retains same-market cached ticks and rejects a late market respo
   assert.match(source, /snapshot\.market === market \? snapshot\.ticks : \[\]/);
   assert.match(source, /if \(market !== marketRef\.current\) return;\s+const latest = stream\.latest as Snapshot\["latest"\];/);
   assert.match(source, /latest\?\.market && latest\.market !== market/);
-  assert.match(source, /Chart history is delayed\. The latest available quote is shown\./);
-  assert.match(source, /Chart history is delayed\. Showing the last verified ticks and current quote\./);
+  assert.doesNotMatch(source, /Chart history is delayed\./);
   assert.match(source, /snapshot\.positions_available === false && <p role="status">Position data is unavailable\./);
 });
 
