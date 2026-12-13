@@ -52,3 +52,9 @@ test("customer workspaces use clear action language", async () => {
     "Sign in again",
   ]) assert.equal(source.includes(phrase), true, phrase);
 });
+
+test("Memecoin positions use catalogue identity and logo data when available", async () => {
+  const source = await readFile("components/workspaces/bots-workspace.tsx", "utf8");
+  assert.match(source, /logoUrl: catalogueAsset\?\.logo_url/);
+  assert.match(source, /MemecoinMark symbol=\{position\.symbol\} compact logoUrl=\{identity\.logoUrl\}/);
+});
