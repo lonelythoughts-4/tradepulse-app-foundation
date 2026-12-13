@@ -55,6 +55,7 @@ test("API errors retain diagnostics without exposing customer-facing error copy"
 
 test("technical provider wording is suppressed while existing product copy survives", () => {
   assert.equal(customerSafeMessage("datapool busy; MongoDB timed out"), "");
+  assert.equal(customerSafeMessage("The review feed is retrying"), "");
   assert.equal(customerSafeMessage("The selected network route is unavailable."), "The selected network route is unavailable.");
 });
 

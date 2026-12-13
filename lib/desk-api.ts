@@ -28,7 +28,7 @@ const INTERNAL_NOTICE_PATTERN = /testnet|virtual|simulat(?:ed|ion)|admin[ -]?onl
 /** Keep provider and infrastructure wording out of customer notices. */
 export function customerSafeMessage(message: unknown): string {
   const value = typeof message === "string" ? message.trim() : "";
-  return value && !TECHNICAL_NOTICE_PATTERN.test(value) ? value : "";
+  return value && !TECHNICAL_NOTICE_PATTERN.test(value) && !INTERNAL_NOTICE_PATTERN.test(value) ? value : "";
 }
 
 /** Normalize an optional server success message before it reaches a toast. */
