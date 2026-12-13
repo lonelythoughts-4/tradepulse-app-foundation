@@ -6,6 +6,7 @@ import { AccessibleDialog } from "../accessible-dialog";
 import { DeskLocalized } from "../desk-language";
 import { ActionFeedback } from "../ui/action-feedback";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
+import { formatCustomerState } from "../../lib/activity-presentation";
 import { flashbackSettlementPresentation } from "../../lib/financial-flow-reconciliation";
 import { customerNotice, customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
@@ -1491,7 +1492,7 @@ export function BotsWorkspace({
                   const livePnlPercent = hasLiveMark ? percentageFromMargin(livePnl, Number(position.margin_usd)) : 0;
                   return <div className="activity-row" key={position.id}>
                     <div className="activity-info">
-                      <strong title={identity.title}><MemecoinMark symbol={position.symbol} compact logoUrl={identity.logoUrl} />{identity.label} · {position.direction.toUpperCase()} · {entryType} · {position.status}</strong>
+                      <strong title={identity.title}><MemecoinMark symbol={position.symbol} compact logoUrl={identity.logoUrl} />{identity.label} · {position.direction.toUpperCase()} · {entryType} · {formatCustomerState(position.status)}</strong>
                       {position.status === "open"
                         ? <><small>{entryType === "automatic" ? "Auto-managed" : "Manual order"} · Margin {money(position.margin_usd)} · Entry {formatMarketPrice(position.entry_price)}{entryType === "automatic" && position.stop_loss_price && position.take_profit_price ? ` · Stop ${formatMarketPrice(position.stop_loss_price)} · Target ${formatMarketPrice(position.take_profit_price)}` : ""}</small><small className="memecoin-live-position">{hasLiveMark ? <><span>Mark {formatMarketPrice(mark)}</span><span>Live P&amp;L <b className={livePnl >= 0 ? "up" : "down"}>{livePnl >= 0 ? "+" : ""}{money(livePnl)} ({percentageLabel(livePnlPercent)})</b></span>{position.take_profit_price && <span className="memecoin-target-distance">{remainingTargetLabel(mark, Number(position.take_profit_price), position.direction)}</span>}{position.stop_loss_price && <span className="memecoin-stop-distance">{remainingStopLabel(mark, Number(position.stop_loss_price), position.direction)}</span>}</> : <span>Live reference awaiting a current executable price</span>}</small></>
                         : <small>{entryType === "automatic" ? "Auto exit" : "Manual exit"} · Margin {money(position.margin_usd)} · P&amp;L <b className={Number(position.realized_pnl || 0) >= 0 ? "up" : "down"}>{Number(position.realized_pnl || 0) >= 0 ? "+" : ""}{money(Number(position.realized_pnl || 0))}</b>{position.close_reason ? ` · ${formatSettlementExitReason(position.close_reason, Number(position.realized_pnl || 0))}` : ""}</small>}

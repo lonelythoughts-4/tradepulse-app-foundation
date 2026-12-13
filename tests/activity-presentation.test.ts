@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   describeActivity,
+  formatCustomerState,
   isBotActivity,
   isDepositOrWithdrawal,
 } from "../lib/activity-presentation.ts";
@@ -122,6 +123,12 @@ test("unknown activity fields use neutral customer fallbacks", () => {
   assert.equal(activity.title, "Account activity");
   assert.equal(activity.status, "Recorded");
   assert.equal(activity.summary, "Asset on Selected network");
+});
+
+test("customer state labels never echo unknown engine values", () => {
+  assert.equal(formatCustomerState("awaiting_authorization"), "Activation pending");
+  assert.equal(formatCustomerState("closed"), "Closed");
+  assert.equal(formatCustomerState("provider_timeout"), "Recorded");
 });
 
 test("describes Synthetic activity with its market and settlement outcome", () => {

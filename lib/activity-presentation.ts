@@ -68,6 +68,37 @@ export function formatActivityStatus(status = ""): string {
   return statusNames[normalized] || "Recorded";
 }
 
+const customerStateNames: Record<string, string> = {
+  open: "Open",
+  closed: "Closed",
+  running: "Running",
+  paused: "Paused",
+  closing: "Closing",
+  pending: "Pending",
+  queued: "Queued",
+  processing: "Processing",
+  confirmed: "Confirmed",
+  credited: "Credited",
+  settled: "Settled",
+  scanning: "Scanning",
+  executing: "Executing",
+  standby: "Standby",
+  complete: "Complete",
+  completed: "Complete",
+  review: "Review",
+  failed: "Needs attention",
+  awaiting_authorization: "Activation pending",
+  ready_to_reveal: "Finalising",
+  sealed: "Active",
+  revealed: "Settled",
+};
+
+/** Convert provider/engine state codes into bounded customer-facing labels. */
+export function formatCustomerState(state?: string, fallback = "Recorded"): string {
+  const normalized = typeof state === "string" ? state.trim().toLowerCase() : "";
+  return customerStateNames[normalized] || fallback;
+}
+
 export function isDepositOrWithdrawal(kind: string): boolean {
   return ["deposit_credit", "withdraw"].includes(kind.toLowerCase());
 }

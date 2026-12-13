@@ -42,7 +42,7 @@ import {
   isTelegramWebAppContext,
 } from "../lib/telegram-webapp-auth.js";
 import { reconcileCreatedBot } from "../lib/financial-flow-reconciliation";
-import { describeActivity, formatActivityExitReason, formatActivityStatus } from "../lib/activity-presentation";
+import { describeActivity, formatActivityExitReason, formatActivityStatus, formatCustomerState } from "../lib/activity-presentation";
 import { translateDesk, translateDeskPhrase, type DeskMessageKey, type LanguageCode } from "../lib/desk-i18n";
 import {
   DASHBOARD_REQUEST_TIMEOUT_MS,
@@ -6407,7 +6407,7 @@ function LiveWalletScreen({
                 <span
                   className={`activity-status ${route.status.includes("fail") ? "review" : "complete"}`}
                 >
-                  {route.status}
+                  {formatCustomerState(route.status)}
                 </span>
                 <button
                   className="small-action"

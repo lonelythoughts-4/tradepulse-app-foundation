@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { LiveDashboard } from "../tradepulse-shell";
 import { DeskLocalized } from "../desk-language";
+import { formatCustomerState } from "../../lib/activity-presentation";
 
 const PAGE_SIZE = 6;
 const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value || 0));
@@ -42,7 +43,7 @@ export function ProtectionWorkspace({ data }: { data: LiveDashboard }) {
                 {pageRows.map((item) => (
                   <div className="activity-row protection-activity-row" key={item.source_event_key}>
                     <div className="activity-info protection-activity-info">
-                      <strong>{item.product === "memecoin" ? "Memecoin / Trench" : "Synthetic"} · {item.status.replaceAll("_", " ")}</strong>
+                      <strong>{item.product === "memecoin" ? "Memecoin / Trench" : "Synthetic"} · {formatCustomerState(item.status)}</strong>
                       <small>{new Date(Number(item.credited_at || item.created_at) * 1000).toLocaleString()} · net loss {money(Number(item.net_loss_usd || 0))}</small>
                     </div>
                     <strong>{Number(item.credit_usd || 0) > 0 ? `+${money(Number(item.credit_usd))}` : "—"}</strong>
