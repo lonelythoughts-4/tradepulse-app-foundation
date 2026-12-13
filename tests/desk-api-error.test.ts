@@ -201,7 +201,7 @@ test("dashboard retries are bounded, expose manual recovery, and preserve the 40
   );
 
   assert.match(shell, /if \(response\.status === 401\) \{/);
-  assert.match(shell, /const requestRoute = path\.split\("\\?", 1\)\[0\]/);
+  assert.match(shell, /const requestRoute = path\.split\("\?", 1\)\[0\]/);
   assert.match(shell, /!data \|\| requestRoute === "\/v1\/dashboard" \|\| requestRoute === "\/v1\/auth\/miniapp\/verify"/);
   assert.match(shell, /setSessionHandoffRequired\(true\)/);
   assert.match(shell, /if \(!shouldRetryDashboardRead\(error, retryCount\)\) throw error;/);
@@ -219,7 +219,7 @@ test("saved browser dashboards hydrate before background auth and never bypass T
   );
   const telegramVerification = shell.indexOf('"/v1/auth/miniapp/verify"');
   const cacheHydration = shell.indexOf("snapshot = readDashboardSnapshot(window.localStorage, candidateScope)");
-  const dashboardLoad = shell.indexOf('request<LiveDashboard>("/v1/dashboard", {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS)');
+  const dashboardLoad = shell.indexOf('request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`');
 
   assert.ok(telegramVerification >= 0);
   assert.ok(cacheHydration > telegramVerification);
