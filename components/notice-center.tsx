@@ -63,7 +63,7 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
     };
   }, [scope]);
   useEffect(() => {
-    if (!scope || !initial.length) return;
+    if (!scope) return;
     projectionRevisionRef.current += 1;
     const next = normalizeNotices(initial);
     setNotices(next);
