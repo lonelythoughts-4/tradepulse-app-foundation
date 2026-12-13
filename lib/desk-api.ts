@@ -22,7 +22,7 @@ export class DeskApiError extends Error {
   }
 }
 
-const TECHNICAL_NOTICE_PATTERN = /datapool|data\s*pool|mongo(?:db)?|database|provider|too many requests|\b[45]\d\d\b|e11000|sqlstate|timeout|timed out|network\s+(?:request|error|connection|failure|unavailable)|fetch|connection refused|internal server|stack trace|traceback|synthetic engine|engine service|(?:unhandled|uncaught)\s+(?:exception|error)|\b(?:type|reference|syntax|key|attribute)error\b|\bat\s+\S+\([^)]*\)/i;
+const TECHNICAL_NOTICE_PATTERN = /datapool|data\s*pool|mongo(?:db)?|database|provider|too many requests|\b[45]\d\d\b|e11000|sqlstate|timeout|timed out|network\s+(?:request|error|connection|failure|unavailable)|fetch|connection refused|internal server|stack trace|traceback|synthetic engine|engine service|(?:unhandled|uncaught)\s+(?:exception|error)|\b(?:type|reference|syntax|key|attribute)error\b|\bat\s+\S+\s*\([^)]*\)/i;
 const INTERNAL_NOTICE_PATTERN = /testnet|virtual|simulat(?:ed|ion)|admin[ -]?only|pilot review|customer presentation|review feed|retrying|loading data/i;
 
 /** Keep provider and infrastructure wording out of customer notices. */
