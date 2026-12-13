@@ -42,7 +42,7 @@ import {
   isTelegramWebAppContext,
 } from "../lib/telegram-webapp-auth.js";
 import { reconcileCreatedBot } from "../lib/financial-flow-reconciliation";
-import { describeActivity, formatActivityExitReason, formatActivityStatus, formatCustomerState } from "../lib/activity-presentation";
+import { describeActivity, formatActivityExitReason, formatActivityStatus, formatCustomerMarket, formatCustomerState } from "../lib/activity-presentation";
 import { translateDesk, translateDeskPhrase, type DeskMessageKey, type LanguageCode } from "../lib/desk-i18n";
 import {
   DASHBOARD_REQUEST_TIMEOUT_MS,
@@ -1330,7 +1330,7 @@ export function ActivityDetailDialog({ entry, onClose }: { entry: LiveDashboard[
       <span>STATUS <b>{formatActivityStatus(entry.status)}</b></span>
       <span>SETTLED <b>{new Date((detail?.settled_at || entry.created_at) * 1000).toLocaleString()}</b></span>
       {detail && <span>BOT <b>{detail.bot_name}</b></span>}
-      {position?.symbol && <span>MARKET <b>{position.symbol}{position.direction ? ` · ${position.direction.toUpperCase()}` : ""}</b></span>}
+      {position?.symbol && <span>MARKET <b>{formatCustomerMarket(position.symbol)}{position.direction ? ` · ${position.direction.toUpperCase()}` : ""}</b></span>}
       {position?.entry_price !== undefined && <span>ENTRY <b>{formatMarketPrice(Number(position.entry_price))}</b></span>}
       {position?.exit_price !== undefined && <span>EXIT <b>{formatMarketPrice(Number(position.exit_price))}</b></span>}
       {position?.close_reason && <span>EXIT TYPE <b>{activityExitLabel(position.close_reason, position.user_net_pnl_usd ?? position.realized_pnl)}</b></span>}

@@ -63,6 +63,12 @@ function isOpaqueMarketIdentifier(value: string): boolean {
     || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
 }
 
+/** Keep customer activity details from exposing an opaque market identifier. */
+export function formatCustomerMarket(value?: string, fallback = "Market"): string {
+  const market = typeof value === "string" ? value.trim() : "";
+  return market && !isOpaqueMarketIdentifier(market) ? market : fallback;
+}
+
 export function formatActivityStatus(status = ""): string {
   const normalized = status.toLowerCase();
   return statusNames[normalized] || "Recorded";
@@ -138,7 +144,7 @@ export function formatActivityExitReason(reason?: string, netPnl?: number): stri
 const network = (chain?: string) => chain ? networkNames[chain] || "Selected network" : "";
 
 const route = (entry: ActivityRecord) => {
-  const asset = entry.asset && !isOpaqueMarketIdentifier(entry.asset.trim()) ? entry.asset : "Asset";
+  const asset = formatCustomerMarket(entry.asset, "Asset");
   return [asset, network(entry.chain)].filter(Boolean).join(" on ");
 };
 
