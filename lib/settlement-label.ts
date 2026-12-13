@@ -8,6 +8,7 @@ const exitLabels: Record<string, string> = {
   stop_loss: "Stop loss",
   user_close: "User close",
   fixed_expiry: "Fixed expiry",
+  liquidation: "Liquidation",
 };
 
 export function formatSettlementExitReason(reason?: string, netPnl?: number): string {

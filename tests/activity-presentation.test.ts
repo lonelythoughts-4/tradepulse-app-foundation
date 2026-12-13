@@ -300,5 +300,6 @@ test("withdrawal failures show the safe API reason when one is available", async
   );
 
   assert.match(wallet, /error instanceof DeskApiError \? error\.responseMessage\.trim\(\) : ""/);
-  assert.match(wallet, /responseMessage\s*\?\s*t\(responseMessage\)/);
+  assert.match(wallet, /const safeResponseMessage = customerSafeMessage\(responseMessage\)/);
+  assert.match(wallet, /safeResponseMessage\s*\?\s*t\(safeResponseMessage\)/);
 });
