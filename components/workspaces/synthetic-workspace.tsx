@@ -185,11 +185,18 @@ export function SyntheticSettlementList({ settlements, titleId = "synthetic-sett
 }
 
 export function SyntheticWorkspace({ account, environment, marketChart: MarketChart, onDashboardPatch, onNotice, onPickStrategy, request, reload, store }: SyntheticWorkspaceProps) {
+  const settlementScopeRef = useRef(`${environment}:${account.user.id}`);
   const [confirmedSettlements, setConfirmedSettlements] = useState(account.synthetic?.recent_settlements || []);
   useEffect(() => {
-    const settlements = account.synthetic?.recent_settlements || [];
-    if (settlements.length) setConfirmedSettlements(settlements);
-  }, [account.synthetic?.recent_settlements]);
+    const scope = `${environment}:${account.user.id}`;
+    const settlements = account.synthetic?.recent_settlements;
+    if (settlementScopeRef.current !== scope) {
+      settlementScopeRef.current = scope;
+      setConfirmedSettlements(Array.isArray(settlements) ? settlements : []);
+      return;
+    }
+    if (Array.isArray(settlements) && settlements.length) setConfirmedSettlements(settlements);
+  }, [account.synthetic?.recent_settlements, account.user.id, environment]);
   const [market, setMarket] = useState<Market>("SYN-25");
   const marketRef = useRef(market);
   useEffect(() => {

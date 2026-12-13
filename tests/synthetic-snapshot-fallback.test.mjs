@@ -37,6 +37,12 @@ test("a delayed account snapshot keeps its last verified value and logs refresh 
   assert.doesNotMatch(source, /loadError|Market data is temporarily unavailable/);
 });
 
+test("Synthetic settlement retention is scoped to the account and environment", () => {
+  assert.match(source, /const settlementScopeRef = useRef\(`\$\{environment\}:\$\{account\.user\.id\}`\)/);
+  assert.match(source, /if \(settlementScopeRef\.current !== scope\) \{[\s\S]*?setConfirmedSettlements\(Array\.isArray\(settlements\) \? settlements : \[\]\)/);
+  assert.match(source, /if \(Array\.isArray\(settlements\) && settlements\.length\) setConfirmedSettlements\(settlements\)/);
+});
+
 test("Synthetic customer copy does not expose internal environment or unavailable-state wording", () => {
   assert.doesNotMatch(source, /Admin test environment|Virtual funds|Testnet is reserved|execution mode unavailable|Exit reason unavailable|Margin unavailable/);
   assert.doesNotMatch(source, /onNotice\(response\.message/);
