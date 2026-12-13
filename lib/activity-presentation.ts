@@ -65,7 +65,7 @@ function isOpaqueMarketIdentifier(value: string): boolean {
 
 export function formatActivityStatus(status = ""): string {
   const normalized = status.toLowerCase();
-  return statusNames[normalized] || titleWords(normalized || "recorded");
+  return statusNames[normalized] || "Recorded";
 }
 
 export function isDepositOrWithdrawal(kind: string): boolean {
@@ -93,15 +93,19 @@ export function formatActivityExitReason(reason?: string, netPnl?: number): stri
     || normalized.startsWith("game_")
     || normalized === "auto_daily_goal"
     || normalized === "auto_daily_loss_limit"
+    || normalized === "liquidation"
   ) {
     return formatSettlementExitReason(value, netPnl);
   }
-  return titleWords(value);
+  return "Closed at the recorded settlement price";
 }
 
-const network = (chain?: string) => chain ? networkNames[chain] || titleWords(chain) : "";
+const network = (chain?: string) => chain ? networkNames[chain] || "Selected network" : "";
 
-const route = (entry: ActivityRecord) => [entry.asset, network(entry.chain)].filter(Boolean).join(" on ");
+const route = (entry: ActivityRecord) => {
+  const asset = entry.asset && !isOpaqueMarketIdentifier(entry.asset.trim()) ? entry.asset : "Asset";
+  return [asset, network(entry.chain)].filter(Boolean).join(" on ");
+};
 
 const isSimulatedEvent = (kind: string) => kind.startsWith("autouser_");
 
@@ -210,7 +214,7 @@ export function describeActivity(entry: ActivityRecord): ActivityPresentation {
     return { title: "Testnet account event", summary: "Recorded only in your separate testnet workspace", status };
   }
   return {
-    title: titleWords(kind || "account activity"),
+    title: "Account activity",
     summary: route(entry) || "This account event was recorded with its current status",
     status,
   };

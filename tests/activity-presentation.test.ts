@@ -107,6 +107,23 @@ test("keeps other activity exit labels humanized", () => {
   assert.equal(activity.summary, "Liquidation");
 });
 
+test("unknown activity fields use neutral customer fallbacks", () => {
+  const activity = describeActivity({
+    kind: "provider_internal_event",
+    status: "datapool_busy",
+    asset: "0x9B5E260000000000000000000000000000000000",
+    chain: "UNKNOWN_PROVIDER_CHAIN",
+    trade_detail: {
+      bot_name: "Synthetic",
+      position: { symbol: "SYN-25", close_reason: "provider_timeout", realized_pnl: -1 },
+    },
+  });
+
+  assert.equal(activity.title, "Account activity");
+  assert.equal(activity.status, "Recorded");
+  assert.equal(activity.summary, "Asset on Selected network");
+});
+
 test("describes Synthetic activity with its market and settlement outcome", () => {
   const activity = describeActivity({
     kind: "synthetic_settlement",
