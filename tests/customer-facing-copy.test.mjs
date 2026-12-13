@@ -33,6 +33,8 @@ test("customer workspaces avoid internal and filler copy", async () => {
     "Create secure route",
     "Share the upside",
     "Action failed.",
+    "The alert may have been created, but its saved record could not be confirmed.",
+    "Refresh alerts before retrying.",
   ];
   for (const phrase of forbidden) assert.equal(source.includes(phrase), false, phrase);
   for (const phrase of ["Feed reconnecting", "FEED RECONNECTING", "internal model-generated", "simulate a market trade", "AI provider is not configured", "Provider needs attention", "NOT AVAILABLE IN TESTNET", "Retrying your secure connection", "desk is temporarily busy", "taking longer than expected", "Market unavailable", "History unavailable", "Market data could not be refreshed", "Synthetic market data is unavailable for this account environment", "Net P&L unavailable", "Scanner unavailable", "Quotes stale", "Quote status unknown", "ADMIN ONLY"]) {

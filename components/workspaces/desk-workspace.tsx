@@ -131,7 +131,7 @@ export function DeskWorkspace({
         || created.operator !== operator
         || Number(created.threshold) !== Number(threshold)
       ) {
-        throw new Error("The alert may have been created, but its saved record could not be confirmed. Refresh alerts before retrying.");
+        throw new Error("Alert status could not be confirmed.");
       }
       const savedAlert = {
         id: Number(created.id),
