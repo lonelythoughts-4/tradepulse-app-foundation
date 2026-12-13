@@ -56,6 +56,11 @@ test("API errors retain diagnostics without exposing customer-facing error copy"
 test("technical provider wording is suppressed while existing product copy survives", () => {
   assert.equal(customerSafeMessage("datapool busy; MongoDB timed out"), "");
   assert.equal(customerSafeMessage("The review feed is retrying"), "");
+  assert.equal(customerSafeMessage("E11000 duplicate key error collection: tradepulse.events"), "");
+  assert.equal(customerSafeMessage("SQLSTATE[HY000]: General error"), "");
+  assert.equal(customerSafeMessage("Request failed with status 503"), "");
+  assert.equal(customerSafeMessage("TypeError: Cannot read properties of undefined"), "");
+  assert.equal(customerSafeMessage("Error: failed\n    at saveAction (/app/action.ts:42:9)"), "");
   assert.equal(customerSafeMessage("The selected network route is unavailable."), "The selected network route is unavailable.");
 });
 
