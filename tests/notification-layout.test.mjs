@@ -12,6 +12,8 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   assert.match(component, /customerNotice\(item\.title, "TradeMemo update"\)/);
   assert.match(component, /customerNotice\(item\.body, "Your account has a new update\."\)/);
   assert.match(component, /if \(!scope \|\| !initial\.length\) return;/);
+  assert.match(component, /const requestRevision = projectionRevisionRef\.current/);
+  assert.match(component, /requestRevision !== projectionRevisionRef\.current/);
   assert.match(css, /\.notification-modal\s*\{/);
   assert.match(css, /\.notification-item\s*\{[^}]*display:\s*flex/);
   assert.match(css, /\.notification-copy\s*\{[^}]*display:\s*flex/);

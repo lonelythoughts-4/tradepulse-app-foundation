@@ -22,9 +22,11 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
   const loadRef = useRef(load);
   const initialRef = useRef(initial);
   const refreshRef = useRef<() => void>(() => {});
+  const projectionRevisionRef = useRef(0);
   loadRef.current = load;
   initialRef.current = initial;
   useEffect(() => {
+    projectionRevisionRef.current += 1;
     setOpen(false);
     const scopedInitial = normalizeNotices(initialRef.current);
     setNotices(scopedInitial);
@@ -41,9 +43,10 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
     const refresh = async () => {
       if (cancelled || inFlight || document.visibilityState !== "visible") return;
       inFlight = true;
+      const requestRevision = projectionRevisionRef.current;
       try {
         const next = await loadRef.current(controller.signal);
-        if (cancelled) return;
+        if (cancelled || requestRevision !== projectionRevisionRef.current) return;
         const normalized = normalizeNotices(next);
         setNotices(normalized);
         setRead((current) => [...new Set([...current, ...normalized.filter((item) => item.read).map((item) => item.id)])].slice(-500));
@@ -61,6 +64,7 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
   }, [scope]);
   useEffect(() => {
     if (!scope || !initial.length) return;
+    projectionRevisionRef.current += 1;
     const next = normalizeNotices(initial);
     setNotices(next);
     setRead((current) => [...new Set([...current, ...next.filter((item) => item.read).map((item) => item.id)])].slice(-500));
