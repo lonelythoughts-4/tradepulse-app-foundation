@@ -165,6 +165,21 @@ type FundingActivityCursor = {
   id: string;
 };
 
+type DailyCheckinState = {
+  utc_date: string;
+  claimed: boolean;
+  streak: number;
+  claim: null | {
+    streak: number;
+    cash_usd: number;
+    cash_credited?: number;
+    boost_product?: string | null;
+    boost_percent?: number;
+    boost_status?: "none" | "pending" | "applied" | "expired";
+    target_bot_id?: number | null;
+  };
+};
+
 function autouserScheduleLabel(item: AutouserScheduleItem) {
   const labels: Record<string, string> = {
     deposit: "Simulated Testnet deposit",
@@ -339,6 +354,9 @@ export function AdminWorkspace({
   const [settingValue, setSettingValue] = useState("");
   const [depositBonusDraft, setDepositBonusDraft] = useState("0");
   const activeDepositBonus = admin.settings.find((setting) => setting.key === "deposit_bonus_percentage")?.value || "0";
+  const [dailyCheckin, setDailyCheckin] = useState<DailyCheckinState | null>(null);
+  const [dailyCheckinPending, setDailyCheckinPending] = useState(false);
+  const [dailyCheckinFeedback, setDailyCheckinFeedback] = useState("");
   const [broadcast, setBroadcast] = useState("");
   const [confirm, setConfirm] = useState("");
   const [broadcastScope, setBroadcastScope] = useState<"all" | "user" | "channel" | "group">("all");
@@ -463,6 +481,24 @@ export function AdminWorkspace({
   useEffect(() => {
     setAutouserPage(null);
   }, [admin.autousers]);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      request("/v1/admin/checkin", { cache: "no-store" }, environment)
+        .then((value) => {
+          if (!active) return;
+          const next = value as DailyCheckinState;
+          setDailyCheckin(next);
+          if (next.claim?.cash_credited) {
+            setDailyCheckinFeedback(`Added ${money(next.claim.cash_usd)} in trading credit.`);
+          }
+        })
+        .catch((error) => { if (active) logDeskFailure("admin.daily-checkin", error); });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 5_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [environment, request]);
   useEffect(() => {
     setTicketStatusOverrides((current) => {
       let changed = false;
@@ -2507,6 +2543,67 @@ export function AdminWorkspace({
                 : liveDeskEnabled ? "Hide Live Desk tab" : "Show Live Desk tab"}
             </button>
           </div>
+        </GradientPanel>
+        <GradientPanel className="admin-table daily-checkin-card">
+          <div className="daily-checkin-topline">
+            <img src="/icons/check-in-gift.svg" alt="" width="58" height="58" />
+            <div>
+              <span className="eyebrow">DAILY CHECK-IN</span>
+              <h2>Claim today’s reward</h2>
+              <p>Claim once each UTC day. Today’s reward stays hidden until you claim.</p>
+            </div>
+          </div>
+          <div className="admin-row">
+            <div>
+              <strong>Streak</strong>
+              <small className="mono">{dailyCheckin?.streak ?? 0} days</small>
+            </div>
+            <button
+              className="primary-action"
+              type="button"
+              disabled={!dailyCheckin || dailyCheckin.claimed || dailyCheckinPending}
+              aria-busy={dailyCheckinPending}
+              onClick={() => {
+                if (dailyCheckinPending || dailyCheckin?.claimed) return;
+                setDailyCheckinPending(true);
+                setDailyCheckinFeedback("");
+                request("/v1/admin/checkin", { method: "POST", body: "{}" }, environment)
+                  .then((value) => {
+                    const next = value as { claim?: DailyCheckinState["claim"]; already_claimed?: boolean };
+                    if (next.claim) {
+                      setDailyCheckin((current) => current ? {
+                        ...current,
+                        claimed: true,
+                        streak: next.claim?.streak ?? current.streak,
+                        claim: next.claim,
+                      } : current);
+                      setDailyCheckinFeedback(next.claim.cash_credited
+                        ? `Added ${money(next.claim.cash_usd)} in trading credit.`
+                        : `${money(next.claim.cash_usd)} is ready after your first deposit today.`);
+                    }
+                    if (next.already_claimed) setDailyCheckinFeedback("Today’s reward has already been claimed.");
+                  })
+                  .catch((error) => {
+                    logDeskFailure("admin.daily-checkin-claim", error);
+                  })
+                  .finally(() => setDailyCheckinPending(false));
+              }}
+            >
+              {dailyCheckinPending ? "Claiming…" : dailyCheckin?.claimed ? "Claimed today" : "Reveal and claim"}
+            </button>
+          </div>
+          {dailyCheckinFeedback && <p className="daily-checkin-feedback" role="status" aria-live="polite">{dailyCheckinFeedback}</p>}
+          {dailyCheckin?.claim?.boost_product && dailyCheckin.claim.boost_status === "applied" && (
+            <p className="daily-checkin-feedback" role="status">
+              {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} · +{dailyCheckin.claim.boost_percent}% today
+            </p>
+          )}
+          {dailyCheckin?.claim?.boost_product && dailyCheckin.claim.boost_status === "pending" && !dailyCheckin.claim.target_bot_id && (
+            <p className="daily-checkin-feedback" role="status">
+              Fund {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} before midnight UTC to apply today’s boost.
+            </p>
+          )}
+          <small className="daily-checkin-credit">Gift icon by Lordicon</small>
         </GradientPanel>
         <GradientPanel className="admin-table deposit-bonus-control">
           <span className="eyebrow">2328 MAINNET PAYMENTS</span>
