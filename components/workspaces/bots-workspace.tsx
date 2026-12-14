@@ -146,7 +146,7 @@ type ArbitrageSnapshot = {
   };
 };
 
-type MemecoinAdminObservability = {
+type MemecoinIntelligence = {
   health?: { status?: string; assets?: number; latest_tick_at?: number | null; trench_eligible?: number; trench_pending?: number };
   catalogue?: Array<{ symbol?: string; market_id?: string; name?: string; category?: string; eligible?: boolean; reason?: string; chain_label?: string; liquidity_usd?: number; volume_24h_usd?: number; transactions_24h?: number; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
   trench_eligible?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
@@ -381,7 +381,7 @@ export function BotsWorkspace({
   const [memecoinMarket, setMemecoinMarket] = useState("DOGE");
   const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; market_id?: string; name?: string; chain_label?: string; logo_url?: string }>>([]);
   const [memecoinSnapshot, setMemecoinSnapshot] = useState<{ symbol?: string; bot_id?: number | null; environment?: string; partial?: boolean; points?: MarketPoint[]; candles?: MarketCandle[]; latest?: { source?: string }; positions?: Array<{ id: string; symbol: string; direction: string; status: string; margin_usd: number; entry_price: number; mark_price?: number; unrealized_pnl?: number; realized_pnl?: number; close_reason?: string; stop_loss_price?: number; take_profit_price?: number; execution_type?: "automatic" | "manual"; idempotency_key?: string }> }>({});
-  const [memecoinAdminObservability, setMemecoinAdminObservability] = useState<MemecoinAdminObservability | null>(null);
+  const [memecoinIntelligence, setMemecoinIntelligence] = useState<MemecoinIntelligence | null>(null);
   const [arbitrageSnapshot, setArbitrageSnapshot] = useState<ArbitrageSnapshot | null>(null);
   const [arbitrageSnapshotUnavailable, setArbitrageSnapshotUnavailable] = useState(false);
   const [arbitrageClock, setArbitrageClock] = useState(() => Date.now());
@@ -634,9 +634,9 @@ export function BotsWorkspace({
     };
   };
   const currentMemecoinDecisionStates = (() => {
-    const latest = new Map<string, NonNullable<MemecoinAdminObservability["decisions"]>[number]>();
+    const latest = new Map<string, NonNullable<MemecoinIntelligence["decisions"]>[number]>();
     const qualifiedCutoff = Math.floor(Date.now() / 1000) - 120;
-    const decisions = [...(memecoinAdminObservability?.decisions || [])]
+    const decisions = [...(memecoinIntelligence?.decisions || [])]
       .sort((left, right) => Number(right.created_at || 0) - Number(left.created_at || 0));
     for (const decision of decisions) {
       if (!["strategy_decision", "strategy_rejected", "trench_decision"].includes(String(decision.kind || ""))) continue;
@@ -681,16 +681,16 @@ export function BotsWorkspace({
     (error) => logDeskFailure("bots.memecoin-snapshot", error),
     "Bots",
   );
-  useResourcePoller<MemecoinAdminObservability>(
-    async (_token, signal) => request(`/v1/memecoin/admin-observability?bot_id=${selected?.id || ""}`, { signal }),
+  useResourcePoller<MemecoinIntelligence>(
+    async (_token, signal) => request(`/v1/memecoin/intelligence?bot_id=${selected?.id || ""}`, { signal }),
     (payload) => {
-      setMemecoinAdminObservability(payload || null);
+      setMemecoinIntelligence(payload || null);
     },
     15_000,
-    Boolean(!flashbackOnly && view === "detail" && data.user.is_admin && selected?.product === "memecoin"),
-    `memecoin-admin-observability:${selected?.id || ""}`,
+    Boolean(!flashbackOnly && view === "detail" && selected?.product === "memecoin"),
+    `memecoin-intelligence:${selected?.id || ""}`,
     (error) => {
-      logDeskFailure("bots.memecoin-admin-observability", error);
+      logDeskFailure("bots.memecoin-intelligence", error);
     },
     "Bots",
   );
@@ -1507,25 +1507,25 @@ export function BotsWorkspace({
           {selected.product === "memecoin" && (
             <ProductPnlSummary product="Memecoin" summary={data.memecoin?.pnl_summary} />
           )}
-          {selected.product === "memecoin" && data.user.is_admin && (
-            <GradientPanel className="compound-panel memecoin-admin-intelligence-panel">
+          {selected.product === "memecoin" && (
+            <GradientPanel className="compound-panel memecoin-intelligence-panel">
               <div className="synthetic-bot-chart-heading">
                 <div className="synthetic-bot-chart-title-region">
                   <span className="eyebrow">MEMECOIN</span>
                   <h3>Intelligence</h3>
                 </div>
               </div>
-              {memecoinAdminObservability ? (
+              {memecoinIntelligence ? (
                 <>
                   <div className="detail-stats">
-                    <GradientPanel><span>LAST QUOTE</span><strong>{memecoinAdminObservability.health?.latest_tick_at ? new Date(Number(memecoinAdminObservability.health.latest_tick_at) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Awaiting"}</strong></GradientPanel>
-                    <GradientPanel><span>TRENCH ELIGIBLE</span><strong>{Number(memecoinAdminObservability.health?.trench_eligible || memecoinAdminObservability.trench_eligible?.length || 0)}</strong></GradientPanel>
-                    <GradientPanel><span>TRENCH PENDING</span><strong>{Number(memecoinAdminObservability.health?.trench_pending || memecoinAdminObservability.trench_pending?.length || 0)}</strong></GradientPanel>
+                    <GradientPanel><span>LAST QUOTE</span><strong>{memecoinIntelligence.health?.latest_tick_at ? new Date(Number(memecoinIntelligence.health.latest_tick_at) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Awaiting"}</strong></GradientPanel>
+                    <GradientPanel><span>TRENCH ELIGIBLE</span><strong>{Number(memecoinIntelligence.health?.trench_eligible || memecoinIntelligence.trench_eligible?.length || 0)}</strong></GradientPanel>
+                    <GradientPanel><span>TRENCH PENDING</span><strong>{Number(memecoinIntelligence.health?.trench_pending || memecoinIntelligence.trench_pending?.length || 0)}</strong></GradientPanel>
                     <GradientPanel><span>SETTLED NET</span><strong>{money(Number(data.memecoin?.pnl_summary?.all_time_usd || 0))}</strong></GradientPanel>
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
-                    {[...(memecoinAdminObservability.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinAdminObservability.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].map((item, index) => {
+                    {[...(memecoinIntelligence.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinIntelligence.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].map((item, index) => {
                       const catalogueAsset = catalogueAssetFor(String(item.symbol || ""), item.market_id);
                       const label = memecoinWatchlistLabel(item);
                       const logoUrl = item.logo_url || catalogueAsset?.logo_url;
@@ -1539,7 +1539,7 @@ export function BotsWorkspace({
                         <div className="memecoin-watchlist-quote">{Number.isFinite(price) && price > 0 && <strong>${price < 0.01 ? price.toFixed(8) : price.toFixed(5)}</strong>}{Number.isFinite(change) && <small className={change >= 0 ? "up" : "down"}>{change >= 0 ? "+" : ""}{change.toFixed(2)}%</small>}</div>
                       </div>;
                     })}
-                    {!(memecoinAdminObservability.trench_eligible?.length || memecoinAdminObservability.trench_pending?.length) && <div className="activity-row"><div className="activity-info"><small>No Trench candidates are currently ready for review.</small></div></div>}
+                    {!(memecoinIntelligence.trench_eligible?.length || memecoinIntelligence.trench_pending?.length) && <div className="activity-row"><div className="activity-info"><small>No Trench candidates are currently ready.</small></div></div>}
                   </div>
                   <div className="support-ticket-list memecoin-state-list">
                     <div className="activity-row"><div className="activity-info"><strong>Current strategy state</strong><small>Qualified appears only during final entry checks. Completed trades remain in the trade history.</small></div></div>
@@ -1554,8 +1554,8 @@ export function BotsWorkspace({
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Market review</strong><small>Past results are not forecasts.</small></div></div>
-                    {(memecoinAdminObservability.arena || []).slice(0, 5).map((entry, index) => <div className="activity-row" key={`${entry.alias || "review"}-${index}`}><div className="activity-info"><strong>{entry.alias || "Market review"} · {entry.risk_band || "unrated"}</strong><small>ROI {Number(entry.roi || 0).toFixed(2)}% · Win rate {Number(entry.win_rate || 0).toFixed(2)}% · Max drawdown {Number(entry.max_drawdown || 0).toFixed(2)}%</small></div></div>)}
-                    {!(memecoinAdminObservability.arena?.length) && <div className="activity-row"><div className="activity-info"><small>Aggregate review will appear after enough settled observations.</small></div></div>}
+                    {(memecoinIntelligence.arena || []).slice(0, 5).map((entry, index) => <div className="activity-row" key={`${entry.alias || "review"}-${index}`}><div className="activity-info"><strong>{entry.alias || "Market review"} · {entry.risk_band || "unrated"}</strong><small>ROI {Number(entry.roi || 0).toFixed(2)}% · Win rate {Number(entry.win_rate || 0).toFixed(2)}% · Max drawdown {Number(entry.max_drawdown || 0).toFixed(2)}%</small></div></div>)}
+                    {!(memecoinIntelligence.arena?.length) && <div className="activity-row"><div className="activity-info"><small>Market review will appear after enough settled observations.</small></div></div>}
                   </div>
                 </>
               ) : (
