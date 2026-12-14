@@ -7617,7 +7617,9 @@ function LiveTradePulse() {
         });
     };
     refresh();
-    const timer = window.setInterval(refresh, 5 * 60 * 1000);
+    // Broadcast progress is operationally time-sensitive. Keep the admin
+    // view current without overlapping requests or affecting customer tabs.
+    const timer = window.setInterval(refresh, 15_000);
     return () => {
       active = false;
       window.clearInterval(timer);
