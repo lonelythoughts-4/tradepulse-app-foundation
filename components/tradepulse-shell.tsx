@@ -7392,7 +7392,13 @@ function LiveTradePulse() {
       let retryCount = 0;
       while (!next) {
         try {
-          const includeDetails = tab === "Dashboard" || tab === "Wallet" || tab === "Flashback" || tab === "Desk" ? "1" : "0";
+          // Bootstrap the signed session with the compact account projection.
+          // The full detail batch can include several cold engine reads and
+          // must never keep the whole desk on the connection screen. Once the
+          // account is visible, the normal refresh fills the detail surfaces.
+          const includeDetails = checkingSession
+            ? "0"
+            : tab === "Dashboard" || tab === "Wallet" || tab === "Flashback" || tab === "Desk" ? "1" : "0";
           next = await request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`, {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
         } catch (error) {
           if (!shouldApplyEnvironmentProjection(targetEnvironment, selectedEnvironmentRef.current)) {
@@ -7440,6 +7446,11 @@ function LiveTradePulse() {
       authenticatedUserRef.current = next.user.id;
       setSessionHandoffRequired(false);
       updateDashboard(next);
+      if (checkingSession) {
+        window.setTimeout(() => {
+          void dashboardRefreshRef.current(targetEnvironment);
+        }, 0);
+      }
       const resolvedEnvironment = next.user.is_admin && targetEnvironment === "testnet" && next.environment === "testnet" ? "testnet" : "mainnet";
       selectedEnvironmentRef.current = resolvedEnvironment;
       setWebEnvironment(resolvedEnvironment);
