@@ -16,8 +16,24 @@ import {
   StateSwapIcon,
   Wallet,
   X,
+  money,
   type AvatarId,
 } from "./shared-ui";
+
+type DailyCheckinState = {
+  utc_date: string;
+  claimed: boolean;
+  streak: number;
+  claim: null | {
+    streak: number;
+    cash_usd: number;
+    cash_credited?: number;
+    boost_product?: string | null;
+    boost_percent?: number;
+    boost_status?: "none" | "pending" | "applied" | "expired";
+    target_bot_id?: number | null;
+  };
+};
 
 export type AccountDashboard = {
   user: { first_name?: string; username?: string; tier: string; language_code?: LanguageCode; security_code_set?: boolean };
@@ -48,9 +64,10 @@ export function AccountWorkspace({
   onOpenHelp,
   onLanguageChange,
   onLogout,
+  isAdmin = false,
 }: {
   data: AccountDashboard;
-  request: (path: string, options?: RequestInit) => Promise<any>;
+  request: (path: string, options?: RequestInit, environment?: "mainnet" | "testnet") => Promise<any>;
   onNotice: (message: string) => void;
   avatarId?: AvatarId;
   onAvatarClick?: () => void;
@@ -60,6 +77,7 @@ export function AccountWorkspace({
   onOpenHelp?: () => void;
   onLanguageChange: (language: LanguageCode) => Promise<void>;
   onLogout: () => Promise<void>;
+  isAdmin?: boolean;
 }) {
   const [modal, setModal] = useState<
     "" | "code" | "recovery" | "language" | "notifications" | "whitelist" | "reset" | "logout"
@@ -84,6 +102,9 @@ export function AccountWorkspace({
   const notificationRequestPending = useRef(new Set<string>());
   const [accountPending, setAccountPending] = useState(false);
   const [modalFeedback, setModalFeedback] = useState<{ message: string; error: boolean } | null>(null);
+  const [dailyCheckin, setDailyCheckin] = useState<DailyCheckinState | null>(null);
+  const [dailyCheckinPending, setDailyCheckinPending] = useState(false);
+  const [dailyCheckinFeedback, setDailyCheckinFeedback] = useState("");
   const modalPending = accountPending;
   useEffect(() => {
     setModalFeedback(null);
@@ -114,6 +135,31 @@ export function AccountWorkspace({
     setSecurityCodeSet(Boolean(data.user.security_code_set));
   }, [data.user.security_code_set]);
   useEffect(() => { setWhitelistState(data.whitelist); }, [data.whitelist]);
+  useEffect(() => {
+    if (!isAdmin) {
+      setDailyCheckin(null);
+      return;
+    }
+    let active = true;
+    const refresh = () => {
+      request("/v1/admin/checkin", { cache: "no-store" }, "mainnet")
+        .then((value) => {
+          if (!active) return;
+          const next = value as DailyCheckinState;
+          setDailyCheckin(next);
+          if (next.claim?.cash_credited) {
+            setDailyCheckinFeedback(`Added ${money(next.claim.cash_usd)} in trading credit.`);
+          }
+        })
+        .catch(() => {
+          // The account surface keeps this pilot card quiet when the optional
+          // admin read is unavailable; the API remains the access gate.
+        });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 5_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [isAdmin, request]);
   useEffect(() => {
     if (!openNotificationsRequest) return;
     setModal("notifications");
@@ -214,6 +260,66 @@ export function AccountWorkspace({
           <ChevronRight />
         </button>
       </GradientPanel>
+      {isAdmin && (
+        <GradientPanel className="account-checkin-card daily-checkin-card">
+          <div className="daily-checkin-topline">
+            <img src="/icons/check-in-gift.svg" alt="" width="58" height="58" />
+            <div>
+              <span className="eyebrow">DAILY CHECK-IN</span>
+              <h2>Claim today’s reward</h2>
+              <p>Claim once each UTC day. Today’s reward stays hidden until you claim.</p>
+            </div>
+          </div>
+          <div className="admin-row">
+            <div>
+              <strong>Streak</strong>
+              <small className="mono">{dailyCheckin?.streak ?? 0} days</small>
+            </div>
+            <button
+              className="primary-action"
+              type="button"
+              disabled={!dailyCheckin || dailyCheckin.claimed || dailyCheckinPending}
+              aria-busy={dailyCheckinPending}
+              onClick={() => {
+                if (dailyCheckinPending || dailyCheckin?.claimed) return;
+                setDailyCheckinPending(true);
+                setDailyCheckinFeedback("");
+                request("/v1/admin/checkin", { method: "POST", body: "{}" }, "mainnet")
+                  .then((value) => {
+                    const next = value as { claim?: DailyCheckinState["claim"]; already_claimed?: boolean };
+                    if (next.claim) {
+                      setDailyCheckin((current) => current ? {
+                        ...current,
+                        claimed: true,
+                        streak: next.claim?.streak ?? current.streak,
+                        claim: next.claim,
+                      } : current);
+                      setDailyCheckinFeedback(next.claim.cash_credited
+                        ? `Added ${money(next.claim.cash_usd)} in trading credit.`
+                        : `${money(next.claim.cash_usd)} is ready after your first deposit today.`);
+                    }
+                    if (next.already_claimed) setDailyCheckinFeedback("Today’s reward has already been claimed.");
+                  })
+                  .catch(() => setDailyCheckinFeedback(""))
+                  .finally(() => setDailyCheckinPending(false));
+              }}
+            >
+              {dailyCheckinPending ? "Claiming…" : dailyCheckin?.claimed ? "Claimed today" : "Reveal and claim"}
+            </button>
+          </div>
+          {dailyCheckinFeedback && <p className="daily-checkin-feedback" role="status" aria-live="polite">{dailyCheckinFeedback}</p>}
+          {dailyCheckin?.claim?.boost_product && dailyCheckin.claim.boost_status === "applied" && (
+            <p className="daily-checkin-feedback" role="status">
+              {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} · +{dailyCheckin.claim.boost_percent}% today
+            </p>
+          )}
+          {dailyCheckin?.claim?.boost_product && dailyCheckin.claim.boost_status === "pending" && !dailyCheckin.claim.target_bot_id && (
+            <p className="daily-checkin-feedback" role="status">
+              Fund {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} before midnight UTC to apply today’s boost.
+            </p>
+          )}
+        </GradientPanel>
+      )}
       <div className="account-actions">
         <button className="account-action" onClick={onIdentityUtility || onAvatarClick}>
           <span><PulseAvatar id={avatarId} initials={initials} /></span>

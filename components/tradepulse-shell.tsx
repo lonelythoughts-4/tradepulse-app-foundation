@@ -8459,6 +8459,7 @@ function LiveTradePulse() {
               onNotificationsRequestHandled={() => setOpenNotificationsRequest(false)}
               onOpenHelp={() => setTab("Help")}
               onLanguageChange={changeLanguage}
+              isAdmin={data.user.is_admin}
               onLogout={async () => {
                 await request("/v1/auth/logout", { method: "POST" });
                 telegramHandoffSessionRef.current = false;
