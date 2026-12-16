@@ -126,9 +126,16 @@ export function useNoticeCenter(
       }
     };
     void migrateLegacyReadState();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const timer = window.setInterval(() => void refresh(), 15_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
       cancelled = true;
       controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
       refreshRef.current = () => {};
     };
   }, [scope]);

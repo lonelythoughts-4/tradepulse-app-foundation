@@ -274,7 +274,7 @@ export function AccountWorkspace({
                   {dailyCheckin?.claimed ? "Claimed" : "Ready"}
                 </span>
               </div>
-              <p>Reveal one reward per UTC day. The amount stays hidden until you claim.</p>
+              <p>Reveal one reward per UTC day.</p>
             </div>
           </div>
           <div className="daily-checkin-divider" />
@@ -351,7 +351,6 @@ export function AccountWorkspace({
           <div className="daily-checkin-note" aria-label="Reward rules">
             <span>Trading credit only</span>
             <span>Expires at midnight UTC</span>
-            <span>Never withdrawable</span>
           </div>
         </GradientPanel>
       )}

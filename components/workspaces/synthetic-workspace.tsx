@@ -278,7 +278,6 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
     setSnapshotRefreshFailed(false);
   }, [environment, market]);
   useResourcePoller<Snapshot>(async (_token, signal) => {
-    if (!hasSyntheticAllocation && environment === "mainnet") return undefined;
     try {
       return await request("/v1/synthetic/" + market + "?view=trading", { signal }, environment) as Snapshot;
     }
