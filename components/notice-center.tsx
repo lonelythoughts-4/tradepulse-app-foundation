@@ -5,7 +5,10 @@ import { AccessibleDialog } from "./accessible-dialog";
 import { DeskLocalized } from "./desk-language";
 import { customerNotice, logDeskFailure } from "../lib/desk-api";
 
-export type WebNotice = { id: string; title: string; body: string; kind?: string; created_at?: number; read?: boolean };
+export type WebNotice = { id: string; title: string; body: string; kind?: string; created_at?: number };
+export type NoticeProjection = { notices: WebNotice[]; unread_count: number };
+
+const MAX_VISIBLE_NOTICES = 12;
 
 function normalizeNotices(items: WebNotice[]): WebNotice[] {
   return items.map((item) => ({
@@ -15,27 +18,61 @@ function normalizeNotices(items: WebNotice[]): WebNotice[] {
   }));
 }
 
-export function useNoticeCenter(scope: string, initial: WebNotice[], load: (signal?: AbortSignal) => Promise<WebNotice[]>, persistRead?: (id: string) => Promise<void>) {
+function normalizeProjection(value: NoticeProjection | WebNotice[]): NoticeProjection {
+  if (Array.isArray(value)) {
+    const notices = normalizeNotices(value).slice(0, MAX_VISIBLE_NOTICES);
+    return { notices, unread_count: notices.length };
+  }
+  const notices = normalizeNotices(Array.isArray(value?.notices) ? value.notices : []).slice(0, MAX_VISIBLE_NOTICES);
+  return {
+    notices,
+    unread_count: Math.max(0, Number(value?.unread_count ?? notices.length)),
+  };
+}
+
+function sortNotices(items: WebNotice[]): WebNotice[] {
+  return [...items].sort((left, right) => (
+    Number(right.created_at || 0) - Number(left.created_at || 0)
+    || right.id.localeCompare(left.id)
+  ));
+}
+
+export function useNoticeCenter(
+  scope: string,
+  initial: NoticeProjection,
+  load: (signal?: AbortSignal) => Promise<NoticeProjection>,
+  persistRead?: (ids: string[], markAll?: boolean) => Promise<void>,
+) {
   const [open, setOpen] = useState(false);
-  const [notices, setNotices] = useState<WebNotice[]>([]);
-  const [read, setRead] = useState<string[]>([]);
+  const [projection, setProjection] = useState<NoticeProjection>({ notices: [], unread_count: 0 });
+  const [selectedNotice, setSelectedNotice] = useState<WebNotice | null>(null);
   const loadRef = useRef(load);
   const initialRef = useRef(initial);
   const refreshRef = useRef<() => void>(() => {});
   const projectionRevisionRef = useRef(0);
+  const acknowledgedRef = useRef(new Set<string>());
+  const pendingRef = useRef(new Map<string, WebNotice>());
   loadRef.current = load;
   initialRef.current = initial;
+
+  const applyProjection = (value: NoticeProjection) => {
+    const next = normalizeProjection(value);
+    const acknowledged = acknowledgedRef.current;
+    const notices = next.notices.filter((item) => !acknowledged.has(item.id));
+    const acknowledgedFromResponse = next.notices.filter((item) => acknowledged.has(item.id)).length;
+    setProjection({
+      notices,
+      unread_count: Math.max(0, next.unread_count - acknowledgedFromResponse),
+    });
+  };
+
   useEffect(() => {
     projectionRevisionRef.current += 1;
     setOpen(false);
-    const scopedInitial = normalizeNotices(initialRef.current);
-    setNotices(scopedInitial);
-    let saved: string[] = [];
-    try {
-      const value: unknown = JSON.parse(localStorage.getItem(`tradepulse.notice-read:${scope}`) || "[]");
-      if (Array.isArray(value)) saved = value.filter((id): id is string => typeof id === "string");
-    } catch { /* Read state remains available for this session. */ }
-    setRead([...new Set([...saved, ...scopedInitial.filter((item) => item.read).map((item) => item.id)])]);
+    setSelectedNotice(null);
+    acknowledgedRef.current = new Set();
+    pendingRef.current = new Map();
+    applyProjection(initialRef.current);
     if (!scope) return;
     let cancelled = false;
     let inFlight = false;
@@ -47,75 +84,127 @@ export function useNoticeCenter(scope: string, initial: WebNotice[], load: (sign
       try {
         const next = await loadRef.current(controller.signal);
         if (cancelled || requestRevision !== projectionRevisionRef.current) return;
-        const normalized = normalizeNotices(next);
-        setNotices(normalized);
-        setRead((current) => [...new Set([...current, ...normalized.filter((item) => item.read).map((item) => item.id)])].slice(-500));
+        applyProjection(next);
       } catch (error) {
         if (!cancelled && !controller.signal.aborted) logDeskFailure("notifications.refresh", error);
       } finally { inFlight = false; }
     };
     refreshRef.current = () => { void refresh(); };
-    // The full dashboard response already contains the initial notices.
     return () => {
       cancelled = true;
       controller.abort();
       refreshRef.current = () => {};
     };
   }, [scope]);
+
   useEffect(() => {
     if (!scope) return;
     projectionRevisionRef.current += 1;
-    const next = normalizeNotices(initial);
-    setNotices(next);
-    setRead((current) => [...new Set([...current, ...next.filter((item) => item.read).map((item) => item.id)])].slice(-500));
+    applyProjection(initial);
   }, [initial, scope]);
+
+  const restoreNotice = (item: WebNotice) => {
+    acknowledgedRef.current.delete(item.id);
+    pendingRef.current.delete(item.id);
+    setProjection((current) => ({
+      notices: sortNotices([...current.notices, item]).slice(0, MAX_VISIBLE_NOTICES),
+      unread_count: current.unread_count + 1,
+    }));
+  };
+
+  const persistAcknowledgement = (ids: string[], markAll = false) => {
+    if (!persistRead || !ids.length) return;
+    void persistRead(ids, markAll).catch((error) => {
+      ids.forEach((id) => {
+        const item = pendingRef.current.get(id);
+        if (item) restoreNotice(item);
+      });
+      logDeskFailure("notifications.mark-read", error);
+    });
+  };
+
   const markRead = (id: string) => {
     if (!scope) return;
-    setRead((current) => {
-      if (current.includes(id)) return current;
-      const next = [...current, id].slice(-500);
-      try { localStorage.setItem(`tradepulse.notice-read:${scope}`, JSON.stringify(next)); }
-      catch { /* The current session can still show notices without browser storage. */ }
-      return next;
-    });
-    if (persistRead) void persistRead(id).catch((error) => logDeskFailure("notifications.mark-read", error));
+    const item = projection.notices.find((notice) => notice.id === id);
+    if (!item || acknowledgedRef.current.has(id)) return;
+    acknowledgedRef.current.add(id);
+    pendingRef.current.set(id, item);
+    setProjection((current) => ({
+      notices: current.notices.filter((notice) => notice.id !== id),
+      unread_count: Math.max(0, current.unread_count - 1),
+    }));
+    persistAcknowledgement([id]);
   };
+
+  const openDetail = (item: WebNotice) => {
+    setSelectedNotice(item);
+    markRead(item.id);
+  };
+
+  const markAllRead = () => {
+    if (!scope || !projection.notices.length) return;
+    const items = [...projection.notices];
+    const ids = items.map((item) => item.id);
+    ids.forEach((id, index) => {
+      acknowledgedRef.current.add(id);
+      pendingRef.current.set(id, items[index]);
+    });
+    setProjection((current) => ({ notices: [], unread_count: 0 }));
+    setSelectedNotice(null);
+    persistAcknowledgement(ids, true);
+  };
+
   const openNotices = () => {
     setOpen(true);
     refreshRef.current();
   };
-  return { open, setOpen, openNotices, notices,
-    read, markRead, unread: notices.filter((item) => !read.includes(item.id)).length };
+
+  return {
+    open,
+    setOpen,
+    openNotices,
+    notices: projection.notices,
+    unread: projection.unread_count,
+    markRead,
+    markAllRead,
+    openDetail,
+    selectedNotice,
+    closeDetail: () => setSelectedNotice(null),
+  };
 }
 
 export function NoticeCenter({ center, onPreferences }: {
   center: ReturnType<typeof useNoticeCenter>; onPreferences: () => void;
 }) {
   if (!center.open) return null;
-  const unreadNotices = center.notices.filter((item) => !center.read.includes(item.id));
-  // The drawer is an actionable inbox, not an activity archive. Once an item
-  // is read locally or acknowledged by the server, remove it from the active
-  // list so old settlements cannot crowd out current alerts.
-  const visibleNotices = center.notices.filter((item) => !center.read.includes(item.id)).slice(0, 12);
-  const markAllRead = () => center.notices.forEach((item) => center.markRead(item.id));
+  const visibleNotices = center.notices.slice(0, MAX_VISIBLE_NOTICES);
+  const stamp = (item: WebNotice) => item.created_at
+    ? new Date(item.created_at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    : "";
   return <DeskLocalized><AccessibleDialog className="notification-modal" label="Notifications" onClose={() => center.setOpen(false)}>
-    <div className="notification-dialog">
-      <div className="notification-heading">
-        <div><span className="eyebrow">Updates</span><h2>Notifications</h2><p>{unreadNotices.length ? `${unreadNotices.length} unread` : "You're all caught up"}</p></div>
-        {unreadNotices.length ? <button type="button" className="text-action notification-mark-all" onClick={markAllRead}>Mark all read</button> : null}
+    {center.selectedNotice ? <div className="notification-detail">
+      <button type="button" className="text-action notification-detail-back" onClick={center.closeDetail}>Back to updates</button>
+      <span className="eyebrow">UPDATE</span>
+      <h2>{center.selectedNotice.title}</h2>
+      <p>{center.selectedNotice.body}</p>
+      {stamp(center.selectedNotice) ? <small>{stamp(center.selectedNotice)}</small> : null}
+    </div> : <>
+      <div className="notification-dialog">
+        <div className="notification-heading">
+          <div><span className="eyebrow">Updates</span><h2>Notifications</h2><p>{center.unread ? `${center.unread} unread` : "You're all caught up"}</p></div>
+          {center.unread ? <button type="button" className="text-action notification-mark-all" onClick={center.markAllRead}>Mark all read</button> : null}
+        </div>
+        <div className="notification-list">
+          {visibleNotices.length ? visibleNotices.map((item) => (
+            <button type="button" className="notification-item" key={item.id} onClick={() => center.openDetail(item)}>
+              <span className={`notification-dot notification-dot-${item.kind || "info"}`} aria-hidden="true" />
+              <span className="notification-copy"><strong>{item.title}</strong><span className="notification-body">{item.body}</span><small>Open update{stamp(item) ? ` · ${stamp(item)}` : ""}</small></span>
+            </button>
+          )) : <p className="notification-empty">No recent notifications.</p>}
+        </div>
       </div>
-      <div className="notification-list">
-        {visibleNotices.length ? visibleNotices.map((item) => {
-          const isRead = center.read.includes(item.id);
-          const stamp = item.created_at ? new Date(item.created_at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-          return <button type="button" className={`notification-item ${isRead ? "is-read" : ""}`} key={item.id} onClick={() => center.markRead(item.id)}>
-          <span className={`notification-dot notification-dot-${item.kind || "info"}`} aria-hidden="true" />
-          <span className="notification-copy"><strong>{item.title}</strong><span className="notification-body">{item.body}</span><small>{isRead ? "Read" : "Mark as read"}{stamp ? ` · ${stamp}` : ""}</small></span>
-        </button>;
-        }) : <p className="notification-empty">No recent notifications.</p>}
-      </div>
-    </div>
-    <button type="button" className="ghost-action" onClick={onPreferences}>Telegram notification preferences</button>
+      <button type="button" className="ghost-action" onClick={onPreferences}>Telegram notification preferences</button>
+    </>}
     <button type="button" className="ghost-action" onClick={() => center.setOpen(false)}>Close</button>
   </AccessibleDialog></DeskLocalized>;
 }

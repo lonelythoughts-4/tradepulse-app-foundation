@@ -7,7 +7,11 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   const css = await readFile("app/globals.css", "utf8");
 
   assert.match(component, /className=\"notification-modal\"/);
-  assert.match(component, /center\.notices\.filter\(\(item\) => !center\.read\.includes\(item\.id\)\)/);
+  assert.match(component, /export type NoticeProjection/);
+  assert.match(component, /unread_count/);
+  assert.match(component, /markAllRead/);
+  assert.match(component, /notification-detail/);
+  assert.doesNotMatch(component, /localStorage\.getItem\(`tradepulse\.notice-read/);
   assert.match(component, /function normalizeNotices\(items: WebNotice\[\]\)/);
   assert.match(component, /customerNotice\(item\.title, "TradeMemo update"\)/);
   assert.match(component, /customerNotice\(item\.body, "Your account has a new update\."\)/);

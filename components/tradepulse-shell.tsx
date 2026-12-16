@@ -5,7 +5,7 @@ import { AccessibleDialog } from "./accessible-dialog";
 import { TelegramAuthPage } from "./auth-entry";
 import authEntryStyles from "./auth-entry.module.css";
 import { DeskLoading } from "./desk-loading";
-import { NoticeCenter, useNoticeCenter } from "./notice-center";
+import { NoticeCenter, useNoticeCenter, type NoticeProjection } from "./notice-center";
 import { createDeskStore, useDeskSelector, type DeskStore } from "../lib/desk-store";
 import type { DeskState } from "../lib/desk-types";
 import { DashboardWorkspace } from "./workspaces/dashboard-workspace";
@@ -4809,7 +4809,8 @@ export type LiveDashboard = {
     max_position_margin_usd?: number;
   } | null;
   popup_ttl_seconds: number;
-  notices: Array<{ id: string; kind: string; title: string; body: string }>;
+  notices: Array<{ id: string; kind: string; title: string; body: string; created_at?: number }>;
+  unread_count?: number;
   referral: { count: number; accrued_usd: number; bot_username: string };
   tier_config: Array<{ name: string; rate: number }>;
   referral_rates: number[];
@@ -7300,14 +7301,16 @@ function LiveTradePulse() {
       (signal) => performRequest(signal),
     );
   }, [updateDashboard, webEnvironment]);
-  const noticeCenter = useNoticeCenter(data ? `${data.user.id}:${webEnvironment}` : "", data?.notices || [], async (signal) => {
+  const noticeProjection: NoticeProjection = useMemo(() => data
+    ? { notices: data.notices || [], unread_count: Number(data.unread_count ?? data.notices?.length ?? 0) }
+    : { notices: [], unread_count: 0 }, [data?.notices, data?.unread_count]);
+  const noticeCenter = useNoticeCenter(data ? `${data.user.id}:${webEnvironment}` : "", noticeProjection, async (signal) => {
     // Notification refreshes must not replace the desk projection.
-    const result = await request("/v1/account/notices", { signal });
-    return result.notices || [];
-  }, async (id) => {
+    return await request<NoticeProjection>("/v1/account/notices", { signal });
+  }, async (ids, markAll = false) => {
     await request("/v1/account/notices", {
       method: "POST",
-      body: JSON.stringify({ event_id: id }),
+      body: JSON.stringify({ event_ids: ids, mark_all: markAll }),
     });
   });
   const load = async (targetEnvironment = webEnvironment): Promise<boolean> => {

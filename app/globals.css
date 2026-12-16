@@ -1167,6 +1167,11 @@ html[data-theme="light"] .synthetic-demo-panel .status-chip.running{color:var(--
 .notification-copy .notification-body{display:block;color:var(--tp-supporting-text);font:400 12px/1.55 var(--font-inter),sans-serif;overflow-wrap:anywhere;white-space:normal}
 .notification-copy small{color:var(--tp-accent);font:600 9px var(--font-jetbrains-mono),monospace;letter-spacing:.06em;text-transform:uppercase}
 .notification-empty{margin:0;padding:30px 12px;color:var(--tp-supporting-text);text-align:center;font-size:12px}
+.notification-detail{display:grid;gap:14px;min-width:0}
+.notification-detail-back{justify-self:start;min-height:36px;padding:7px 0;font-size:11px}
+.notification-detail h2{margin:0;font:600 22px/1.2 var(--font-space-grotesk),sans-serif;overflow-wrap:anywhere}
+.notification-detail p{margin:0;color:var(--tp-supporting-text);font:400 13px/1.6 var(--font-inter),sans-serif;overflow-wrap:anywhere;white-space:pre-wrap}
+.notification-detail small{color:var(--tp-accent);font:600 9px var(--font-jetbrains-mono),monospace;letter-spacing:.06em;text-transform:uppercase}
 @media(max-width:520px){.notification-heading{align-items:flex-start}.notification-heading h2{font-size:20px}.notification-item{padding:12px 10px}.notification-list{max-height:min(48vh,360px)}}
 .notification-modal{width:min(calc(100vw - 16px),520px);max-width:100%;min-width:0;padding:22px 18px 24px}
 .notification-dialog,.notification-heading,.notification-list,.notification-item,.notification-copy{min-width:0}
