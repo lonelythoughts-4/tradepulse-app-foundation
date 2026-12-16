@@ -11,6 +11,9 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   assert.match(component, /unread_count/);
   assert.match(component, /markAllRead/);
   assert.match(component, /notification-detail/);
+  assert.match(component, /const closeNotifications = \(\) => \{\s*center\.closeDetail\(\);\s*center\.setOpen\(false\);\s*\}/);
+  assert.match(component, /onClose=\{closeNotifications\}/);
+  assert.match(component, /onClick=\{closeNotifications\}/);
   assert.doesNotMatch(component, /localStorage\.getItem\(`tradepulse\.notice-read/);
   assert.match(component, /function normalizeNotices\(items: WebNotice\[\]\)/);
   assert.match(component, /customerNotice\(item\.title, "TradeMemo update"\)/);

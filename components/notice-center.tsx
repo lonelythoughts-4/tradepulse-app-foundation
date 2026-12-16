@@ -181,7 +181,11 @@ export function NoticeCenter({ center, onPreferences }: {
   const stamp = (item: WebNotice) => item.created_at
     ? new Date(item.created_at * 1000).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
     : "";
-  return <DeskLocalized><AccessibleDialog className="notification-modal" label="Notifications" onClose={() => center.setOpen(false)}>
+  const closeNotifications = () => {
+    center.closeDetail();
+    center.setOpen(false);
+  };
+  return <DeskLocalized><AccessibleDialog className="notification-modal" label="Notifications" onClose={closeNotifications}>
     {center.selectedNotice ? <div className="notification-detail">
       <button type="button" className="text-action notification-detail-back" onClick={center.closeDetail}>Back to updates</button>
       <span className="eyebrow">UPDATE</span>
@@ -205,6 +209,6 @@ export function NoticeCenter({ center, onPreferences }: {
       </div>
       <button type="button" className="ghost-action" onClick={onPreferences}>Telegram notification preferences</button>
     </>}
-    <button type="button" className="ghost-action" onClick={() => center.setOpen(false)}>Close</button>
+    <button type="button" className="ghost-action" onClick={closeNotifications}>Close</button>
   </AccessibleDialog></DeskLocalized>;
 }
