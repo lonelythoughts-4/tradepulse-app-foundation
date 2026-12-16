@@ -16,8 +16,8 @@ export const metadata: Metadata = {
   title: 'TradeMemo — AI trading, powered by Tesseract',
   description: 'Automated crypto strategies and a unified trading desk, powered by Tesseract.',
   icons: {
-    icon: [{ url: '/brand/tradepulse-cube-logo.png', type: 'image/png', sizes: '1312x1199' }],
-    apple: '/brand/tradepulse-cube-logo.png',
+    icon: [{ url: '/brand/tradepulse-favicon.png', type: 'image/png', sizes: '64x64' }],
+    apple: '/brand/tradepulse-apple-icon.png',
   },
 }
 
