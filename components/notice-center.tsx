@@ -11,11 +11,19 @@ export type NoticeProjection = { notices: WebNotice[]; unread_count: number };
 const MAX_VISIBLE_NOTICES = 12;
 
 function normalizeNotices(items: WebNotice[]): WebNotice[] {
-  return items.map((item) => ({
-    ...item,
-    title: customerNotice(item.title, "TradeMemo update"),
-    body: customerNotice(item.body, "Your account has a new update."),
-  }));
+  const unique = new Map<string, WebNotice>();
+  for (const item of items) {
+    const normalized = {
+      ...item,
+      title: customerNotice(item.title, "TradeMemo update"),
+      body: customerNotice(item.body, "Your account has a new update."),
+    };
+    const prior = unique.get(normalized.id);
+    if (!prior || Number(normalized.created_at || 0) >= Number(prior.created_at || 0)) {
+      unique.set(normalized.id, normalized);
+    }
+  }
+  return [...unique.values()];
 }
 
 function normalizeProjection(value: NoticeProjection | WebNotice[]): NoticeProjection {
@@ -53,11 +61,14 @@ export function useNoticeCenter(
   const projectionRevisionRef = useRef(0);
   const acknowledgedRef = useRef(new Set<string>());
   const pendingRef = useRef(new Map<string, WebNotice>());
+  const awaitingMarkAllRefreshRef = useRef(false);
   loadRef.current = load;
   initialRef.current = initial;
   persistReadRef.current = persistRead;
 
-  const applyProjection = (value: NoticeProjection) => {
+  const applyProjection = (value: NoticeProjection, authoritative = false) => {
+    if (awaitingMarkAllRefreshRef.current && !authoritative) return;
+    if (authoritative) awaitingMarkAllRefreshRef.current = false;
     const next = normalizeProjection(value);
     const acknowledged = acknowledgedRef.current;
     const notices = next.notices.filter((item) => !acknowledged.has(item.id));
@@ -74,6 +85,7 @@ export function useNoticeCenter(
     setSelectedNotice(null);
     acknowledgedRef.current = new Set();
     pendingRef.current = new Map();
+    awaitingMarkAllRefreshRef.current = false;
     applyProjection(initialRef.current);
     if (!scope) return;
     let cancelled = false;
@@ -91,7 +103,7 @@ export function useNoticeCenter(
       try {
         const next = await loadRef.current(controller.signal);
         if (cancelled || requestRevision !== projectionRevisionRef.current) return;
-        applyProjection(next);
+        applyProjection(next, true);
       } catch (error) {
         if (!cancelled && !controller.signal.aborted) logDeskFailure("notifications.refresh", error);
       } finally {
@@ -157,7 +169,9 @@ export function useNoticeCenter(
 
   const persistAcknowledgement = (ids: string[], markAll = false) => {
     if (!persistRead || !ids.length) return;
-    void persistRead(ids, markAll).catch((error) => {
+    void persistRead(ids, markAll).then(() => {
+      ids.forEach((id) => pendingRef.current.delete(id));
+    }).catch((error) => {
       ids.forEach((id) => {
         const item = pendingRef.current.get(id);
         if (item) restoreNotice(item);
@@ -185,7 +199,8 @@ export function useNoticeCenter(
   };
 
   const markAllRead = () => {
-    if (!scope || !projection.notices.length) return;
+    if (!scope || !projection.notices.length || !persistRead) return;
+    const previous = projection;
     const items = [...projection.notices];
     const ids = items.map((item) => item.id);
     ids.forEach((id, index) => {
@@ -194,7 +209,18 @@ export function useNoticeCenter(
     });
     setProjection((current) => ({ notices: [], unread_count: 0 }));
     setSelectedNotice(null);
-    persistAcknowledgement(ids, true);
+    awaitingMarkAllRefreshRef.current = true;
+    void persistRead(ids, true).then(() => {
+      pendingRef.current.clear();
+      refreshRef.current();
+    }).catch((error) => {
+      awaitingMarkAllRefreshRef.current = false;
+      ids.forEach((id) => acknowledgedRef.current.delete(id));
+      pendingRef.current.clear();
+      setProjection(previous);
+      logDeskFailure("notifications.mark-all-read", error);
+      refreshRef.current();
+    });
   };
 
   const openNotices = () => {
