@@ -11,6 +11,22 @@ export type MarketChartCandle = {
   timestamp?: number;
 };
 
+/**
+ * Keep a live feed as a price series.  This is intentionally separate from
+ * makeMarketCandles: Synthetic is a tick stream, not an OHLC interval chart.
+ */
+export function makeMarketPriceSeries(points: MarketChartPoint[]): MarketChartPoint[] {
+  return points
+    .filter((point) => Number.isFinite(Number(point.price)) && Number(point.price) > 0)
+    .map((point, index) => ({
+      price: Number(point.price),
+      timestamp: point.timestamp !== undefined && Number.isFinite(Number(point.timestamp))
+        ? Number(point.timestamp)
+        : index,
+    }))
+    .sort((left, right) => Number(left.timestamp) - Number(right.timestamp));
+}
+
 export function shouldShowMarketCloseTrace(candles: MarketChartCandle[], domain: number, plotHeight: number) {
   if (candles.length < 4 || !Number.isFinite(domain) || domain <= 0 || !Number.isFinite(plotHeight) || plotHeight <= 0) {
     return false;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatMarketChartTime } from "../../lib/market-chart-time";
-import { formatMarketPrice, makeMarketCandles, shouldShowMarketCloseTrace, type MarketChartPoint } from "../../lib/market-chart-series";
+import { formatMarketPrice, makeMarketCandles, makeMarketPriceSeries, shouldShowMarketCloseTrace, type MarketChartPoint } from "../../lib/market-chart-series";
 import { DeskLocalized } from "../desk-language";
 import { StateIcon } from "./shared-ui";
 
@@ -51,6 +51,7 @@ export function MarketChart({
   sourceLabel,
   emptyMessage = "Waiting for live market data",
   feedError,
+  chartType = "candles",
   accent = "#34d399",
 }: {
   points: MarketPoint[];
@@ -59,11 +60,12 @@ export function MarketChart({
   sourceLabel?: string;
   emptyMessage?: string;
   feedError?: string;
+  chartType?: "price" | "candles";
   accent?: string;
 }) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState(0);
-  const lastVerified = useRef<{ market: string; candles: MarketCandle[] } | null>(null);
+  const lastVerified = useRef<{ market: string; candles: MarketCandle[]; points: MarketPoint[] } | null>(null);
   const chartRef = useRef<HTMLDivElement>(null);
   const priceSvgRef = useRef<SVGSVGElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -111,17 +113,22 @@ export function MarketChart({
   const onPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
     if (pointers.current.has(event.pointerId)) clearGesture();
   };
-  const freshCandles = chartCandles(points, ohlcCandles);
-  if (freshCandles.length) lastVerified.current = { market, candles: freshCandles };
+  const isPriceSeries = chartType === "price";
+  const freshPoints = isPriceSeries ? makeMarketPriceSeries(points) : [];
+  const freshCandles = isPriceSeries ? [] : chartCandles(points, ohlcCandles);
+  if (freshPoints.length || freshCandles.length) lastVerified.current = { market, candles: freshCandles, points: freshPoints };
+  const retainedPoints = lastVerified.current?.market === market ? lastVerified.current.points : [];
   const retainedCandles = lastVerified.current?.market === market ? lastVerified.current.candles : [];
   // A temporary polling failure must not replace received market history with
   // an empty panel. The retained series is explicitly labelled as stale below.
+  const sourcePoints = freshPoints.length ? freshPoints : retainedPoints;
   const sourceCandles = freshCandles.length ? freshCandles : retainedCandles;
-  const isShowingLastVerified = !freshCandles.length && retainedCandles.length > 0;
-  const isWarming = freshCandles.length === 1;
-  const baseVisibleCount = Math.min(24, sourceCandles.length);
-  const visibleCount = Math.max(12, Math.min(sourceCandles.length, Math.round(baseVisibleCount / zoom)));
-  const maxOffset = Math.max(0, sourceCandles.length - visibleCount);
+  const sourceLength = isPriceSeries ? sourcePoints.length : sourceCandles.length;
+  const isShowingLastVerified = isPriceSeries ? !freshPoints.length && retainedPoints.length > 0 : !freshCandles.length && retainedCandles.length > 0;
+  const isWarming = sourceLength === 1;
+  const baseVisibleCount = Math.min(24, sourceLength);
+  const visibleCount = Math.max(12, Math.min(sourceLength, Math.round(baseVisibleCount / zoom)));
+  const maxOffset = Math.max(0, sourceLength - visibleCount);
   const pan = (direction: number) => setOffset((current) => Math.max(0, Math.min(maxOffset, current + direction * Math.max(1, Math.round(visibleCount / 5)))));
   const resetView = () => { setZoom(1); setOffset(0); };
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -136,12 +143,15 @@ export function MarketChart({
     else return;
     event.preventDefault();
   };
-  const cropEnd = sourceCandles.length - Math.min(offset, maxOffset);
+  const cropEnd = sourceLength - Math.min(offset, maxOffset);
   const candles = sourceCandles.slice(Math.max(0, cropEnd - visibleCount), cropEnd);
-  const hasCandles = candles.length > 0;
+  const visiblePoints = sourcePoints.slice(Math.max(0, cropEnd - visibleCount), cropEnd);
+  const chartValues = isPriceSeries ? visiblePoints.map((point) => Number(point.price)) : candles.map((candle) => candle.close);
+  const chartTimes = isPriceSeries ? visiblePoints.map((point) => point.timestamp) : candles.map((candle) => candle.timestamp);
+  const hasData = chartValues.length > 0;
   useEffect(() => {
     const chart = chartRef.current;
-    if (!chart || !hasCandles) return;
+    if (!chart || !hasData) return;
     const onWheel = (event: WheelEvent) => {
       if (!event.deltaY || (event.target instanceof Element && event.target.closest("button"))) return;
       event.preventDefault();
@@ -154,32 +164,35 @@ export function MarketChart({
       window.removeEventListener("blur", clearGesture);
       clearGesture();
     };
-  }, [hasCandles]);
+  }, [hasData]);
   useEffect(() => setOffset((current) => Math.min(current, maxOffset)), [maxOffset]);
-  if (!hasCandles) {
+  if (!hasData) {
     return <DeskLocalized><div className="market-chart market-chart-empty" role="status">{emptyMessage}</div></DeskLocalized>;
   }
-  const low = Math.min(...candles.map((candle) => candle.low));
-  const high = Math.max(...candles.map((candle) => candle.high));
+  const low = isPriceSeries ? Math.min(...chartValues) : Math.min(...candles.map((candle) => candle.low));
+  const high = isPriceSeries ? Math.max(...chartValues) : Math.max(...candles.map((candle) => candle.high));
   const range = Math.max(high - low, Math.abs(high || 1) * 0.0025, 0.000001);
   const paddedLow = low - range * 0.08;
   const paddedHigh = high + range * 0.08;
   const domain = paddedHigh - paddedLow;
   const chartWidth = 560;
   const chartHeight = 204;
-  const xStep = chartWidth / candles.length;
+  const xStep = chartWidth / chartValues.length;
   const bodyWidth = Math.max(2, Math.min(10, xStep * 0.62));
   const y = (value: number) => 10 + ((paddedHigh - value) / domain) * (chartHeight - 20);
-  const showCloseTrace = shouldShowMarketCloseTrace(candles, domain, chartHeight - 20);
+  const showCloseTrace = !isPriceSeries && shouldShowMarketCloseTrace(candles, domain, chartHeight - 20);
   const closeTrace = showCloseTrace
     ? candles.map((candle, index) => `${index ? "L" : "M"} ${index * xStep + xStep / 2} ${y(candle.close)}`).join(" ")
     : "";
   const priceLabels = Array.from({ length: 5 }, (_, index) => paddedHigh - (domain * index) / 4);
-  const rsi = rsiValues(candles.map((candle) => candle.close));
+  const priceTrace = isPriceSeries
+    ? visiblePoints.map((point, index) => `${index ? "L" : "M"} ${index * xStep + xStep / 2} ${y(Number(point.price))}`).join(" ")
+    : "";
+  const rsi = rsiValues(chartValues);
   const rsiPath = rsi
     .map((value, index) => `${index ? "L" : "M"} ${(index / Math.max(rsi.length - 1, 1)) * chartWidth} ${42 - (value / 100) * 34}`)
     .join(" ");
-  const visibleTimes = [0, Math.floor((candles.length - 1) / 2), candles.length - 1];
+  const visibleTimes = [0, Math.floor((chartValues.length - 1) / 2), chartValues.length - 1];
   const priceLabelPositions = priceLabels.map((label, index) => ({
     label,
     top: ((10 + ((chartHeight - 20) * index) / 4) / chartHeight) * 100,
@@ -195,7 +208,7 @@ export function MarketChart({
       className="market-chart"
       role="group"
       tabIndex={0}
-      aria-label={`${market} candlestick chart with RSI. Use plus or minus to zoom, left or right arrows to pan, Home for earliest, End for latest, and zero to reset. Mouse wheel, pinch, and drag are also available.`}
+      aria-label={`${market} ${isPriceSeries ? "price chart" : "candlestick chart"} with RSI. Use plus or minus to zoom, left or right arrows to pan, Home for earliest, End for latest, and zero to reset. Mouse wheel, pinch, and drag are also available.`}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -205,16 +218,17 @@ export function MarketChart({
       style={{ touchAction: "none" }}
     >
       <div className={`market-chart-status ${isShowingLastVerified || feedError ? "market-chart-status-stale" : ""}`} role="status">
-        {feedError ? "Updating market feed" : isShowingLastVerified ? `Showing last confirmed ${sourceLabel || "market"} candles` : isWarming ? `First ${sourceLabel || "live"} tick received · building candle` : `Showing ${sourceLabel || "market"} candles`}
+        {feedError ? "Updating market feed" : isShowingLastVerified ? `Showing last confirmed ${sourceLabel || "market"} prices` : isPriceSeries ? `Showing ${sourceLabel || "market"} prices` : isWarming ? `First ${sourceLabel || "live"} tick received · building candle` : `Showing ${sourceLabel || "market"} candles`}
       </div>
       <div className="market-chart-main" style={{ gridTemplateColumns: `minmax(0, 1fr) ${priceAxisWidth}px` }}>
-        <svg ref={priceSvgRef} viewBox="0 0 560 204" preserveAspectRatio="none" role="img" aria-label={`${market} price candles. Latest visible close ${formatMarketPrice(candles[candles.length - 1].close)}, low ${formatMarketPrice(low)}, high ${formatMarketPrice(high)}.`}>
+        <svg ref={priceSvgRef} viewBox="0 0 560 204" preserveAspectRatio="none" role="img" aria-label={`${market} ${isPriceSeries ? "price series" : "price candles"}. Latest visible ${isPriceSeries ? "price" : "close"} ${formatMarketPrice(chartValues[chartValues.length - 1])}, low ${formatMarketPrice(low)}, high ${formatMarketPrice(high)}.`}>
           {priceLabels.map((label, index) => {
             const lineY = 10 + ((chartHeight - 20) * index) / 4;
             return <g key={`${label}-${index}`}><path d={`M0 ${lineY}H560`} className="market-grid-line" /></g>;
           })}
           {Array.from({ length: 7 }, (_, index) => <path key={index} d={`M${(chartWidth * index) / 6} 0V204`} className="market-grid-line market-grid-vertical" />)}
-          {candles.map((candle, index) => {
+          {isPriceSeries && <path d={priceTrace} fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+          {!isPriceSeries && candles.map((candle, index) => {
             const center = index * xStep + xStep / 2;
             const rising = candle.close >= candle.open;
             const color = rising ? accent : "#f87171";
@@ -227,7 +241,7 @@ export function MarketChart({
                 : <rect x={center - bodyWidth / 2} y={top} width={bodyWidth} height={bodyHeight} fill={rising ? `${color}B3` : color} stroke={color} strokeWidth="0.8" />}
             </g>;
           })}
-          {closeTrace && <path d={closeTrace} fill="none" stroke="#aeb7ff" strokeWidth="1.5" opacity="0.85" />}
+          {!isPriceSeries && closeTrace && <path d={closeTrace} fill="none" stroke="#aeb7ff" strokeWidth="1.5" opacity="0.85" />}
         </svg>
         <div className="market-price-axis" aria-hidden="true">
           {priceLabelPositions.map(({ label, top }, index) => (
@@ -243,7 +257,7 @@ export function MarketChart({
         </svg>
       </div>
       <div className="market-time-axis">
-        {visibleTimes.map((index) => <span key={index}>{formatMarketChartTime(candles[index]?.timestamp, index, candles.length, candles[0]?.timestamp, candles.at(-1)?.timestamp)}</span>)}
+        {visibleTimes.map((index) => <span key={index}>{formatMarketChartTime(chartTimes[index], index, chartValues.length, chartTimes[0], chartTimes.at(-1))}</span>)}
       </div>
       <div className="filter-chips" role="group" aria-label="Chart view controls">
         <button type="button" onClick={() => setZoom((current) => clampZoom(current * 1.18))} disabled={zoom >= 8} aria-label="Zoom in chart" title="Zoom in (+)"><StateIcon name="plus" size={14} /></button>

@@ -1612,6 +1612,7 @@ export function BotsWorkspace({
                     ? "Updating Synthetic market feed."
                     : "Waiting for Synthetic market ticks."}
                     feedError={syntheticChartFeedError ? "Updating Synthetic market feed" : undefined}
+                chartType="price"
               />
               <SyntheticSettlementList
                 settlements={data.synthetic?.recent_settlements || []}

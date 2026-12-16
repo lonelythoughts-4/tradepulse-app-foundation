@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatMarketPrice, makeMarketCandles, shouldShowMarketCloseTrace } from "../lib/market-chart-series.ts";
+import { formatMarketPrice, makeMarketCandles, makeMarketPriceSeries, shouldShowMarketCloseTrace } from "../lib/market-chart-series.ts";
 
 test("market prices retain enough decimals to display micro-priced assets", () => {
   assert.equal(formatMarketPrice(0.0000000123), "0.0000000123");
@@ -19,6 +19,17 @@ test("market chart points without synthetic market IDs still produce candles", (
   assert.equal(candles[0].open, 0.0000012);
   assert.equal(candles.at(-1)?.close, 0.0000011);
   assert.equal(Math.max(...candles.map((candle) => candle.high)), 0.0000017);
+});
+
+test("synthetic chart keeps the live price series instead of aggregating candles", () => {
+  const series = makeMarketPriceSeries([
+    { timestamp: 120, price: 817.7161 },
+    { timestamp: 180, price: 817.8124 },
+    { timestamp: 240, price: 817.6408 },
+  ]);
+
+  assert.deepEqual(series.map((point) => point.price), [817.7161, 817.8124, 817.6408]);
+  assert.equal(series[1].timestamp, 180);
 });
 
 test("market charts add a close trace when most candle bodies render below one pixel", () => {
