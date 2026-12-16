@@ -228,9 +228,12 @@ export function NoticeCenter({ center, onPreferences }: {
     center.closeDetail();
     center.setOpen(false);
   };
+  const closeDetailOrNotifications = center.selectedNotice
+    ? center.closeDetail
+    : closeNotifications;
   return <DeskLocalized><AccessibleDialog className="notification-modal" label="Notifications" onClose={closeNotifications}>
     {center.selectedNotice ? <div className="notification-detail">
-      <button type="button" className="text-action notification-detail-back" onClick={center.closeDetail}>Back to updates</button>
+      <button type="button" className="text-action notification-detail-back" onClick={center.closeDetail}>Back to notifications</button>
       <span className="eyebrow">UPDATE</span>
       <h2>{center.selectedNotice.title}</h2>
       <p>{center.selectedNotice.body}</p>
@@ -243,15 +246,15 @@ export function NoticeCenter({ center, onPreferences }: {
         </div>
         <div className="notification-list">
           {visibleNotices.length ? visibleNotices.map((item) => (
-            <button type="button" className="notification-item" key={item.id} onClick={() => center.openDetail(item)}>
+            <button type="button" className="notification-item" key={item.id} onClick={() => center.openDetail(item)} aria-label={`Open ${item.title}`}>
               <span className={`notification-dot notification-dot-${item.kind || "info"}`} aria-hidden="true" />
-              <span className="notification-copy"><strong>{item.title}</strong><span className="notification-body">{item.body}</span><small>Open update{stamp(item) ? ` · ${stamp(item)}` : ""}</small></span>
+              <span className="notification-copy"><strong>{item.title}</strong><small>Open update{stamp(item) ? ` · ${stamp(item)}` : ""}</small></span>
             </button>
           )) : <p className="notification-empty">No recent notifications.</p>}
         </div>
       </div>
       <button type="button" className="ghost-action" onClick={onPreferences}>Telegram notification preferences</button>
     </>}
-    <button type="button" className="ghost-action" onClick={closeNotifications}>Close</button>
+    <button type="button" className="ghost-action" onClick={closeDetailOrNotifications}>{center.selectedNotice ? "Back to notifications" : "Close"}</button>
   </AccessibleDialog></DeskLocalized>;
 }

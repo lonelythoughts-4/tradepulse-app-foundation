@@ -12,6 +12,10 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   assert.match(component, /markAllRead/);
   assert.match(component, /notification-detail/);
   assert.match(component, /const closeNotifications = \(\) => \{\s*center\.closeDetail\(\);\s*center\.setOpen\(false\);\s*\}/);
+  assert.match(component, /const closeDetailOrNotifications = center\.selectedNotice/);
+  assert.match(component, /Back to notifications/);
+  assert.match(component, /aria-label=\{`Open \$\{item\.title\}`\}/);
+  assert.doesNotMatch(component, /notification-body.*item\.body/);
   assert.match(component, /onClose=\{closeNotifications\}/);
   assert.match(component, /onClick=\{closeNotifications\}/);
   assert.match(component, /legacy-read-state/);
@@ -30,8 +34,8 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   assert.match(css, /\.notification-copy strong\s*\{[^}]*display:\s*block/);
   assert.match(css, /\.notification-copy \.notification-body\s*\{[^}]*overflow-wrap:\s*anywhere/);
   assert.match(css, /\.notification-copy \.notification-body\s*\{[^}]*-webkit-line-clamp:\s*3/);
-  assert.match(css, /\.notification-list>\.notification-item\s*\{[^}]*min-height:\s*78px/);
-  assert.match(css, /\.notification-list>\.notification-item \.notification-body\s*\{[^}]*display:\s*block/);
+  assert.match(css, /\.notification-list>\.notification-item\s*\{[^}]*min-height:\s*58px/);
+  assert.match(css, /\.notification-list>\.notification-item \.notification-copy small\s*\{[^}]*margin-top:\s*0/);
   assert.match(css, /\.notification-list\s*\{[^}]*scrollbar-gutter:\s*stable/);
   assert.match(css, /\.flashback-history-list\s*\{[^}]*max-height:min\(52vh,360px\)/);
   assert.match(css, /\.flashback-history-list\s*\{[^}]*overflow-y:auto/);
