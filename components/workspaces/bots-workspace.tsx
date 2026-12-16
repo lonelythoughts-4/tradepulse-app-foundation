@@ -1631,7 +1631,7 @@ export function BotsWorkspace({
                   </span>
                 </div>
               </div>
-              <p>Active bots follow the same shared daily opportunities, route, and execution timestamps. Allocation remains reserved as bot capital; settled net results update your TradeMemo wallet and bot balance. Profit handling controls where gains go after fees. Trading fees, MEV protection, slippage, and gas are estimates.</p>
+              <p>Your allocation stays reserved while the strategy scans and settles cross-venue opportunities. Net results update your wallet and bot balance after fees.</p>
               <div className="arbitrage-agent-strip" aria-label="Sub-agent activity">
                 {arbitrageAgents.map((agent) => (
                   <div className="arbitrage-agent" key={agent.name}>
