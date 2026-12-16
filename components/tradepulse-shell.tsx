@@ -7520,6 +7520,58 @@ function LiveTradePulse() {
     };
   }, [data?.user.id, isDocumentVisible, tab, webEnvironment]);
   useEffect(() => {
+    if (
+      tab !== "Dashboard"
+      || !data
+      || !isDocumentVisible
+      || document.visibilityState !== "visible"
+    ) return;
+    let active = true;
+    let inFlight = false;
+    const controller = new AbortController();
+    const refresh = () => {
+      if (!active || inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
+      request<Partial<LiveDashboard>>("/v1/dashboard/live", { signal: controller.signal })
+        .then((live) => {
+          if (!active) return;
+          updateDashboard((current) => {
+            if (!current) return current;
+            const nextMemecoin = live.memecoin
+              ? {
+                  ...current.memecoin,
+                  ...live.memecoin,
+                  pnl_summary: live.memecoin.pnl_summary ?? current.memecoin?.pnl_summary,
+                  recent_settlements: live.memecoin.recent_settlements?.length
+                    ? live.memecoin.recent_settlements
+                    : current.memecoin?.recent_settlements,
+                }
+              : current.memecoin;
+            return {
+              ...current,
+              wallet: live.wallet || current.wallet,
+              bots: live.bots?.length ? live.bots : current.bots,
+              ledger: live.ledger?.length ? live.ledger : current.ledger,
+              memecoin: nextMemecoin,
+            };
+          });
+        })
+        .catch(() => {
+          // The dashboard keeps its last verified projection during a refresh miss.
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 15_000);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [data?.user.id, isDocumentVisible, tab, updateDashboard, webEnvironment]);
+  useEffect(() => {
     if (!telegramIdentityPending) return;
     const timer = window.setInterval(() => {
       if (!telegramInitData()) return;

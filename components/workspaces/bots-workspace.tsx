@@ -399,7 +399,6 @@ export function BotsWorkspace({
   }, [initialBotId, initialView]);
   const displayBots = data.bots
     .filter((bot) => !bot.demo_trial && !bot.demo_credit_only && !closedBotIds.includes(bot.id))
-    .filter((bot) => bot.product !== "arbitrage" || data.user.is_admin)
     .map((bot) => ({
       ...bot,
       state: stateOverrides[bot.id] ?? bot.state,
@@ -559,7 +558,7 @@ export function BotsWorkspace({
       if (snapshot) onActionResult("/v1/arbitrage/snapshot", {}, { ...snapshot });
     },
     15_000,
-    Boolean(!flashbackOnly && view === "detail" && data.user.is_admin && selected?.product === "arbitrage"),
+    Boolean(!flashbackOnly && view === "detail" && selected?.product === "arbitrage"),
     `arbitrage:${selected?.id || ""}`,
     (error) => {
       logDeskFailure("bots.arbitrage-snapshot", error);
@@ -1177,9 +1176,7 @@ export function BotsWorkspace({
           <span className="eyebrow">NEW AUTOMATION</span>
           <h2>Choose a product</h2>
           <p>
-            {data.user.is_admin
-              ? "Each account can operate one bot per strategy. Cross-Venue Arbitrage is visible only to administrators and uses observational live spreads."
-              : "Each account can operate one Memecoin bot and one Synthetic Indices bot at the same time."}
+            "Each account can operate one bot per strategy."
           </p>
         </div>
         <div className="product-grid">
@@ -1195,7 +1192,7 @@ export function BotsWorkspace({
             selected={product === "synthetic"}
             onClick={() => setProduct("synthetic")}
           />
-          {data.user.is_admin && <BotProductCard
+          <BotProductCard
             name="Cross-Venue Arbitrage"
             description="CEX–DEX spread scanner · 1:1 cycles"
             selected={product === "arbitrage"}
@@ -1204,7 +1201,7 @@ export function BotsWorkspace({
               setInitialCompoundPercent(0);
               setArbitrageDisclosureAcknowledged(false);
             }}
-          />}
+          />
         </div>
         <div className="amount-input">
           <span>$</span>
@@ -1620,7 +1617,7 @@ export function BotsWorkspace({
               />
             </GradientPanel>
           )}
-          {selected.product === "arbitrage" && data.user.is_admin && (
+          {selected.product === "arbitrage" && (
             <GradientPanel className="compound-panel">
               <div className="synthetic-bot-chart-heading">
                 <div className="synthetic-bot-chart-title-region">
@@ -1961,7 +1958,7 @@ export function BotsWorkspace({
     );
   }
   const deployedCapital = displayBots.reduce((sum, bot) => sum + bot.capital_usd, 0);
-  const maxBotSlots = data.user.is_admin ? 3 : 2;
+  const maxBotSlots = 3;
   return (
     <DeskLocalized>
     <div className="bots-screen">
