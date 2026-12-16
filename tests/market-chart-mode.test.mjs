@@ -13,6 +13,8 @@ test("Synthetic charts request the live price series", () => {
   assert.match(botSource, /feedError=\{syntheticChartFeedError \? "Updating Synthetic market feed" : undefined\}\s+chartType="price"/);
   assert.match(shellSource, /chartType === "price"/);
   assert.match(shellSource, /isPriceSeries && pricePoints\.length > 1 && <path d=\{priceTrace\}/);
+  assert.match(shellSource, /chartType=\{isMemecoin \? "candles" : "price"\}/);
+  assert.match(syntheticSource, /\/v1\/synthetic\/stream\?market=" \+ market \+ "&include_history=1/);
 });
 
 test("Synthetic history and web notices continue refreshing without opening a trade", () => {

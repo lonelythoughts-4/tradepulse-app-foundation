@@ -8340,6 +8340,7 @@ function LiveTradePulse() {
                       ? chart.feedError ? "Updating market feed." : "Waiting for the first Memecoin market tick."
                       : undefined}
                     feedError={isMemecoin ? chart.feedError : undefined}
+                    chartType={isMemecoin ? "candles" : "price"}
                     accent={isMemecoin ? "#60a5fa" : "#34d399"}
                   />
                   <div className="activity-row">
