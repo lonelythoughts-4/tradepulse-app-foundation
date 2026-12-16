@@ -227,7 +227,8 @@ export function MarketChart({
             return <g key={`${label}-${index}`}><path d={`M0 ${lineY}H560`} className="market-grid-line" /></g>;
           })}
           {Array.from({ length: 7 }, (_, index) => <path key={index} d={`M${(chartWidth * index) / 6} 0V204`} className="market-grid-line market-grid-vertical" />)}
-          {isPriceSeries && <path d={priceTrace} fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+          {isPriceSeries && visiblePoints.length === 1 && <path d={`M0 ${y(Number(visiblePoints[0].price))}H${chartWidth}`} stroke={accent} strokeWidth="1.35" strokeDasharray="4 4" opacity="0.9" />}
+          {isPriceSeries && visiblePoints.length > 1 && <path d={priceTrace} fill="none" stroke={accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
           {!isPriceSeries && candles.map((candle, index) => {
             const center = index * xStep + xStep / 2;
             const rising = candle.close >= candle.open;
