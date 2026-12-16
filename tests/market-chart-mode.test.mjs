@@ -7,6 +7,7 @@ const syntheticSource = await readFile(new URL("../components/workspaces/synthet
 const botSource = await readFile(new URL("../components/workspaces/bots-workspace.tsx", import.meta.url), "utf8");
 const noticeSource = await readFile(new URL("../components/notice-center.tsx", import.meta.url), "utf8");
 const accountSource = await readFile(new URL("../components/workspaces/account-workspace.tsx", import.meta.url), "utf8");
+const dashboardWorkspaceSource = await readFile(new URL("../components/workspaces/dashboard-workspace.tsx", import.meta.url), "utf8");
 
 test("Synthetic charts request the live price series", () => {
   assert.match(syntheticSource, /<MarketChartView points=\{points\} market=\{market\} chartType="price" \/>/);
@@ -25,4 +26,9 @@ test("Synthetic history and web notices continue refreshing without opening a tr
 
 test("check-in card keeps the customer copy concise", () => {
   assert.doesNotMatch(accountSource, /The amount stays hidden until you claim|Never withdrawable/);
+});
+
+test("dashboard details refresh immediately after snapshot hydration", () => {
+  assert.match(dashboardWorkspaceSource, /The shell may hydrate this workspace from the fast local snapshot/);
+  assert.match(dashboardWorkspaceSource, /"Dashboard",\s*true,\s*\);/);
 });

@@ -23,7 +23,10 @@ export function DashboardWorkspace<T>({ store, poll, onPollError, ...dashboardPr
   const dashboard = useDeskSelector(store, dashboardSelector) as T | null;
   const pollRevision = useRef(-1);
 
-  // The shell owns the first fetch; avoid repeating the full projection on mount.
+  // The shell may hydrate this workspace from the fast local snapshot. Start
+  // the authoritative detail read immediately so P&L and activity do not
+  // remain placeholders until the 30-second background interval. The request
+  // cache deduplicates this with any shell refresh already in flight.
   useResourcePoller(
     async (_token, signal) => {
       pollRevision.current = store.getState().revisions.dashboard ?? -1;
@@ -35,7 +38,7 @@ export function DashboardWorkspace<T>({ store, poll, onPollError, ...dashboardPr
     "dashboard",
     onPollError,
     "Dashboard",
-    false,
+    true,
   );
 
   return dashboard ? <Dashboard {...dashboardProps} /> : null;
