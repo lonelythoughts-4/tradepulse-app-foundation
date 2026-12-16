@@ -48,12 +48,14 @@ export function useNoticeCenter(
   const [selectedNotice, setSelectedNotice] = useState<WebNotice | null>(null);
   const loadRef = useRef(load);
   const initialRef = useRef(initial);
+  const persistReadRef = useRef(persistRead);
   const refreshRef = useRef<() => void>(() => {});
   const projectionRevisionRef = useRef(0);
   const acknowledgedRef = useRef(new Set<string>());
   const pendingRef = useRef(new Map<string, WebNotice>());
   loadRef.current = load;
   initialRef.current = initial;
+  persistReadRef.current = persistRead;
 
   const applyProjection = (value: NoticeProjection) => {
     const next = normalizeProjection(value);
@@ -76,9 +78,14 @@ export function useNoticeCenter(
     if (!scope) return;
     let cancelled = false;
     let inFlight = false;
+    let refreshQueued = false;
     const controller = new AbortController();
     const refresh = async () => {
-      if (cancelled || inFlight || document.visibilityState !== "visible") return;
+      if (cancelled || document.visibilityState !== "visible") return;
+      if (inFlight) {
+        refreshQueued = true;
+        return;
+      }
       inFlight = true;
       const requestRevision = projectionRevisionRef.current;
       try {
@@ -87,9 +94,38 @@ export function useNoticeCenter(
         applyProjection(next);
       } catch (error) {
         if (!cancelled && !controller.signal.aborted) logDeskFailure("notifications.refresh", error);
-      } finally { inFlight = false; }
+      } finally {
+        inFlight = false;
+        if (refreshQueued && !cancelled) {
+          refreshQueued = false;
+          void refresh();
+        }
+      }
     };
     refreshRef.current = () => { void refresh(); };
+    // Import the former browser-only acknowledgements once. They are not used
+    // to hide anything locally; the server confirms them, then becomes the
+    // only read-state authority for every later projection.
+    const migrateLegacyReadState = async () => {
+      if (typeof window === "undefined" || !persistReadRef.current) return;
+      const storageKey = `tradepulse.notice-read:${scope}`;
+      let legacyIds: string[] = [];
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(storageKey) || "[]");
+        if (Array.isArray(saved)) legacyIds = [...new Set(saved.filter((id): id is string => typeof id === "string" && id.trim()))];
+      } catch { return; }
+      if (!legacyIds.length) return;
+      try {
+        for (let index = 0; index < legacyIds.length; index += 50) {
+          await persistReadRef.current(legacyIds.slice(index, index + 50));
+        }
+        window.localStorage.removeItem(storageKey);
+        if (!cancelled) refreshRef.current();
+      } catch (error) {
+        logDeskFailure("notifications.legacy-read-state-migration", error);
+      }
+    };
+    void migrateLegacyReadState();
     return () => {
       cancelled = true;
       controller.abort();

@@ -14,7 +14,10 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   assert.match(component, /const closeNotifications = \(\) => \{\s*center\.closeDetail\(\);\s*center\.setOpen\(false\);\s*\}/);
   assert.match(component, /onClose=\{closeNotifications\}/);
   assert.match(component, /onClick=\{closeNotifications\}/);
-  assert.doesNotMatch(component, /localStorage\.getItem\(`tradepulse\.notice-read/);
+  assert.match(component, /legacy-read-state/);
+  assert.match(component, /const storageKey = `tradepulse\.notice-read:\$\{scope\}`/);
+  assert.match(component, /localStorage\.getItem\(storageKey\)/);
+  assert.match(component, /localStorage\.removeItem\(storageKey\)/);
   assert.match(component, /function normalizeNotices\(items: WebNotice\[\]\)/);
   assert.match(component, /customerNotice\(item\.title, "TradeMemo update"\)/);
   assert.match(component, /customerNotice\(item\.body, "Your account has a new update\."\)/);
@@ -27,6 +30,8 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   assert.match(css, /\.notification-copy strong\s*\{[^}]*display:\s*block/);
   assert.match(css, /\.notification-copy \.notification-body\s*\{[^}]*overflow-wrap:\s*anywhere/);
   assert.match(css, /\.notification-copy \.notification-body\s*\{[^}]*-webkit-line-clamp:\s*3/);
+  assert.match(css, /\.notification-list>\.notification-item\s*\{[^}]*min-height:\s*78px/);
+  assert.match(css, /\.notification-list>\.notification-item \.notification-body\s*\{[^}]*display:\s*block/);
   assert.match(css, /\.notification-list\s*\{[^}]*scrollbar-gutter:\s*stable/);
   assert.match(css, /\.flashback-history-list\s*\{[^}]*max-height:min\(52vh,360px\)/);
   assert.match(css, /\.flashback-history-list\s*\{[^}]*overflow-y:auto/);
