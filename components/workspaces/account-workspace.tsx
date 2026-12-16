@@ -261,25 +261,45 @@ export function AccountWorkspace({
         </button>
       </GradientPanel>
       {isAdmin && (
-        <GradientPanel className="account-checkin-card daily-checkin-card">
+        <GradientPanel className={`account-checkin-card daily-checkin-card${dailyCheckin?.claimed ? " is-claimed" : ""}`}>
           <div className="daily-checkin-topline">
-            <img src="/icons/check-in-gift.svg" alt="" width="58" height="58" />
-            <div>
-              <span className="eyebrow">DAILY CHECK-IN</span>
-              <h2>Claim today’s reward</h2>
-              <p>Claim once each UTC day. Today’s reward stays hidden until you claim.</p>
+            <div className="daily-checkin-art" aria-hidden="true">
+              <img className="daily-checkin-gift" src="/icons/check-in-gift.svg" alt="" width="64" height="64" />
+              <img className="daily-checkin-calendar" src="/icons/check-in-calendar.svg" alt="" width="28" height="28" />
+            </div>
+            <div className="daily-checkin-heading">
+              <div className="daily-checkin-heading-row">
+                <h2>Daily check-in</h2>
+                <span className={`daily-checkin-state${dailyCheckin?.claimed ? " is-claimed" : ""}`}>
+                  {dailyCheckin?.claimed ? "Claimed" : "Ready"}
+                </span>
+              </div>
+              <p>Reveal one reward per UTC day. The amount stays hidden until you claim.</p>
             </div>
           </div>
-          <div className="admin-row">
-            <div>
-              <strong>Streak</strong>
-              <small className="mono">{dailyCheckin?.streak ?? 0} days</small>
+          <div className="daily-checkin-divider" />
+          <div className="daily-checkin-action-row">
+            <div className="daily-checkin-streak">
+              <div className="daily-checkin-streak-heading">
+                <span>Streak</span>
+                <strong>{dailyCheckin?.streak ?? 0} days</strong>
+              </div>
+              <div className="daily-checkin-steps" role="img" aria-label={`${dailyCheckin?.streak ?? 0} day check-in streak`}>
+                {Array.from({ length: 7 }, (_, index) => (
+                  <span
+                    key={index}
+                    className={`daily-checkin-step${index < Math.min(7, Math.max(0, dailyCheckin?.streak ?? 0)) ? " is-complete" : ""}`}
+                  />
+                ))}
+              </div>
             </div>
             <button
-              className="primary-action"
+              className="primary-action daily-checkin-button"
               type="button"
               disabled={!dailyCheckin || dailyCheckin.claimed || dailyCheckinPending}
               aria-busy={dailyCheckinPending}
+              aria-label={dailyCheckinPending ? "Revealing..." : dailyCheckin?.claimed ? "Claimed today" : "Reveal reward"}
+              data-claimed={dailyCheckin?.claimed ? "true" : "false"}
               onClick={() => {
                 if (dailyCheckinPending || dailyCheckin?.claimed) return;
                 setDailyCheckinPending(true);
@@ -295,8 +315,8 @@ export function AccountWorkspace({
                         claim: next.claim,
                       } : current);
                       setDailyCheckinFeedback(next.claim.cash_credited
-                        ? `Added ${money(next.claim.cash_usd)} in trading credit.`
-                        : `${money(next.claim.cash_usd)} is ready after your first deposit today.`);
+                        ? `Added ${money(next.claim.cash_usd)} to today's trading credit.`
+                        : `${money(next.claim.cash_usd)} is held until your first deposit.`);
                     }
                     if (next.already_claimed) setDailyCheckinFeedback("Today’s reward has already been claimed.");
                   })
@@ -304,20 +324,35 @@ export function AccountWorkspace({
                   .finally(() => setDailyCheckinPending(false));
               }}
             >
-              {dailyCheckinPending ? "Claiming…" : dailyCheckin?.claimed ? "Claimed today" : "Reveal and claim"}
+              {dailyCheckinPending ? "Revealing..." : dailyCheckin?.claimed ? "Claimed today" : "Reveal reward"}
             </button>
           </div>
-          {dailyCheckinFeedback && <p className="daily-checkin-feedback" role="status" aria-live="polite">{dailyCheckinFeedback}</p>}
-          {dailyCheckin?.claim?.boost_product && dailyCheckin.claim.boost_status === "applied" && (
-            <p className="daily-checkin-feedback" role="status">
-              {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} · +{dailyCheckin.claim.boost_percent}% today
-            </p>
+          {dailyCheckin?.claimed && dailyCheckin.claim && (
+            <div className="daily-checkin-result" role="status" aria-live="polite">
+              <img src="/icons/check-in-trophy.svg" alt="" width="48" height="48" />
+              <div>
+                <strong>{dailyCheckin.claim.cash_credited ? "Reward added" : "Reward held"}</strong>
+                <p>{dailyCheckinFeedback || (dailyCheckin.claim.cash_credited
+                  ? `Added ${money(dailyCheckin.claim.cash_usd)} to today's trading credit.`
+                  : `${money(dailyCheckin.claim.cash_usd)} is held until your first deposit.`)}</p>
+                {dailyCheckin.claim.boost_product && dailyCheckin.claim.boost_status === "applied" && (
+                  <span className="daily-checkin-boost">
+                    {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} · +{dailyCheckin.claim.boost_percent}% today
+                  </span>
+                )}
+                {dailyCheckin.claim.boost_product && dailyCheckin.claim.boost_status === "pending" && !dailyCheckin.claim.target_bot_id && (
+                  <span className="daily-checkin-boost">
+                    Fund {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} before midnight UTC to apply today's boost.
+                  </span>
+                )}
+              </div>
+            </div>
           )}
-          {dailyCheckin?.claim?.boost_product && dailyCheckin.claim.boost_status === "pending" && !dailyCheckin.claim.target_bot_id && (
-            <p className="daily-checkin-feedback" role="status">
-              Fund {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} before midnight UTC to apply today’s boost.
-            </p>
-          )}
+          <div className="daily-checkin-note" aria-label="Reward rules">
+            <span>Trading credit only</span>
+            <span>Expires at midnight UTC</span>
+            <span>Never withdrawable</span>
+          </div>
         </GradientPanel>
       )}
       <div className="account-actions">
