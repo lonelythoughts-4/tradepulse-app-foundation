@@ -6,6 +6,7 @@ import { AccessibleDialog } from "../accessible-dialog";
 import { DeskLocalized } from "../desk-language";
 import { ActionFeedback } from "../ui/action-feedback";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
+import { CUSTOMER_BOT_SLOT_LIMIT } from "../../lib/bot-limits";
 import { formatCustomerState } from "../../lib/activity-presentation";
 import { flashbackSettlementPresentation } from "../../lib/financial-flow-reconciliation";
 import { customerNotice, customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
@@ -1956,7 +1957,7 @@ export function BotsWorkspace({
     );
   }
   const deployedCapital = displayBots.reduce((sum, bot) => sum + bot.capital_usd, 0);
-  const maxBotSlots = 3;
+  const maxBotSlots = CUSTOMER_BOT_SLOT_LIMIT;
   return (
     <DeskLocalized>
     <div className="bots-screen">

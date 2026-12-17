@@ -265,9 +265,13 @@ test("shows realized product P&L on dashboard bot cards and retains workspace de
   );
 });
 
-test("dashboard identifies Arbitrage bots and counts the admin-only slot", async () => {
+test("dashboard and bot fleet share the customer bot slot limit", async () => {
   const shell = await readFile(
     new URL("../components/tradepulse-shell.tsx", import.meta.url),
+    "utf8",
+  );
+  const bots = await readFile(
+    new URL("../components/workspaces/bots-workspace.tsx", import.meta.url),
     "utf8",
   );
   const statStart = shell.indexOf("function StatChips");
@@ -279,9 +283,10 @@ test("dashboard identifies Arbitrage bots and counts the admin-only slot", async
 
   assert.ok(statStart >= 0 && statEnd > statStart);
   assert.ok(mappingStart >= 0 && mappingEnd > mappingStart);
-  assert.match(statChips, /slotLimit = 2/);
+  assert.match(statChips, /slotLimit = CUSTOMER_BOT_SLOT_LIMIT/);
   assert.match(statChips, /String\(slotLimit\)\.padStart\(2, "0"\)/);
-  assert.match(shell, /slotLimit=\{model\?\.isAdmin \? 3 : 2\}/);
+  assert.match(shell, /slotLimit=\{CUSTOMER_BOT_SLOT_LIMIT\}/);
+  assert.match(bots, /const maxBotSlots = CUSTOMER_BOT_SLOT_LIMIT/);
   assert.match(botMapping, /bot\.product === "arbitrage"\s*\?\s*"Cross-Venue Arbitrage"/);
   assert.match(
     botMapping,

@@ -28,6 +28,7 @@ import { reconcileSyntheticTicks, type SyntheticTick } from "../lib/synthetic-ti
 import { formatMarketChartTime } from "../lib/market-chart-time";
 import { formatMarketPrice, makeMarketCandles, makeMarketPriceSeries, shouldShowMarketCloseTrace, type MarketChartCandle, type MarketChartPoint } from "../lib/market-chart-series";
 import { memecoinMarketDisplayName } from "../lib/market-display";
+import { CUSTOMER_BOT_SLOT_LIMIT } from "../lib/bot-limits";
 import {
   shouldApplyEnvironmentProjection,
   shouldResetEnvironmentForAccess,
@@ -1193,7 +1194,7 @@ function StatChips({
   fleet = bots,
   tier = "Pro",
   alerts = 3,
-  slotLimit = 2,
+  slotLimit = CUSTOMER_BOT_SLOT_LIMIT,
 }: {
   fleet?: Bot[];
   tier?: string;
@@ -2766,7 +2767,7 @@ export function Dashboard({
         fleet={bots}
         tier={model?.tier}
         alerts={model?.alerts}
-        slotLimit={model?.isAdmin ? 3 : 2}
+        slotLimit={CUSTOMER_BOT_SLOT_LIMIT}
       />
       <section className="bots-section reveal-card">
         <div className="section-heading">
