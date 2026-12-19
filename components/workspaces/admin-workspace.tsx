@@ -2624,7 +2624,7 @@ export function AdminWorkspace({
         <GradientPanel className="admin-table">
           <span className="eyebrow">GAME ROLL</span>
           <h2>Daily target</h2>
-          <p>Sets the normal target for bot allocations of $35 or more. Smaller allocations keep their existing 2–4% roll.</p>
+          <p>Sets the normal target for $35+ allocations across Synthetic, Memecoin, and Arbitrage. Smaller allocations keep their existing 2–4% roll.</p>
           <div className="admin-row">
             <div>
               <strong>Active target</strong>
