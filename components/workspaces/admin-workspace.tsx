@@ -165,6 +165,13 @@ type FundingActivityCursor = {
   id: string;
 };
 
+type DailyRollTargetSettings = {
+  target_percent: number;
+  allocation_threshold_usd: number;
+  min_percent: number;
+  max_percent: number;
+};
+
 function autouserScheduleLabel(item: AutouserScheduleItem) {
   const labels: Record<string, string> = {
     deposit: "Simulated Testnet deposit",
@@ -356,6 +363,8 @@ export function AdminWorkspace({
   const [syntheticAutoRejectionsPending, setSyntheticAutoRejectionsPending] = useState(false);
   const [memecoinConfig, setMemecoinConfig] = useState<Record<string, string>>({});
   const [memecoinMetrics, setMemecoinMetrics] = useState<Record<string, number | boolean>>({});
+  const [dailyRollTarget, setDailyRollTarget] = useState<DailyRollTargetSettings | null>(null);
+  const [dailyRollTargetDraft, setDailyRollTargetDraft] = useState("2");
   const [pendingAdminActions, setPendingAdminActions] = useState<Record<string, boolean>>({});
   const [pendingRecovery, setPendingRecovery] = useState<string | null>(null);
   const [recoveryReview, setRecoveryReview] = useState<{
@@ -579,6 +588,24 @@ export function AdminWorkspace({
       .catch((error) => {
         if (active) logDeskFailure("admin.memecoin-config", error);
       });
+    if (environment === "mainnet") {
+      request("/v1/admin/daily-roll-target", {}, "mainnet")
+        .then((response) => {
+          if (!active) return;
+          const next = {
+            target_percent: Number(response.target_percent),
+            allocation_threshold_usd: Number(response.allocation_threshold_usd),
+            min_percent: Number(response.min_percent),
+            max_percent: Number(response.max_percent),
+          };
+          if (!Number.isFinite(next.target_percent)) return;
+          setDailyRollTarget(next);
+          setDailyRollTargetDraft(String(next.target_percent));
+        })
+        .catch((error) => {
+          if (active) logDeskFailure("admin.daily-roll-target", error);
+        });
+    }
     return () => {
       active = false;
     };
@@ -602,6 +629,10 @@ export function AdminWorkspace({
   const isAdminActionPending = (key: string) => Boolean(pendingAdminActions[key]);
   const liveDeskEnabled = admin.settings.find((setting) => setting.key === "live_desk_enabled")?.value !== "false";
   const validDepositBonus = /^(?:0|[1-9]\d?)(?:\.\d{1,2})?|100(?:\.0{1,2})?$/.test(depositBonusDraft.trim());
+  const parsedDailyRollTarget = Number(dailyRollTargetDraft);
+  const validDailyRollTarget = Number.isFinite(parsedDailyRollTarget)
+    && parsedDailyRollTarget >= (dailyRollTarget?.min_percent ?? 2)
+    && parsedDailyRollTarget <= (dailyRollTarget?.max_percent ?? 4);
   const post = async (
     path: string,
     body: object,
@@ -631,6 +662,35 @@ export function AdminWorkspace({
           : "TradeMemo could not complete this request. Please try again.",
       );
       return false;
+    } finally {
+      setPendingAdminActions((current) => {
+        const next = { ...current };
+        delete next[actionKey];
+        return next;
+      });
+    }
+  };
+  const saveDailyRollTarget = async () => {
+    const actionKey = "daily-roll-target:save";
+    if (!validDailyRollTarget || isAdminActionPending(actionKey)) return;
+    setPendingAdminActions((current) => ({ ...current, [actionKey]: true }));
+    try {
+      const response = await request(
+        "/v1/admin/daily-roll-target",
+        { method: "PUT", body: JSON.stringify({ target_percent: parsedDailyRollTarget }) },
+        "mainnet",
+      );
+      const nextValue = Number(response.target_percent);
+      setDailyRollTarget((current) => current ? { ...current, target_percent: nextValue } : current);
+      setDailyRollTargetDraft(String(nextValue));
+      onNotice("Daily target saved.");
+    } catch (error) {
+      logDeskFailure("admin.daily-roll-target", error);
+      onNotice(
+        error instanceof DeskApiError && customerSafeMessage(error.responseMessage)
+          ? customerSafeMessage(error.responseMessage)
+          : "TradeMemo could not save the daily target.",
+      );
     } finally {
       setPendingAdminActions((current) => {
         const next = { ...current };
@@ -2559,6 +2619,51 @@ export function AdminWorkspace({
             )}
           >
             {isAdminActionPending("deposit-bonus:save") ? "Saving bonus…" : "Save deposit bonus"}
+          </button>
+        </GradientPanel>
+        <GradientPanel className="admin-table">
+          <span className="eyebrow">GAME ROLL</span>
+          <h2>Daily target</h2>
+          <p>Sets the normal target for bot allocations of $35 or more. Smaller allocations keep their existing 2–4% roll.</p>
+          <div className="admin-row">
+            <div>
+              <strong>Active target</strong>
+              <small className="mono">{dailyRollTarget ? `${dailyRollTarget.target_percent}%` : "—"}</small>
+            </div>
+            <small className="mono">$35+ allocations</small>
+          </div>
+          <label className="amount-field" htmlFor="daily-roll-target-percent">Normal daily target</label>
+          <div className="deposit-bonus-fields">
+            <input
+              id="daily-roll-target-percent"
+              value={dailyRollTargetDraft}
+              inputMode="decimal"
+              min={dailyRollTarget?.min_percent ?? 2}
+              max={dailyRollTarget?.max_percent ?? 4}
+              step="0.01"
+              aria-describedby="daily-roll-target-help"
+              onChange={(event) => setDailyRollTargetDraft(event.target.value)}
+            />
+            <span aria-hidden="true">%</span>
+          </div>
+          <input
+            className="deposit-bonus-slider"
+            type="range"
+            min={dailyRollTarget?.min_percent ?? 2}
+            max={dailyRollTarget?.max_percent ?? 4}
+            step="0.01"
+            value={validDailyRollTarget ? parsedDailyRollTarget : dailyRollTarget?.target_percent ?? 2}
+            aria-label="Normal daily target percentage slider"
+            onChange={(event) => setDailyRollTargetDraft(event.target.value)}
+          />
+          <small id="daily-roll-target-help" className="form-help">Choose 2–4%. The active UTC-day roll stays unchanged.</small>
+          <button
+            className="primary-action"
+            disabled={!validDailyRollTarget || isAdminActionPending("daily-roll-target:save")}
+            aria-busy={isAdminActionPending("daily-roll-target:save")}
+            onClick={() => void saveDailyRollTarget()}
+          >
+            {isAdminActionPending("daily-roll-target:save") ? "Saving target…" : "Save daily target"}
           </button>
         </GradientPanel>
         <GradientPanel className="admin-table">
