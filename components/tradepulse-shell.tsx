@@ -7464,6 +7464,7 @@ function LiveTradePulse() {
       verifiedDashboardRef.current = true;
       authenticatedUserRef.current = next.user.id;
       setSessionHandoffRequired(false);
+      setNotice((current) => current === "Connecting securely. Please wait a moment." ? "" : current);
       updateDashboard(next);
       if (checkingSession) {
         window.setTimeout(() => {
@@ -7586,6 +7587,23 @@ function LiveTradePulse() {
   useEffect(() => {
     void load();
   }, []);
+  useEffect(() => {
+    if (data || notice !== "Connecting securely. Please wait a moment." || sessionHandoffRequired) return;
+    let retryDelay = 5_000;
+    let timer = 0;
+    const retry = () => {
+      if (document.visibilityState === "visible") {
+        void dashboardRefreshRef.current(webEnvironment).finally(() => {
+          retryDelay = Math.min(retryDelay * 2, 30_000);
+          timer = window.setTimeout(retry, retryDelay);
+        });
+      } else {
+        timer = window.setTimeout(retry, retryDelay);
+      }
+    };
+    timer = window.setTimeout(retry, retryDelay);
+    return () => window.clearTimeout(timer);
+  }, [Boolean(data), notice, sessionHandoffRequired, webEnvironment]);
   useEffect(() => {
     if (tab !== "Wallet" && tab !== "Flashback" && tab !== "Desk") return;
     void dashboardRefreshRef.current(webEnvironment);
