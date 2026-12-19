@@ -410,7 +410,10 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
     || snapshot.positions_stale === true
     || account.synthetic?.positions_available === false);
   const capacityPending = snapshot.execution_preferences_available === false;
-  const statusDataPending = positionsPending || capacityPending;
+  // Capacity preferences are a secondary read. A slow settings lookup must
+  // not leave an otherwise live Synthetic workspace in a permanent checking
+  // state; capacityValue renders an em dash until the server confirms it.
+  const statusDataPending = positionsPending;
   const hasOpenSyntheticPosition = snapshot.positions.some((position) => position.status === "open");
   const executionStatus = syntheticBot?.state === "paused"
     ? "Paused"
@@ -434,7 +437,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
           : syntheticAutoOn
             ? "MONITORING"
             : "WAITING";
-  const snapshotPending = positionsPending || capacityPending;
+  const snapshotPending = positionsPending;
   const recentSettlements = confirmedSettlements.length
     ? confirmedSettlements
     : account.synthetic?.recent_settlements || [];
@@ -471,7 +474,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
             <div className="synthetic-auto-title"><h3 id="synthetic-auto-title">Automatic execution</h3><p>Auto uses your funded Synthetic allocation and includes eligible top-ups automatically.</p></div>
             <div className="synthetic-auto-state" role="status" aria-live="polite" aria-atomic="true"><span className={"status-chip " + (syntheticAutoOn ? "running" : "paused")}><i />{executionStatus}</span></div>
           </div>
-          <div className="synthetic-auto-capacity" aria-label="Auto available and locked margin"><span>Auto available <b>{capacityValue(snapshot.execution?.auto_available_usd, snapshotPending)}</b></span><span>Auto locked margin <b>{capacityValue(snapshot.execution?.auto_locked_usd, snapshotPending)}</b></span></div>
+          <div className="synthetic-auto-capacity" aria-label="Auto available and locked margin"><span>Auto available <b>{capacityValue(snapshot.execution?.auto_available_usd, capacityPending)}</b></span><span>Auto locked margin <b>{capacityValue(snapshot.execution?.auto_locked_usd, capacityPending)}</b></span></div>
           {shouldShowStrategyPicker && <button type="button" className="primary-action synthetic-strategy-entry" onClick={onPickStrategy}>Pick a strategy <ChevronRight size={14} /></button>}
           {syntheticAutoOn && dailyExecutionPause && <p className="synthetic-auto-hint" role="status">{dailyExecutionPause}</p>}
         </section>
