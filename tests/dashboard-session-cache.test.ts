@@ -63,6 +63,7 @@ const dashboard: DashboardSnapshot = {
   }],
   ledger: [{
     id: 3,
+    activity_id: "settle:position-3:pnl",
     kind: "settlement",
     asset: "USD",
     amount_usd: 4,

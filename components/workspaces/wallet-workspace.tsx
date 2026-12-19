@@ -1419,7 +1419,7 @@ function WalletWorkspaceBody({
                 const isNonFinancial = isNonFinancialActivity(entry.kind);
                 const presentation = describeActivity(entry);
                 return (
-                  <div className="ledger-row wallet-ledger-row" key={`${entry.created_at}-${index}`}>
+                  <div className="ledger-row wallet-ledger-row" key={String(entry.activity_id ?? entry.id ?? `${entry.created_at}-${index}`)}>
                     <div className="wallet-ledger-copy">
                       <strong title={t(presentation.title)}>{t(presentation.title)}</strong>
                       <span
@@ -1471,7 +1471,7 @@ function WalletWorkspaceBody({
                   const isNonFinancial = isNonFinancialActivity(entry.kind);
                   const presentation = describeActivity(entry);
                   return (
-                    <div className="ledger-row wallet-ledger-row" key={`${entry.created_at}-${index}`}>
+                    <div className="ledger-row wallet-ledger-row" key={String(entry.activity_id ?? entry.id ?? `${entry.created_at}-${index}`)}>
                       <div className="wallet-ledger-copy">
                         <strong title={t(presentation.title)}>{t(presentation.title)}</strong>
                         <span

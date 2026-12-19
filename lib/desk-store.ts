@@ -40,6 +40,9 @@ function initialState(initial: DeskSnapshot): DeskState {
 function historyRowKey(row: unknown, index: number): string {
   if (!row || typeof row !== "object") return `index:${index}`;
   const value = row as Record<string, unknown>;
+  if (value.activity_id !== undefined && value.activity_id !== null && String(value.activity_id)) {
+    return `activity:${String(value.activity_id)}`;
+  }
   if (value.id !== undefined && value.id !== null) return `id:${String(value.id)}`;
   return [value.kind, value.asset, value.created_at, value.status, index].join(":");
 }
@@ -78,6 +81,23 @@ function mergeHistory(current: unknown, incoming: unknown): unknown {
     .slice(0, 32);
 }
 
+function mergeActivityLedger(current: unknown, incoming: unknown): unknown {
+  if (!Array.isArray(incoming)) return current;
+  if (!Array.isArray(current)) return incoming;
+  const previous = new Map<string, unknown>();
+  current.forEach((row, index) => previous.set(historyRowKey(row, index), row));
+  return incoming.map((row, index) => {
+    const prior = previous.get(historyRowKey(row, index));
+    if (!prior || typeof prior !== "object" || typeof row !== "object" || !prior || !row) return row;
+    const previousDetail = (prior as Record<string, unknown>).trade_detail;
+    const incomingDetail = (row as Record<string, unknown>).trade_detail;
+    if (previousDetail && !incomingDetail) {
+      return { ...(row as Record<string, unknown>), trade_detail: previousDetail };
+    }
+    return row;
+  });
+}
+
 function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
   if (!current || !incoming || typeof current !== "object" || typeof incoming !== "object") return incoming;
   const previous = current as Record<string, unknown>;
@@ -111,8 +131,10 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
       };
     }
   }
-  if (Array.isArray(previous.ledger) || Array.isArray(next.ledger)) {
-    merged.ledger = mergeHistory(previous.ledger, next.ledger);
+  if (Array.isArray(next.ledger)) {
+    merged.ledger = mergeActivityLedger(previous.ledger, next.ledger);
+  } else if (Array.isArray(previous.ledger)) {
+    merged.ledger = previous.ledger;
   }
   return merged;
 }

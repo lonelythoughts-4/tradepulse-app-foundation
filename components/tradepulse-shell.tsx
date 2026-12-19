@@ -951,6 +951,7 @@ type VisualDeskModel = {
   alerts: number;
   ledger: Array<{
     id?: number;
+    activity_id?: string;
     kind: string;
     asset: string;
     chain?: string;
@@ -1249,7 +1250,7 @@ function Activity({
             const balanceChanged = !isNonFinancialActivity(entry.kind);
             const presentation = describeActivity(entry);
             return {
-              key: String(entry.id ?? `${entry.kind}-${entry.created_at}`),
+              key: String(entry.activity_id ?? entry.id ?? `${entry.kind}-${entry.created_at}`),
               title: presentation.title,
               sub: presentation.summary,
               amount: balanceChanged ? amount : null,
@@ -4766,6 +4767,7 @@ export type LiveDashboard = {
   }>;
   ledger: Array<{
     id?: number;
+    activity_id?: string;
     kind: string;
     asset: string;
     chain?: string;
@@ -7552,7 +7554,7 @@ function LiveTradePulse() {
               ...current,
               wallet: live.wallet || current.wallet,
               bots: live.bots?.length ? live.bots : current.bots,
-              ledger: live.ledger?.length ? live.ledger : current.ledger,
+              ledger: Array.isArray(live.ledger) ? live.ledger : current.ledger,
               memecoin: nextMemecoin,
             };
           });

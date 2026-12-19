@@ -1,5 +1,5 @@
 const SESSION_CACHE_COOKIE = "tradepulse_session_cache_scope";
-const DASHBOARD_SNAPSHOT_VERSION = 1;
+const DASHBOARD_SNAPSHOT_VERSION = 2;
 const DASHBOARD_SNAPSHOT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1_000;
 
 export type DashboardSnapshot = {
@@ -56,6 +56,7 @@ export type DashboardSnapshot = {
   }>;
   ledger: Array<{
     id?: number;
+    activity_id?: string;
     kind: string;
     asset: string;
     chain?: string;
@@ -223,6 +224,7 @@ export function writeDashboardSnapshot(
     alerts: dashboard.alerts,
     ledger: dashboard.ledger.slice(0, 10).map((entry) => ({
       id: entry.id,
+      activity_id: entry.activity_id,
       kind: entry.kind,
       asset: entry.asset,
       chain: entry.chain,

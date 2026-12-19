@@ -49,6 +49,21 @@ test("describes a settled market outcome with the actual market and exit", () =>
   });
 });
 
+test("uses the canonical settlement label when legacy detail is unavailable", () => {
+  assert.deepEqual(
+    describeActivity({
+      kind: "trading_profit",
+      status: "settled",
+      asset: "USD",
+    }),
+    {
+      title: "Trading settlement profit",
+      summary: "Settled result recorded in your wallet balance",
+      status: "Settled",
+    },
+  );
+});
+
 test("does not expose contract or mint identifiers as customer activity titles", () => {
   const evm = describeActivity({
     kind: "trading_profit",
@@ -67,8 +82,8 @@ test("does not expose contract or mint identifiers as customer activity titles",
     },
   });
 
-  assert.equal(evm.title, "Memecoin trade profit");
-  assert.equal(solana.title, "Memecoin trade profit");
+  assert.equal(evm.title, "Trading settlement profit");
+  assert.equal(solana.title, "Trading settlement profit");
 });
 
 test("does not expose contract or mint identifiers in activity details", () => {

@@ -1,6 +1,8 @@
 import { formatSettlementExitReason } from "./settlement-label.ts";
 
 export type ActivityRecord = {
+  id?: number;
+  activity_id?: string;
   kind: string;
   status?: string;
   asset?: string;
@@ -231,7 +233,7 @@ export function describeActivity(entry: ActivityRecord): ActivityPresentation {
   }
   if (["trading_profit", "profit", "trading_loss", "loss", "trading_settlement", "synthetic_settlement"].includes(kind)) {
     const outcome = kind.includes("profit") ? "profit" : kind.includes("loss") ? "loss" : "settlement";
-    const title = `${strategyName} trade ${outcome}`;
+    const title = `Trading settlement ${outcome}`;
     if (position?.symbol && !isOpaqueMarketIdentifier(position.symbol.trim())) {
       return {
         title: position.symbol,
@@ -249,7 +251,7 @@ export function describeActivity(entry: ActivityRecord): ActivityPresentation {
         status,
       };
     }
-    return { title, summary: `${strategyName} result posted to your wallet balance`, status };
+    return { title, summary: "Settled result recorded in your wallet balance", status };
   }
   if (isSimulatedEvent(kind)) {
     return { title: "Testnet account event", summary: "Recorded only in your separate testnet workspace", status };

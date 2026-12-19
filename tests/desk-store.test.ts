@@ -122,6 +122,74 @@ test("an incomplete dashboard response cannot erase confirmed history", () => {
   assert.deepEqual(dashboard.synthetic.recent_settlements, [{ id: "settlement-1", status: "closed", closed_at: 20 }]);
 });
 
+test("an authoritative ledger response replaces legacy activity rows", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        ledger: [{
+          id: 7,
+          activity_id: "legacy:settlement-7",
+          kind: "trading_profit",
+          created_at: 20,
+        }],
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    ledger: [{
+      id: 9,
+      activity_id: "settle:position-9:pnl",
+      kind: "trading_profit",
+      created_at: 21,
+    }],
+  }, 1), true);
+
+  assert.deepEqual(
+    (store.getState().resources.dashboard as any).ledger,
+    [{
+      id: 9,
+      activity_id: "settle:position-9:pnl",
+      kind: "trading_profit",
+      created_at: 21,
+    }],
+  );
+});
+
+test("a fast activity refresh cannot downgrade an existing canonical detail", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        ledger: [{
+          activity_id: "settle:position-10:pnl",
+          kind: "trading_profit",
+          trade_detail: { position: { symbol: "SYN-25" } },
+        }],
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    ledger: [{
+      activity_id: "settle:position-10:pnl",
+      kind: "trading_profit",
+    }],
+  }, 1), true);
+
+  assert.deepEqual(
+    (store.getState().resources.dashboard as any).ledger,
+    [{
+      activity_id: "settle:position-10:pnl",
+      kind: "trading_profit",
+      trade_detail: { position: { symbol: "SYN-25" } },
+    }],
+  );
+});
+
 test("a partial dashboard response cannot erase the other product section", () => {
   const store = createDeskStore({
     resources: {
