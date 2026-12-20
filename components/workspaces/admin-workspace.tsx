@@ -7,6 +7,7 @@ import { GradientPanel, Send, ShieldCheck, X } from "./shared-ui";
 import { customerNotice, customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { fundingFeedback, type FundingOutcome } from "../../lib/admin-funding-feedback";
 import { getIdempotencyKeyForPayload } from "../../lib/idempotency-key";
+import { useResourcePoller } from "./use-resource-poller";
 
 const AUTOUSER_DISPLAY_TIMEZONE = "Africa/Lagos";
 const AUTOUSER_INPUT_TIMEZONE = "Africa/Lagos";
@@ -406,14 +407,33 @@ export function AdminWorkspace({
   const autouserScheduleForceServerTimes = useRef(new Set<string>());
   const [adminHelpOpen, setAdminHelpOpen] = useState(false);
   const [systemControlsOpen, setSystemControlsOpen] = useState(false);
-  const [investorDirectory, setInvestorDirectory] = useState<InvestorDirectoryRow[] | null>(null);
-  const [investorDirectoryStatus, setInvestorDirectoryStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
-  const [investorDirectoryPending, setInvestorDirectoryPending] = useState(false);
-  const [investorDirectoryError, setInvestorDirectoryError] = useState("");
   const [investorDirectoryOpen, setInvestorDirectoryOpen] = useState(false);
-  const investorDirectorySubmitting = useRef(false);
-  const investorDirectoryRequestId = useRef(0);
-  const investorDirectoryLoadRef = useRef<() => Promise<void>>(async () => {});
+  const investorDirectoryResource = useResourcePoller<{
+    investors: InvestorDirectoryRow[];
+    status: { state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null;
+  }>(
+    async (_token, signal) => {
+      const response = await request("/v1/admin/investors", { signal }, environment, 15_000);
+      return {
+        investors: Array.isArray(response.investors) ? response.investors : [],
+        status: response.status || null,
+      };
+    },
+    () => {},
+    30_000,
+    investorDirectoryOpen,
+    `admin-investor-directory:${environment}`,
+    (error) => logDeskFailure("admin.investors", error),
+    "Admin",
+  );
+  const investorDirectory = investorDirectoryResource.data?.investors ?? null;
+  const investorDirectoryStatus = investorDirectoryResource.data?.status ?? null;
+  const investorDirectoryPending = investorDirectoryResource.isInitialLoading;
+  const investorDirectoryError = investorDirectoryResource.status === "error"
+    ? investorDirectory
+      ? "Refresh failed; showing the last verified investor directory."
+      : "The investor directory is temporarily unavailable. It will retry while this section remains open."
+    : "";
   const [investorFilter, setInvestorFilter] = useState("");
   const [investorProfile, setInvestorProfile] = useState<InvestorProfile | null>(null);
   const [investorProfileStatus, setInvestorProfileStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
@@ -491,9 +511,6 @@ export function AdminWorkspace({
   useEffect(() => {
     setWithdrawalReview(null);
     setWithdrawalError("");
-    setInvestorDirectory(null);
-    setInvestorDirectoryStatus(null);
-    setInvestorDirectoryError("");
     setInvestorFilter("");
     setInvestorProfile(null);
     setInvestorProfileStatus(null);
@@ -782,53 +799,6 @@ export function AdminWorkspace({
       fundingActivitySubmitting.current = { refresh: false, older: false };
     };
   }, [environment, fundingActivityOpen]);
-  const loadInvestorDirectory = async () => {
-    if (investorDirectorySubmitting.current) return;
-    investorDirectorySubmitting.current = true;
-    const requestId = ++investorDirectoryRequestId.current;
-    setInvestorDirectoryPending(investorDirectory === null);
-    setInvestorDirectoryError("");
-    try {
-      const response = await request("/v1/admin/investors", {}, environment, 15_000);
-      if (requestId !== investorDirectoryRequestId.current) return;
-      setInvestorDirectory(Array.isArray(response.investors) ? response.investors : []);
-      setInvestorDirectoryStatus(response.status || null);
-    } catch (error) {
-      if (requestId !== investorDirectoryRequestId.current) return;
-      logDeskFailure("admin.investors", error);
-      setInvestorDirectoryError(
-        investorDirectory === null
-          ? "The investor directory is temporarily unavailable. It will retry while this section remains open."
-          : "Refresh failed; showing the last verified investor directory.",
-      );
-      if (investorDirectoryStatus) {
-        setInvestorDirectoryStatus({ ...investorDirectoryStatus, state: "stale" });
-      }
-    } finally {
-      if (requestId === investorDirectoryRequestId.current) {
-        investorDirectorySubmitting.current = false;
-        setInvestorDirectoryPending(false);
-      }
-    }
-  };
-  investorDirectoryLoadRef.current = loadInvestorDirectory;
-  useEffect(() => {
-    if (!investorDirectoryOpen) return;
-    void investorDirectoryLoadRef.current();
-    const refresh = () => {
-      if (document.visibilityState === "visible") {
-        void investorDirectoryLoadRef.current();
-      }
-    };
-    const timer = window.setInterval(refresh, 30_000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      investorDirectoryRequestId.current += 1;
-      investorDirectorySubmitting.current = false;
-    };
-  }, [environment, investorDirectoryOpen]);
   const openInvestorProfile = async (row: InvestorDirectoryRow) => {
     if (investorProfilePending) return;
     setInvestorProfile({ ...row, deposits: [], withdrawals: [] });
@@ -1805,7 +1775,6 @@ export function AdminWorkspace({
         aria-labelledby="admin-investor-directory-title"
         onToggle={(event) => {
           setInvestorDirectoryOpen(event.currentTarget.open);
-          if (event.currentTarget.open) void investorDirectoryLoadRef.current();
         }}
       >
         <summary className="signer-control-reserve-summary">
