@@ -25,7 +25,7 @@ type SyntheticSnapshots = Record<string, Snapshot | undefined>;
 type SyntheticQuotes = Record<string, SyntheticQuote | undefined>;
 type Account = Pick<LiveDashboard, "user" | "wallet" | "bots" | "ledger" | "memecoin" | "synthetic">;
 type Request = (path: string, options?: RequestInit, environment?: "mainnet" | "testnet", timeoutMs?: number) => Promise<Record<string, any>>;
-export type SyntheticWorkspaceProps = { account: Account; environment: "mainnet" | "testnet"; marketChart: ComponentType<{ points: Array<{ market?: string; sequence?: number; price: number; timestamp?: number }>; market: string; chartType?: "price" | "candles" }>; onDashboardPatch: (patch: (current: LiveDashboard | null) => LiveDashboard | null) => void; onNotice: (message: string) => void; onPickStrategy: () => void; request: Request; reload: () => Promise<void>; store: DeskStore };
+export type SyntheticWorkspaceProps = { account: Account; environment: "mainnet" | "testnet"; hasLoadedDashboard: boolean; marketChart: ComponentType<{ points: Array<{ market?: string; sequence?: number; price: number; timestamp?: number }>; market: string; chartType?: "price" | "candles" }>; onDashboardPatch: (patch: (current: LiveDashboard | null) => LiveDashboard | null) => void; onNotice: (message: string) => void; onPickStrategy: () => void; request: Request; reload: () => Promise<void>; store: DeskStore };
 const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value || 0));
 const signedMoney = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${money(Math.abs(value))}`;
 const capacityValue = (value: number | null | undefined, pending: boolean, fallback?: number) => {
@@ -100,8 +100,9 @@ function SyntheticMarketData({ account, environment, executionLabel, market, mar
 
 const MemoizedSyntheticMarketData = memo(SyntheticMarketData);
 
-function SyntheticSignalList({ signals }: {
+function SyntheticSignalList({ signals, hasResolved }: {
   signals: Signal[];
+  hasResolved: boolean;
 }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -113,7 +114,7 @@ function SyntheticSignalList({ signals }: {
   return <section className="synthetic-signal-section" aria-labelledby="synthetic-signals-title">
     <div className="synthetic-section-heading"><h3 id="synthetic-signals-title">Current Auto signals</h3><span>Auto feed</span></div>
     {currentSignals.map((signal) => <div className="activity-row" key={signal.id}><div className="activity-info"><strong>{signal.market} · {signal.direction}</strong><small>Auto signal · expires in {Math.max(0, Math.ceil((signal.expires_at * 1000 - now) / 1000))}s</small></div></div>)}
-    {!currentSignals.length && <p className="synthetic-empty-state" role="status">No current signals. Waiting for the next update.</p>}
+    {!currentSignals.length && <p className="synthetic-empty-state" role="status">{hasResolved ? "No current signals. Waiting for the next update." : "Checking current signals…"}</p>}
   </section>;
 }
 
@@ -145,9 +146,10 @@ function SyntheticPositionList({ positions, pending, pendingFor, onClose }: {
   </section>;
 }
 
-export function SyntheticSettlementList({ settlements, titleId = "synthetic-settlements-title" }: {
+export function SyntheticSettlementList({ settlements, titleId = "synthetic-settlements-title", hasLoaded = true }: {
   settlements: NonNullable<NonNullable<Account["synthetic"]>["recent_settlements"]>;
   titleId?: string;
+  hasLoaded?: boolean;
 }) {
   const recent = settlements.slice(0, 5);
   return <section className="synthetic-settlement-section" aria-labelledby={titleId}>
@@ -157,7 +159,9 @@ export function SyntheticSettlementList({ settlements, titleId = "synthetic-sett
         <span>{recent.length === 5 ? "Latest 5" : `${recent.length} shown`}</span>
       </div>
     </div>
-    {!recent.length
+    {!recent.length && !hasLoaded
+      ? <p className="synthetic-empty-state" role="status">Checking recent Synthetic trades…</p>
+      : !recent.length
       ? <p className="synthetic-empty-state" role="status">No closed Synthetic trades have been confirmed yet.</p>
       : recent.map((settlement) => {
         const netPnl = settlement.user_net_pnl_usd;
@@ -184,7 +188,7 @@ export function SyntheticSettlementList({ settlements, titleId = "synthetic-sett
   </section>;
 }
 
-export function SyntheticWorkspace({ account, environment, marketChart: MarketChart, onDashboardPatch, onNotice, onPickStrategy, request, reload, store }: SyntheticWorkspaceProps) {
+export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, marketChart: MarketChart, onDashboardPatch, onNotice, onPickStrategy, request, reload, store }: SyntheticWorkspaceProps) {
   const settlementScopeRef = useRef(`${environment}:${account.user.id}`);
   const [confirmedSettlements, setConfirmedSettlements] = useState(account.synthetic?.recent_settlements || []);
   useEffect(() => {
@@ -297,7 +301,7 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
       ? { ...next, positions: current.positions }
       : next);
   }, 5000, true, `synthetic:${environment}:${market}`, (error) => logDeskFailure("synthetic.snapshot", error), "Synthetic");
-  useResourcePoller<Signal[]>(async (_token, signal) => {
+  const signalsResource = useResourcePoller<Signal[]>(async (_token, signal) => {
     const result = await request("/v1/synthetic/signals?market=" + market + "&limit=10", { signal });
     return (result.signals || []) as Signal[];
   }, (next) => {
@@ -478,14 +482,14 @@ export function SyntheticWorkspace({ account, environment, marketChart: MarketCh
           {shouldShowStrategyPicker && <button type="button" className="primary-action synthetic-strategy-entry" onClick={onPickStrategy}>Pick a strategy <ChevronRight size={14} /></button>}
           {syntheticAutoOn && dailyExecutionPause && <p className="synthetic-auto-hint" role="status">{dailyExecutionPause}</p>}
         </section>
-        <SyntheticSignalList signals={signals} />
+        <SyntheticSignalList signals={signals} hasResolved={signalsResource.hasResolved} />
       </> : account.user.is_admin ? <div className="button-row">
         <button className="small-action" disabled={pendingFor(testnetLongKey)} aria-busy={pendingFor(testnetLongKey)} onClick={() => void act("/v1/synthetic/actions", testnetLongPayload).catch(() => undefined)}>{pendingFor(testnetLongKey) ? "Opening…" : "Open $20 long"}</button>
         <button className="small-action" disabled={pendingFor(testnetShortKey)} aria-busy={pendingFor(testnetShortKey)} onClick={() => void act("/v1/synthetic/actions", testnetShortPayload).catch(() => undefined)}>{pendingFor(testnetShortKey) ? "Opening…" : "Open $20 short"}</button>
         <button className="danger-action" disabled={pendingFor(testnetResetKey)} aria-busy={pendingFor(testnetResetKey)} onClick={() => void act("/v1/synthetic/actions", testnetResetPayload).catch(() => undefined)}>{pendingFor(testnetResetKey) ? "Resetting…" : "Reset account"}</button>
       </div> : <p>Switch to mainnet to access Synthetic.</p>}
       {hasSyntheticAllocation && <SyntheticPositionList positions={snapshot.positions} pending={snapshotPending || snapshot.positions_stale === true} pendingFor={pendingFor} onClose={(positionId) => void act("/v1/synthetic/positions/" + positionId + "/close", {}).catch(() => undefined)} />}
-      <SyntheticSettlementList settlements={recentSettlements} />
+      <SyntheticSettlementList settlements={recentSettlements} hasLoaded={hasLoadedDashboard} />
     </div>
   </div>
   {helpOpen && <AccessibleDialog label="How Synthetic quotes work" onClose={() => setHelpOpen(false)}><span className="eyebrow">SYNTHETIC QUOTES</span><h2>How quotes work</h2><p>Each index uses TradeMemo’s market feed. The displayed reference updates about once a second; it is not an external spot-market price.</p><div className="fact-block"><span>ORDER PRICE <b>Checked again at execution</b></span><span>SPREAD <b>Shown before review</b></span><span>TIER FEE <b>Applied at execution</b></span></div><p>New entries use the latest confirmed quote. Existing positions remain unchanged until a valid close can be priced.</p><button type="button" className="primary-action" onClick={() => setHelpOpen(false)}>Back to market</button></AccessibleDialog>}

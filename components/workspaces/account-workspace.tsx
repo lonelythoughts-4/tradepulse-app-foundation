@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AccessibleDialog } from "../accessible-dialog";
+import { logDeskFailure } from "../../lib/desk-api";
 import { translateDesk, translateDeskPhrase, type LanguageCode } from "../../lib/desk-i18n";
 import { DeskLocalized, useDeskLanguage } from "../desk-language";
+import { useResourcePoller } from "./use-resource-poller";
 import {
   avatarOptions,
   ChevronRight,
@@ -135,31 +137,23 @@ export function AccountWorkspace({
     setSecurityCodeSet(Boolean(data.user.security_code_set));
   }, [data.user.security_code_set]);
   useEffect(() => { setWhitelistState(data.whitelist); }, [data.whitelist]);
+  const dailyCheckinResource = useResourcePoller<DailyCheckinState>(
+    async (_token, signal) => await request("/v1/admin/checkin", { signal, cache: "no-store" }, "mainnet") as DailyCheckinState,
+    (next) => {
+      setDailyCheckin(next);
+      if (next.claim?.cash_credited) {
+        setDailyCheckinFeedback(`Added ${money(next.claim.cash_usd)} in trading credit.`);
+      }
+    },
+    5_000,
+    isAdmin,
+    "admin-checkin:mainnet",
+    (error) => logDeskFailure("account.checkin-refresh", error),
+    "Account",
+  );
   useEffect(() => {
-    if (!isAdmin) {
-      setDailyCheckin(null);
-      return;
-    }
-    let active = true;
-    const refresh = () => {
-      request("/v1/admin/checkin", { cache: "no-store" }, "mainnet")
-        .then((value) => {
-          if (!active) return;
-          const next = value as DailyCheckinState;
-          setDailyCheckin(next);
-          if (next.claim?.cash_credited) {
-            setDailyCheckinFeedback(`Added ${money(next.claim.cash_usd)} in trading credit.`);
-          }
-        })
-        .catch(() => {
-          // The account surface keeps this pilot card quiet when the optional
-          // admin read is unavailable; the API remains the access gate.
-        });
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 5_000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [isAdmin, request]);
+    if (!isAdmin) setDailyCheckin(null);
+  }, [isAdmin]);
   useEffect(() => {
     if (!openNotificationsRequest) return;
     setModal("notifications");
@@ -301,22 +295,25 @@ export function AccountWorkspace({
               aria-label={dailyCheckinPending ? "Revealing..." : dailyCheckin?.claimed ? "Claimed today" : "Reveal reward"}
               data-claimed={dailyCheckin?.claimed ? "true" : "false"}
               onClick={() => {
-                if (dailyCheckinPending || dailyCheckin?.claimed) return;
+                if (!dailyCheckin || dailyCheckinPending || dailyCheckin.claimed) return;
                 setDailyCheckinPending(true);
                 setDailyCheckinFeedback("");
                 request("/v1/admin/checkin", { method: "POST", body: "{}" }, "mainnet")
                   .then((value) => {
                     const next = value as { claim?: DailyCheckinState["claim"]; already_claimed?: boolean };
                     if (next.claim) {
-                      setDailyCheckin((current) => current ? {
-                        ...current,
+                      const claim = next.claim;
+                      const updated = {
+                        ...dailyCheckin,
                         claimed: true,
-                        streak: next.claim?.streak ?? current.streak,
-                        claim: next.claim,
-                      } : current);
-                      setDailyCheckinFeedback(next.claim.cash_credited
-                        ? `Added ${money(next.claim.cash_usd)} to today's trading credit.`
-                        : `${money(next.claim.cash_usd)} is held until your first deposit.`);
+                        streak: claim.streak ?? dailyCheckin.streak,
+                        claim,
+                      };
+                      setDailyCheckin(updated);
+                      dailyCheckinResource.setData(updated);
+                      setDailyCheckinFeedback(claim.cash_credited
+                        ? `Added ${money(claim.cash_usd)} to today's trading credit.`
+                        : `${money(claim.cash_usd)} is held until your first deposit.`);
                     }
                     if (next.already_claimed) setDailyCheckinFeedback("Today’s reward has already been claimed.");
                   })

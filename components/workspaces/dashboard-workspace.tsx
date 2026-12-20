@@ -27,7 +27,7 @@ export function DashboardWorkspace<T>({ store, poll, onPollError, ...dashboardPr
   // the authoritative detail read immediately so P&L and activity do not
   // remain placeholders until the 30-second background interval. The request
   // cache deduplicates this with any shell refresh already in flight.
-  useResourcePoller(
+  const dashboardResource = useResourcePoller(
     async (_token, signal) => {
       pollRevision.current = store.getState().revisions.dashboard ?? -1;
       return poll(signal);
@@ -41,5 +41,7 @@ export function DashboardWorkspace<T>({ store, poll, onPollError, ...dashboardPr
     true,
   );
 
-  return dashboard ? <Dashboard {...dashboardProps} /> : null;
+  return dashboard
+    ? <Dashboard {...dashboardProps} dataLoaded={dashboardResource.hasResolved} />
+    : null;
 }

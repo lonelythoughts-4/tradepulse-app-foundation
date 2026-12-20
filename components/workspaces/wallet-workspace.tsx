@@ -195,7 +195,7 @@ export function WalletWorkspace({
     (state: DeskState) => state.resources.dashboard as LiveDashboard | null,
   );
   const dashboardPollRevision = useRef(-1);
-  useResourcePoller(
+  const dashboardResource = useResourcePoller(
     async (_token, signal) => {
       dashboardPollRevision.current = store.getState().revisions.dashboard ?? -1;
       return poll(signal);
@@ -216,6 +216,7 @@ export function WalletWorkspace({
   return (
     <WalletWorkspaceBody
       data={data}
+      hasLoadedData={dashboardResource.hasResolved}
       request={request}
       environment={environment}
       onWalletUpdate={onWalletUpdate}
@@ -227,6 +228,7 @@ export function WalletWorkspace({
 
 function WalletWorkspaceBody({
   data,
+  hasLoadedData,
   request,
   environment,
   onWalletUpdate,
@@ -234,6 +236,7 @@ function WalletWorkspaceBody({
   initialView = "overview",
 }: {
   data: LiveDashboard;
+  hasLoadedData: boolean;
   request: (path: string, options?: RequestInit, environment?: "mainnet" | "testnet") => Promise<any>;
   environment: "mainnet" | "testnet";
   onWalletUpdate: (update: {
@@ -1435,12 +1438,14 @@ function WalletWorkspaceBody({
                   </div>
                 );
               })
-            ) : (
+            ) : hasLoadedData ? (
               <div className="empty-wallet-state">
                 <img src="/illustrations/empty-wallet.png" alt={t("No deposit or withdrawal history yet.")} />
                 <strong>{t("No deposit or withdrawal history yet.")}</strong>
                 <small>{t("Only deposits and withdrawals appear here.")}</small>
               </div>
+            ) : (
+              <div className="empty-wallet-state" role="status"><strong>{t("Checking wallet history…")}</strong></div>
             )}
           </GradientPanel>
         </div>
@@ -1496,7 +1501,7 @@ function WalletWorkspaceBody({
                     </div>
                   );
                 })
-            ) : (
+            ) : hasLoadedData ? (
               <div className="empty-wallet-state">
                 <img
                   src="/illustrations/empty-wallet.png"
@@ -1505,6 +1510,8 @@ function WalletWorkspaceBody({
                 <strong>{t("No bot activity yet.")}</strong>
                 <small>{t("Bot trades and strategy events will appear here.")}</small>
               </div>
+            ) : (
+              <div className="empty-wallet-state" role="status"><strong>{t("Checking activity…")}</strong></div>
             )}
           </GradientPanel>
         </div>

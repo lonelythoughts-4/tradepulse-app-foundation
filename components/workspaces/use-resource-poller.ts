@@ -5,30 +5,110 @@ import {
   createElement,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
 type WorkspacePollingContextValue = {
   activeWorkspace: string;
+  cacheScope: string;
   isVisible: boolean;
 };
 
 const WorkspacePollingContext = createContext<WorkspacePollingContextValue>({
   activeWorkspace: "",
+  cacheScope: "",
   isVisible: true,
 });
 
+export type ResourcePollState<T> = {
+  data?: T;
+  error?: unknown;
+  hasResolved: boolean;
+  isInitialLoading: boolean;
+  isRefreshing: boolean;
+  setData: (value: T) => void;
+  status: "idle" | "loading" | "ready" | "error";
+  updatedAt?: number;
+};
+
+type CachedResourceState<T> = Omit<ResourcePollState<T>, "isInitialLoading" | "isRefreshing" | "setData">;
+
+const EMPTY_RESOURCE_STATE: CachedResourceState<never> = Object.freeze({
+  hasResolved: false,
+  status: "idle",
+});
+const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const RESOURCE_CACHE_MAX_ENTRIES = 128;
+const resourceCache = new Map<string, CachedResourceState<unknown>>();
+const resourceListeners = new Map<string, Set<() => void>>();
+
+function resourceCacheKey(scope: string, resource: string): string {
+  return `${scope}\u0000${resource}`;
+}
+
+function publishResourceState(key: string, state: CachedResourceState<unknown>): void {
+  resourceCache.delete(key);
+  resourceCache.set(key, state);
+  while (resourceCache.size > RESOURCE_CACHE_MAX_ENTRIES) {
+    const oldestKey = resourceCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    resourceCache.delete(oldestKey);
+    for (const listener of resourceListeners.get(oldestKey) || []) listener();
+  }
+  for (const listener of resourceListeners.get(key) || []) listener();
+}
+
+function subscribeResource(key: string, listener: () => void): () => void {
+  const listeners = resourceListeners.get(key) || new Set<() => void>();
+  listeners.add(listener);
+  resourceListeners.set(key, listeners);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) resourceListeners.delete(key);
+  };
+}
+
+function readResourceState<T>(key: string): CachedResourceState<T> {
+  return (resourceCache.get(key) as CachedResourceState<T> | undefined)
+    || EMPTY_RESOURCE_STATE as CachedResourceState<T>;
+}
+
+function updateResourceStatus(
+  key: string,
+  status: CachedResourceState<unknown>["status"],
+  error?: unknown,
+): void {
+  const current = readResourceState(key);
+  if (current.status === status && current.error === error) return;
+  publishResourceState(key, {
+    ...current,
+    status,
+    error,
+  });
+}
+
+export function clearWorkspaceResourceCache(): void {
+  const keys = [...resourceCache.keys()];
+  resourceCache.clear();
+  for (const key of keys) {
+    for (const listener of resourceListeners.get(key) || []) listener();
+  }
+}
+
 export function WorkspacePollingProvider({
   activeWorkspace,
+  cacheScope,
   isVisible,
   children,
 }: WorkspacePollingContextValue & { children: ReactNode }) {
   const value = useMemo(
-    () => ({ activeWorkspace, isVisible }),
-    [activeWorkspace, isVisible],
+    () => ({ activeWorkspace, cacheScope, isVisible }),
+    [activeWorkspace, cacheScope, isVisible],
   );
   return createElement(WorkspacePollingContext.Provider, { value }, children);
 }
@@ -50,6 +130,7 @@ export function useWorkspacePollingState(workspace: string) {
   const context = useContext(WorkspacePollingContext);
   return {
     activeWorkspace: context.activeWorkspace,
+    cacheScope: context.cacheScope,
     isActive: context.activeWorkspace === workspace,
     isVisible: context.isVisible,
   };
@@ -137,32 +218,61 @@ export function useResourcePoller<T>(
   onError: (error: unknown) => void,
   workspace: string,
   pollImmediately = true,
-): void {
+): ResourcePollState<T> {
   const pollRef = useRef(poll);
   const applyRef = useRef(apply);
   const onErrorRef = useRef(onError);
   const pollingState = useWorkspacePollingState(workspace);
+  const scopedResourceKey = resourceCacheKey(pollingState.cacheScope, resourceKey);
+  const subscribe = useMemo(() => (listener: () => void) => subscribeResource(scopedResourceKey, listener), [scopedResourceKey]);
+  const getSnapshot = useMemo(() => () => readResourceState<T>(scopedResourceKey), [scopedResourceKey]);
+  const setData = useMemo(() => (value: T) => {
+    publishResourceState(scopedResourceKey, {
+      data: value,
+      hasResolved: true,
+      status: "ready",
+      updatedAt: Date.now(),
+    });
+  }, [scopedResourceKey]);
+  const cachedState = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   pollRef.current = poll;
   applyRef.current = apply;
   onErrorRef.current = onError;
 
-  useEffect(() => {
+  useClientLayoutEffect(() => {
     if (!isWorkspacePollingAllowed(
       pollingState.activeWorkspace,
       workspace,
       pollingState.isVisible && document.visibilityState === "visible",
       enabled,
     )) return;
+    const cached = readResourceState<T>(scopedResourceKey);
+    if (cached.hasResolved && cached.data !== undefined) {
+      applyRef.current(cached.data);
+    }
+    updateResourceStatus(scopedResourceKey, "loading");
     let failureNotified = false;
     const poller = createResourcePoller<T>({
-      apply: (value) => applyRef.current(value),
+      apply: (value) => {
+        applyRef.current(value);
+        publishResourceState(scopedResourceKey, {
+          data: value,
+          hasResolved: true,
+          status: "ready",
+          updatedAt: Date.now(),
+        });
+      },
       isVisible: () => true,
       onError: (error) => {
+        updateResourceStatus(scopedResourceKey, "error", error);
         if (failureNotified) return;
         failureNotified = true;
         onErrorRef.current(error);
       },
       poll: async (token, signal) => {
+        if (readResourceState(scopedResourceKey).status !== "loading") {
+          updateResourceStatus(scopedResourceKey, "loading");
+        }
         const value = await pollRef.current(token, signal);
         failureNotified = false;
         return value;
@@ -184,6 +294,20 @@ export function useResourcePoller<T>(
     pollingState.isVisible,
     pollImmediately,
     resourceKey,
+    scopedResourceKey,
     workspace,
   ]);
+
+  const isPolling = isWorkspacePollingAllowed(
+    pollingState.activeWorkspace,
+    workspace,
+    pollingState.isVisible,
+    enabled,
+  );
+  return {
+    ...cachedState,
+    isInitialLoading: isPolling && pollImmediately && !cachedState.hasResolved && cachedState.status !== "error",
+    isRefreshing: cachedState.hasResolved && cachedState.status === "loading",
+    setData,
+  };
 }

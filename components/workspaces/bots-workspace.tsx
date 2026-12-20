@@ -307,6 +307,7 @@ function handleBotChoiceKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
 
 export function BotsWorkspace({
   data,
+  hasLoadedDashboard,
   request,
   reload,
   onActionResult,
@@ -317,6 +318,7 @@ export function BotsWorkspace({
   onLeaveFlashback,
 }: {
   data: WorkspaceDashboard;
+  hasLoadedDashboard: boolean;
   request: (path: string, options?: RequestInit, environment?: "mainnet" | "testnet", timeoutMs?: number) => Promise<any>;
   reload: () => Promise<void>;
   onActionResult: (path: string, payload: Record<string, unknown>, response: Record<string, unknown>) => void;
@@ -548,7 +550,7 @@ export function BotsWorkspace({
     (error) => logDeskFailure("bots.flashback-refresh", error),
     pollingWorkspace,
   );
-  useResourcePoller<ArbitrageSnapshot>(
+  const arbitrageResource = useResourcePoller<ArbitrageSnapshot>(
     async (_token, signal) => request(
       `/v1/arbitrage/snapshot?bot_id=${encodeURIComponent(selected?.id || "")}`,
       { signal },
@@ -567,10 +569,6 @@ export function BotsWorkspace({
     },
     pollingWorkspace,
   );
-  const refreshMemecoinCatalog = useCallback(async () => {
-    const response = await request("/v1/memecoin/catalog");
-    setMemecoinCatalog(Array.isArray(response.assets) ? response.assets : []);
-  }, [request]);
   useEffect(() => {
     setCompoundOverrides((current) => {
       let changed = false;
@@ -585,13 +583,15 @@ export function BotsWorkspace({
       return changed ? next : current;
     });
   }, [data.bots]);
-  useEffect(() => {
-    if (!selected || selected.product !== "memecoin") return;
-    void refreshMemecoinCatalog().catch((error) => {
-      // A label refresh cannot interrupt the existing market or order view.
-      logDeskFailure("bots.memecoin-catalog", error);
-    });
-  }, [selected?.id, selected?.product, refreshMemecoinCatalog]);
+  useResourcePoller(
+    async (_token, signal) => request("/v1/memecoin/catalog", { signal }),
+    (response) => setMemecoinCatalog(Array.isArray(response.assets) ? response.assets : []),
+    120_000,
+    Boolean(!flashbackOnly && selected?.product === "memecoin"),
+    `memecoin-catalog:${data.environment}`,
+    (error) => logDeskFailure("bots.memecoin-catalog", error),
+    pollingWorkspace,
+  );
   const approvedMarketName = (value?: string) => {
     const label = String(value || "").trim();
     return label && !["unknown", "unknown launch"].includes(label.toLowerCase()) ? label : "";
@@ -1519,7 +1519,7 @@ export function BotsWorkspace({
                     <GradientPanel><span>LAST QUOTE</span><strong>{memecoinIntelligence.health?.latest_tick_at ? new Date(Number(memecoinIntelligence.health.latest_tick_at) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Awaiting"}</strong></GradientPanel>
                     <GradientPanel><span>TRENCH ELIGIBLE</span><strong>{Number(memecoinIntelligence.health?.trench_eligible || memecoinIntelligence.trench_eligible?.length || 0)}</strong></GradientPanel>
                     <GradientPanel><span>TRENCH PENDING</span><strong>{Number(memecoinIntelligence.health?.trench_pending || memecoinIntelligence.trench_pending?.length || 0)}</strong></GradientPanel>
-                    <GradientPanel><span>SETTLED NET</span><strong>{money(Number(data.memecoin?.pnl_summary?.all_time_usd || 0))}</strong></GradientPanel>
+                    <GradientPanel><span>SETTLED NET</span><strong>{typeof data.memecoin?.pnl_summary?.all_time_usd === "number" && Number.isFinite(data.memecoin?.pnl_summary?.all_time_usd) ? money(Number(data.memecoin?.pnl_summary?.all_time_usd)) : "Unavailable"}</strong></GradientPanel>
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
@@ -1615,6 +1615,7 @@ export function BotsWorkspace({
               <SyntheticSettlementList
                 settlements={data.synthetic?.recent_settlements || []}
                 titleId="bots-synthetic-settlements-title"
+                hasLoaded={hasLoadedDashboard}
               />
             </GradientPanel>
           )}
@@ -1781,7 +1782,7 @@ export function BotsWorkspace({
                       )}
                     </div>
                   </div>;
-                }) : <p>No Cross-Venue Arbitrage cycles have settled yet.</p>}
+                }) : <p>{arbitrageResource.hasResolved ? "No Cross-Venue Arbitrage cycles have settled yet." : "Checking recent Arbitrage cycles…"}</p>}
               </div>
             </GradientPanel>
           )}
@@ -2104,10 +2105,12 @@ export function BotsWorkspace({
             );
           })}
         </div>
-      ) : (
+      ) : hasLoadedDashboard ? (
         <>
           <EmptyBots onLaunch={() => setView("create")} isAdmin={data.user.is_admin} />
         </>
+      ) : (
+        <GradientPanel className="empty-bots"><span className="eyebrow">YOUR BOT FLEET</span><h2>Checking your bots…</h2></GradientPanel>
       )}
       {displayBots.some((bot) => bot.state === "paused") && (
         <GradientPanel className="bot-card">

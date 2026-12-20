@@ -124,7 +124,7 @@ export function useNoticeCenter(
       let legacyIds: string[] = [];
       try {
         const saved = JSON.parse(window.localStorage.getItem(storageKey) || "[]");
-        if (Array.isArray(saved)) legacyIds = [...new Set(saved.filter((id): id is string => typeof id === "string" && id.trim()))];
+        if (Array.isArray(saved)) legacyIds = [...new Set(saved.filter((id): id is string => typeof id === "string" && id.trim().length > 0))];
       } catch { return; }
       if (!legacyIds.length) return;
       try {

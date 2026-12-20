@@ -20,6 +20,7 @@ import { AdminWorkspace } from "./workspaces/admin-workspace";
 import { ProtectionWorkspace } from "./workspaces/protection-workspace";
 import { getWorkspacePresencePlan } from "./workspaces/workspace-motion";
 import {
+  clearWorkspaceResourceCache,
   useDocumentVisibility,
   WorkspacePollingProvider,
 } from "./workspaces/use-resource-poller";
@@ -1225,9 +1226,11 @@ function StatChips({
 }
 function Activity({
   ledger,
+  loaded = true,
   onViewAll,
 }: {
   ledger?: VisualDeskModel["ledger"];
+  loaded?: boolean;
   onViewAll?: () => void;
 }) {
   const [selectedEntry, setSelectedEntry] = useState<VisualDeskModel["ledger"][number] | null>(null);
@@ -1260,9 +1263,13 @@ function Activity({
               entry,
             };
           })
-      : [
+      : loaded
+        ? [
           { key: "empty", title: "No activity yet", sub: "Verified account events will appear here.", amount: 0, time: "—", status: "complete", statusLabel: "" },
-        ]
+          ]
+        : [
+            { key: "loading", title: "Checking recent activity…", sub: "", amount: null, time: "", status: "", statusLabel: "" },
+          ]
     : [
         { key: "memecoin", title: "Memecoin bot", sub: "Equity rebalance", amount: 84.2, time: "2m", status: "complete", statusLabel: "Complete" },
         { key: "synthetic", title: "Synthetic bot", sub: "Risk threshold reached", amount: -42.8, time: "18m", status: "review", statusLabel: "Review" },
@@ -2750,12 +2757,14 @@ function BotsScreen({
 export function Dashboard({
   bots,
   model,
+  dataLoaded = true,
   onManage,
   onViewActivity,
   onOpenBot,
 }: {
   bots: Bot[];
   model?: VisualDeskModel;
+  dataLoaded?: boolean;
   onManage?: () => void;
   onViewActivity?: () => void;
   onOpenBot?: (bot: Bot) => void;
@@ -2786,7 +2795,12 @@ export function Dashboard({
             </div>
           )}
         </div>
-        {bots.length === 0 ? (
+        {bots.length === 0 && !dataLoaded ? (
+          <GradientPanel className="empty-bots">
+            <span className="eyebrow">YOUR BOT FLEET</span>
+            <h2>Checking your bots…</h2>
+          </GradientPanel>
+        ) : bots.length === 0 ? (
           <GradientPanel className="empty-bots">
             <img
               src="/illustrations/empty-bots.png"
@@ -2818,7 +2832,7 @@ export function Dashboard({
           </div>
         )}
       </section>
-      <Activity ledger={model?.ledger} onViewAll={onViewActivity} />
+      <Activity ledger={model?.ledger} loaded={dataLoaded} onViewAll={onViewActivity} />
       <div className="sync-time">
         ACCOUNT SNAPSHOT · LIVE DATA
       </div>
@@ -4834,6 +4848,7 @@ export type LiveDashboard = {
   };
   synthetic?: {
     execution_mode?: "MANUAL" | "AUTO";
+    positions_available?: boolean;
     pnl_summary?: { last_24h_usd: number; all_time_usd: number } | null;
     open_positions?: Array<{ id?: string; market?: string; mode?: string; direction?: string; margin_usd?: number; entry_price?: number; stop_price?: number; take_price?: number; contract_expires_at?: number }>;
     realized_pnl_usd?: number;
@@ -6864,6 +6879,8 @@ function LiveTradePulse() {
     deskStore,
     (state: DeskState) => state.resources.dashboard as LiveDashboard | null,
   );
+  const [dashboardDataResolved, setDashboardDataResolved] = useState(false);
+  const [dashboardDetailsResolved, setDashboardDetailsResolved] = useState(false);
   const liveDeskEnabled = data?.features?.live_desk_enabled !== false;
   const verifiedDashboardRef = useRef(false);
   const activeDashboardSnapshotScopeRef = useRef<string | null>(null);
@@ -6873,6 +6890,15 @@ function LiveTradePulse() {
     const next = typeof update === "function"
       ? (update as (current: LiveDashboard | null) => LiveDashboard | null)(current)
       : update;
+    if (
+      current?.user.id !== next?.user.id
+      || current?.environment !== next?.environment
+      || current?.user.is_admin !== next?.user.is_admin
+    ) {
+      clearWorkspaceResourceCache();
+      setDashboardDataResolved(false);
+      setDashboardDetailsResolved(false);
+    }
     deskStore.applyResource("dashboard", next);
     if (next && verifiedDashboardRef.current) persistDashboardSnapshot(next);
     if (!next) {
@@ -7409,6 +7435,7 @@ function LiveTradePulse() {
       // first-time visitors on the full-screen loader.
       let next: LiveDashboard | null = null;
       let retryCount = 0;
+      let includeDetailsResolved = false;
       while (!next) {
         try {
           // Bootstrap the signed session with the compact account projection.
@@ -7417,8 +7444,9 @@ function LiveTradePulse() {
           // account is visible, the normal refresh fills the detail surfaces.
           const includeDetails = checkingSession
             ? "0"
-            : tab === "Dashboard" || tab === "Wallet" || tab === "Flashback" || tab === "Desk" ? "1" : "0";
+            : tab === "Dashboard" || tab === "Wallet" || tab === "Flashback" || tab === "Desk" || tab === "Synthetic" ? "1" : "0";
           next = await request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`, {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
+          includeDetailsResolved = includeDetails === "1";
         } catch (error) {
           if (!shouldApplyEnvironmentProjection(targetEnvironment, selectedEnvironmentRef.current)) {
             return false;
@@ -7464,8 +7492,10 @@ function LiveTradePulse() {
       verifiedDashboardRef.current = true;
       authenticatedUserRef.current = next.user.id;
       setSessionHandoffRequired(false);
-      setNotice((current) => current === "Connecting securely. Please wait a moment." ? "" : current);
+      setNoticeValue((current) => current === "Connecting securely. Please wait a moment." ? "" : current);
       updateDashboard(next);
+      setDashboardDataResolved(true);
+      if (includeDetailsResolved) setDashboardDetailsResolved(true);
       if (checkingSession) {
         window.setTimeout(() => {
           void dashboardRefreshRef.current(targetEnvironment);
@@ -7605,7 +7635,7 @@ function LiveTradePulse() {
     return () => window.clearTimeout(timer);
   }, [Boolean(data), notice, sessionHandoffRequired, webEnvironment]);
   useEffect(() => {
-    if (tab !== "Wallet" && tab !== "Flashback" && tab !== "Desk") return;
+    if (tab !== "Wallet" && tab !== "Flashback" && tab !== "Desk" && tab !== "Synthetic") return;
     void dashboardRefreshRef.current(webEnvironment);
   }, [tab, webEnvironment]);
   useEffect(() => {
@@ -8291,6 +8321,8 @@ function LiveTradePulse() {
     }
   };
   const walletEnvironment = data.user.is_admin ? webEnvironment : "mainnet";
+  const dashboardDataReady = dashboardDataResolved && data.environment === webEnvironment;
+  const dashboardDetailsReady = dashboardDetailsResolved && data.environment === webEnvironment;
   const workspacePresence = getWorkspacePresencePlan(Boolean(reduceMotion));
   return (
     <DeskLanguageProvider language={uiLanguage}>
@@ -8350,10 +8382,14 @@ function LiveTradePulse() {
               </button>
             </div>
           )}
-          <WorkspacePollingProvider activeWorkspace={tab} isVisible={isDocumentVisible}>
+          <WorkspacePollingProvider
+            activeWorkspace={tab}
+            cacheScope={`${data.user.id}:${data.user.is_admin ? "admin" : "customer"}:${webEnvironment}:${walletEnvironment}`}
+            isVisible={isDocumentVisible}
+          >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
-              key={tab}
+              key={`${data.user.id}:${data.user.is_admin ? "admin" : "customer"}:${webEnvironment}:${tab}`}
               className="workspace-transition"
               initial={workspacePresence.initial}
               animate={workspacePresence.enter}
@@ -8478,6 +8514,7 @@ function LiveTradePulse() {
           {tab === "Bots" && (
             <BotsWorkspace
               data={data}
+              hasLoadedDashboard={dashboardDataReady}
               request={request}
               reload={reloadDashboard}
               onActionResult={applyActionResult}
@@ -8489,6 +8526,7 @@ function LiveTradePulse() {
           {tab === "Flashback" && (
             <FlashbackWorkspace
               data={data}
+              hasLoadedDashboard={dashboardDataReady}
               request={request}
               reload={reloadDashboard}
               onActionResult={applyActionResult}
@@ -8561,6 +8599,7 @@ function LiveTradePulse() {
             <SyntheticWorkspace
               account={data}
               environment={webEnvironment}
+              hasLoadedDashboard={dashboardDetailsReady}
               marketChart={MarketChart}
               onDashboardPatch={updateDashboard}
               onNotice={setScopedNotice}
