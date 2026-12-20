@@ -1,28 +1,30 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { DeskLocalized } from "../desk-language";
 import { logDeskFailure } from "../../lib/desk-api";
 import { formatCustomerState } from "../../lib/activity-presentation";
+import type { LiveDashboard } from "../tradepulse-shell";
 import {
   GradientPanel,
   Send,
   StateIcon,
 } from "./shared-ui";
 
-export type HelpDashboard = {
-  community_url: string;
-  recovery_cases?: Array<{ id: string | number; asset: string; network: string; status: string }>;
-};
+export type HelpDashboard = Pick<LiveDashboard, "community_url" | "recovery_cases">;
 
 export function HelpWorkspace({
   data,
+  hasLoadedData,
   request,
   onNotice,
+  onRecoveryCasesChange,
 }: {
   data: HelpDashboard;
+  hasLoadedData: boolean;
   request: (path: string, options?: RequestInit) => Promise<any>;
   onNotice: (message: string) => void;
+  onRecoveryCasesChange: (cases: NonNullable<HelpDashboard["recovery_cases"]>) => void;
 }) {
   const [network, setNetwork] = useState("");
   const [asset, setAsset] = useState("");
@@ -30,11 +32,8 @@ export function HelpWorkspace({
   const [address, setAddress] = useState("");
   const [details, setDetails] = useState("");
   const [recoveryPending, setRecoveryPending] = useState(false);
-  const [recoveryCases, setRecoveryCases] = useState(data.recovery_cases || []);
+  const recoveryCases = data.recovery_cases || [];
   const fieldId = useId();
-  useEffect(() => {
-    setRecoveryCases(data.recovery_cases || []);
-  }, [data.recovery_cases]);
   return (
     <DeskLocalized>
     <div className="account-screen">
@@ -157,18 +156,18 @@ export function HelpWorkspace({
               setAddress("");
               setDetails("");
               if (result.recovery_case) {
-                setRecoveryCases((current) => [
+                onRecoveryCasesChange([
                   result.recovery_case,
-                  ...current.filter((recovery) => recovery.id !== result.recovery_case.id),
+                  ...recoveryCases.filter((recovery) => recovery.id !== result.recovery_case.id),
                 ]);
               }
               onNotice("Recovery case submitted for review.");
             } catch (error) {
               logDeskFailure("support.recovery-create", error);
               onNotice("TradeMemo could not submit this recovery case. Please try again.");
-              void request("/v1/dashboard")
+              void request("/v1/dashboard?include_details=0")
                 .then((latest) => {
-                  if (Array.isArray(latest?.recovery_cases)) setRecoveryCases(latest.recovery_cases);
+                  if (Array.isArray(latest?.recovery_cases)) onRecoveryCasesChange(latest.recovery_cases);
                 })
                 .catch((refreshError) => logDeskFailure("support.recovery-reconcile", refreshError));
             } finally {
@@ -193,9 +192,9 @@ export function HelpWorkspace({
               </div>
             ))}
           </div>
-        ) : (
+        ) : hasLoadedData ? (
           <p>No recovery cases submitted.</p>
-        )}
+        ) : null}
       </GradientPanel>
       <GradientPanel className="flow-card support-contact-panel">
         <span className="eyebrow">SUPPORT</span>

@@ -5,6 +5,7 @@ import { AccessibleDialog } from "../accessible-dialog";
 import { logDeskFailure } from "../../lib/desk-api";
 import { translateDesk, translateDeskPhrase, type LanguageCode } from "../../lib/desk-i18n";
 import { DeskLocalized, useDeskLanguage } from "../desk-language";
+import type { LiveDashboard } from "../tradepulse-shell";
 import { useResourcePoller } from "./use-resource-poller";
 import {
   avatarOptions,
@@ -37,11 +38,7 @@ type DailyCheckinState = {
   };
 };
 
-export type AccountDashboard = {
-  user: { first_name?: string; username?: string; tier: string; language_code?: LanguageCode; security_code_set?: boolean };
-  notifications: Record<string, boolean>;
-  whitelist: Array<{ id: string | number; nickname: string; chain: string; address: string; cooling_until?: number }>;
-};
+export type AccountDashboard = Pick<LiveDashboard, "user" | "notifications" | "whitelist">;
 
 const languages: Array<{ code: LanguageCode; label: string; flag: string }> = [
   { code: "en", label: "English", flag: "locale-en.svg" },
@@ -66,6 +63,10 @@ export function AccountWorkspace({
   onNotificationsRequestHandled,
   onOpenHelp,
   onLanguageChange,
+  onNotificationsChange,
+  onWhitelistChange,
+  onSecurityCodeSetChange,
+  onDashboardRefresh,
   onLogout,
   isAdmin = false,
 }: {
@@ -80,6 +81,10 @@ export function AccountWorkspace({
   onNotificationsRequestHandled?: () => void;
   onOpenHelp?: () => void;
   onLanguageChange: (language: LanguageCode) => Promise<void>;
+  onNotificationsChange?: (notifications: Record<string, boolean>) => void;
+  onWhitelistChange?: (routes: AccountDashboard["whitelist"]) => void;
+  onSecurityCodeSetChange?: (enabled: boolean) => void;
+  onDashboardRefresh?: () => void;
   onLogout: () => Promise<void>;
   isAdmin?: boolean;
 }) {
@@ -157,12 +162,12 @@ export function AccountWorkspace({
     if (!isAdmin) setDailyCheckin(null);
   }, [isAdmin]);
   useEffect(() => {
-    if (!openNotificationsRequest) return;
+    if (!openNotificationsRequest || !hasLoadedData) return;
     setModal("notifications");
     onNotificationsRequestHandled?.();
-  }, [openNotificationsRequest, onNotificationsRequestHandled]);
+  }, [hasLoadedData, openNotificationsRequest, onNotificationsRequestHandled]);
   const updateNotification = async (key: string, label: string, enabled: boolean) => {
-    if (notificationRequestPending.current.has(key)) return;
+    if (!hasLoadedData || notificationRequestPending.current.has(key)) return;
     notificationRequestPending.current.add(key);
     setModalFeedback(null);
     const next = !enabled;
@@ -173,9 +178,12 @@ export function AccountWorkspace({
         method: "POST",
         body: JSON.stringify({ name: key, enabled: next }),
       });
-      if (result.notifications && typeof result.notifications === "object") {
-        setNotificationState((current) => ({ ...current, [key]: Boolean(result.notifications[key]) }));
+      if (!result.notifications || typeof result.notifications !== "object") {
+        throw new TypeError("Notification preferences were not returned.");
       }
+      const notifications = result.notifications as Record<string, boolean>;
+      setNotificationState(notifications);
+      onNotificationsChange?.(notifications);
       const message = translateDeskPhrase(language, "{label} notification {state}.", {
         label: translateDeskPhrase(language, label),
         state: translateDeskPhrase(language, next ? "enabled" : "disabled"),
@@ -186,6 +194,7 @@ export function AccountWorkspace({
       setNotificationState((current) => ({ ...current, [key]: enabled }));
       setModalFeedback(null);
       onNotice("");
+      onDashboardRefresh?.();
     } finally {
       notificationRequestPending.current.delete(key);
       setNotificationPending((current) => {
@@ -210,12 +219,15 @@ export function AccountWorkspace({
     body: object,
     message: string,
     closeModal = true,
+    onSuccess?: (result: any) => void,
   ): Promise<boolean> => {
     if (accountPending) return false;
     setAccountPending(true);
     setModalFeedback(null);
     try {
-      await request(path, { method: "POST", body: JSON.stringify(body) });
+      const result = await request(path, { method: "POST", body: JSON.stringify(body) });
+      onSuccess?.(result);
+      if (path === "/v1/account/reset") onDashboardRefresh?.();
       const localizedMessage = translateDeskPhrase(language, message);
       setModalFeedback({ message: localizedMessage, error: false });
       onNotice(localizedMessage);
@@ -227,6 +239,7 @@ export function AccountWorkspace({
     } catch {
       setModalFeedback(null);
       onNotice("TradeMemo could not save this change. Please try again.");
+      onDashboardRefresh?.();
       return false;
     } finally {
       setAccountPending(false);
@@ -240,7 +253,7 @@ export function AccountWorkspace({
           <h2>{translateDesk(language, "account.title")}</h2>
         </div>
         <div className="security-chip">
-          <StateIcon name="lock" /> {securityCodeSet ? "CODE SET" : "SET CODE"}
+          <StateIcon name="lock" /> {hasLoadedData ? securityCodeSet ? "CODE SET" : "SET CODE" : "SECURITY"}
         </div>
       </div>
       <GradientPanel className="profile-card">
@@ -251,8 +264,8 @@ export function AccountWorkspace({
           <strong>{data.user.first_name || "Telegram user"}</strong>
           <small>{data.user.username ? `@${data.user.username} · ${data.user.tier}` : data.user.tier}</small>
         </div>
-        <button className="profile-code-status" type="button" onClick={() => setModal("code")}>
-          {securityCodeSet ? "Security code set" : "Set security code"}
+        <button className="profile-code-status" type="button" disabled={!hasLoadedData} onClick={() => setModal("code")}>
+          {hasLoadedData ? securityCodeSet ? "Security code set" : "Set security code" : "Security code"}
           <ChevronRight />
         </button>
       </GradientPanel>
@@ -362,13 +375,13 @@ export function AccountWorkspace({
           </div>
           <ChevronRight />
         </button>
-        <button className="account-action" onClick={() => setModal("code")}>
+        <button className="account-action" disabled={!hasLoadedData} onClick={() => setModal("code")}>
           <span>
             <ShieldCheck />
           </span>
           <div>
             <strong>Withdrawal security code</strong>
-            <small>{securityCodeSet ? "Change code" : "Set code before withdrawing"}</small>
+            <small>{hasLoadedData ? securityCodeSet ? "Change code" : "Set code before withdrawing" : "—"}</small>
           </div>
           <ChevronRight />
         </button>
@@ -382,6 +395,7 @@ export function AccountWorkspace({
         </button>
         <button
           className="account-action"
+          disabled={!hasLoadedData}
           onClick={() => setModal("notifications")}
         >
           <span>
@@ -402,7 +416,7 @@ export function AccountWorkspace({
             <strong>Notifications</strong>
             <small>
               {translateDeskPhrase(language, "{count} of 4 preferences enabled", {
-                count: enabledNotificationCount,
+                count: hasLoadedData ? enabledNotificationCount : "—",
               })}
             </small>
           </div>
@@ -561,7 +575,10 @@ export function AccountWorkspace({
                       securityCodeSet ? { code, current_code: currentCode } : { code },
                       securityCodeSet ? "Withdrawal security code changed." : "Withdrawal security code saved.",
                     );
-                    if (saved) setSecurityCodeSet(true);
+                    if (saved) {
+                      setSecurityCodeSet(true);
+                      onSecurityCodeSetChange?.(true);
+                    }
                   }}
                 >
                   {accountPending ? "Saving…" : securityCodeSet ? "Confirm code change" : "Save security code"} <ShieldCheck />
@@ -596,7 +613,10 @@ export function AccountWorkspace({
                     <button className="primary-action" disabled={code.length !== 6 || code !== confirmCode || accountPending} onClick={async () => {
                       if (code !== confirmCode) return setModalFeedback({ message: "New code and confirmation must match.", error: true });
                       const saved = await post("/v1/account/security-code/recovery/complete", { token: recoveryToken, code }, "Security code saved.");
-                      if (saved) setSecurityCodeSet(true);
+                      if (saved) {
+                        setSecurityCodeSet(true);
+                        onSecurityCodeSetChange?.(true);
+                      }
                     }}>{accountPending ? "Saving…" : "Save security code"} <ShieldCheck /></button>
                   </>
                 )}
@@ -690,9 +710,11 @@ export function AccountWorkspace({
                           setRemovingRoute(route.id);
                           try {
                             const result = await request(`/v1/account/whitelist/${encodeURIComponent(String(route.id))}`, { method: "DELETE" });
-                            if (Array.isArray(result.routes)) setWhitelistState(result.routes);
+                            if (!Array.isArray(result.routes)) throw new TypeError("Saved destinations were not returned.");
+                            setWhitelistState(result.routes);
+                            onWhitelistChange?.(result.routes);
                             onNotice(translateDeskPhrase(language, "Saved destination removed."));
-                          } catch { onNotice(""); }
+                          } catch { onNotice(""); onDashboardRefresh?.(); }
                           finally { setRemovingRoute(null); }
                         }}>{removingRoute === route.id ? "Removing…" : "Remove"}</button>
                       </div>
@@ -748,6 +770,12 @@ export function AccountWorkspace({
                       "/v1/account/whitelist",
                       { chain, nickname, address },
                       "Destination saved. It becomes available after the security delay.",
+                      true,
+                      (result) => {
+                        if (!Array.isArray(result.routes)) throw new TypeError("Saved destinations were not returned.");
+                        setWhitelistState(result.routes);
+                        onWhitelistChange?.(result.routes);
+                      },
                     )
                   }
                 >

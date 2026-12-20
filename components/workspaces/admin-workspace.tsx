@@ -89,6 +89,64 @@ function money(value: number) {
   }).format(Number(value || 0));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isAdminReadStatus(value: unknown): value is { state: "fresh" | "stale" | "unavailable"; updated_at: number | null } {
+  return isRecord(value)
+    && (value.state === "fresh" || value.state === "stale" || value.state === "unavailable")
+    && (value.updated_at === null || isFiniteNumber(value.updated_at));
+}
+
+function isInvestorDirectoryRow(value: unknown): value is InvestorDirectoryRow {
+  if (!isRecord(value) || !isRecord(value.balance)) return false;
+  return Number.isSafeInteger(value.user_id)
+    && typeof value.name === "string"
+    && typeof value.username === "string"
+    && isFiniteNumber(value.balance.available_usd)
+    && isFiniteNumber(value.balance.locked_usd)
+    && isFiniteNumber(value.balance.equity_usd)
+    && isFiniteNumber(value.total_deposited_usd)
+    && Number.isSafeInteger(value.deposit_count)
+    && Number.isSafeInteger(value.withdrawal_count);
+}
+
+function isInvestorProfile(value: unknown): value is InvestorProfile {
+  return isRecord(value)
+    && Array.isArray(value.deposits)
+    && value.deposits.every((item: unknown) => isRecord(item)
+      && Number.isSafeInteger(item.id)
+      && isFiniteNumber(item.amount_usd)
+      && typeof item.status === "string"
+      && isFiniteNumber(item.created_at))
+    && Array.isArray(value.withdrawals)
+    && value.withdrawals.every((item: unknown) => isRecord(item)
+      && typeof item.id === "string"
+      && isFiniteNumber(item.amount_usd)
+      && typeof item.status === "string"
+      && isFiniteNumber(item.created_at))
+    && isInvestorDirectoryRow(value);
+}
+
+function isFundingActivityItem(value: unknown): value is FundingActivityItem {
+  return isRecord(value)
+    && typeof value.id === "string"
+    && (value.kind === "deposit" || value.kind === "withdrawal")
+    && Number.isSafeInteger(value.user_id)
+    && typeof value.name === "string"
+    && typeof value.username === "string"
+    && isFiniteNumber(value.amount_usd)
+    && typeof value.asset === "string"
+    && typeof value.chain === "string"
+    && typeof value.status === "string"
+    && isFiniteNumber(value.created_at);
+}
+
 function fundingActivityTime(timestamp: number) {
   const date = new Date(Number(timestamp) * 1000);
   if (!Number.isFinite(date.getTime())) return "Time unavailable";
@@ -337,6 +395,8 @@ export function AdminWorkspace({
   onNotice: (message: string) => void;
   onLiveDeskEnabledChange: (enabled: boolean) => void;
 }) {
+  const environmentRef = useRef(environment);
+  environmentRef.current = environment;
   const [target, setTarget] = useState("");
   const [onboardingTarget, setOnboardingTarget] = useState("");
   const [amount, setAmount] = useState("");
@@ -354,16 +414,8 @@ export function AdminWorkspace({
   const [broadcastPending, setBroadcastPending] = useState(false);
   const [adminMember, setAdminMember] = useState("");
   const [syntheticConfig, setSyntheticConfig] = useState<Record<string, string>>({});
-  const [syntheticAutoRejections, setSyntheticAutoRejections] = useState<Array<{
-    timestamp: number;
-    user_id: number;
-    signal_id: string;
-    reason: string;
-  }>>([]);
-  const [syntheticAutoRejectionsLoaded, setSyntheticAutoRejectionsLoaded] = useState(false);
-  const [syntheticAutoRejectionsPending, setSyntheticAutoRejectionsPending] = useState(false);
-  const [memecoinConfig, setMemecoinConfig] = useState<Record<string, string>>({});
-  const [memecoinMetrics, setMemecoinMetrics] = useState<Record<string, number | boolean>>({});
+  const [syntheticConfigLoaded, setSyntheticConfigLoaded] = useState(false);
+  const syntheticConfigLoadRef = useRef<(isActive: () => boolean) => Promise<void>>(async () => {});
   const [dailyRollTarget, setDailyRollTarget] = useState<DailyRollTargetSettings | null>(null);
   const [dailyRollTargetDraft, setDailyRollTargetDraft] = useState("2");
   const [pendingAdminActions, setPendingAdminActions] = useState<Record<string, boolean>>({});
@@ -414,9 +466,16 @@ export function AdminWorkspace({
   }>(
     async (_token, signal) => {
       const response = await request("/v1/admin/investors", { signal }, environment, 15_000);
+      if (
+        !Array.isArray(response.investors)
+        || !response.investors.every(isInvestorDirectoryRow)
+        || !isAdminReadStatus(response.status)
+      ) {
+        throw new TypeError("Investor directory response was incomplete.");
+      }
       return {
-        investors: Array.isArray(response.investors) ? response.investors : [],
-        status: response.status || null,
+        investors: response.investors,
+        status: response.status,
       };
     },
     () => {},
@@ -426,29 +485,57 @@ export function AdminWorkspace({
     (error) => logDeskFailure("admin.investors", error),
     "Admin",
   );
+  const syntheticAutoRejectionsResource = useResourcePoller<{
+    auto_rejections: Array<{ timestamp: number; user_id: number; signal_id: string; reason: string }>;
+  }>(
+    async (_token, signal) => {
+      const response = await request("/v1/admin/synthetic-auto-rejections", { signal }, environment);
+      if (
+        !Array.isArray(response.auto_rejections)
+        || !response.auto_rejections.every((item: unknown) => isRecord(item)
+          && isFiniteNumber(item.timestamp)
+          && Number.isSafeInteger(item.user_id)
+          && typeof item.signal_id === "string"
+          && typeof item.reason === "string")
+      ) {
+        throw new TypeError("Synthetic Auto rejection response was incomplete.");
+      }
+      return { auto_rejections: response.auto_rejections };
+    },
+    () => {},
+    30_000,
+    systemControlsOpen,
+    `admin-synthetic-auto-rejections:${environment}`,
+    (error) => logDeskFailure("admin.synthetic-rejections", error),
+    "Admin",
+  );
+  const syntheticAutoRejections = syntheticAutoRejectionsResource.data?.auto_rejections ?? [];
+  const syntheticAutoRejectionsLoaded = syntheticAutoRejectionsResource.hasResolved;
   const investorDirectory = investorDirectoryResource.data?.investors ?? null;
   const investorDirectoryStatus = investorDirectoryResource.data?.status ?? null;
   const investorDirectoryPending = investorDirectoryResource.isInitialLoading;
-  const investorDirectoryError = investorDirectoryResource.status === "error"
-    ? investorDirectory
-      ? "Refresh failed; showing the last verified investor directory."
-      : "The investor directory is temporarily unavailable. It will retry while this section remains open."
-    : "";
+  const investorDirectoryReadFailed = investorDirectoryResource.status === "error";
   const [investorFilter, setInvestorFilter] = useState("");
   const [investorProfile, setInvestorProfile] = useState<InvestorProfile | null>(null);
+  const [investorProfileEnvironment, setInvestorProfileEnvironment] = useState<string | null>(null);
   const [investorProfileStatus, setInvestorProfileStatus] = useState<{ state: "fresh" | "stale" | "unavailable"; updated_at: number | null } | null>(null);
   const [investorProfilePending, setInvestorProfilePending] = useState(false);
+  const [investorProfileReady, setInvestorProfileReady] = useState(false);
+  const investorProfileRequest = useRef(0);
   const [fundingActivity, setFundingActivity] = useState<FundingActivityItem[]>([]);
   const [fundingActivityStatus, setFundingActivityStatus] = useState<{ state: "fresh" | "stale"; updated_at: number } | null>(null);
   const [fundingActivityHasMore, setFundingActivityHasMore] = useState(false);
   const [fundingActivityNextCursor, setFundingActivityNextCursor] = useState<FundingActivityCursor | null>(null);
-  const [fundingActivityError, setFundingActivityError] = useState("");
+  const [fundingActivityReadFailed, setFundingActivityReadFailed] = useState(false);
+  const [fundingActivityErrorEnvironment, setFundingActivityErrorEnvironment] = useState<string | null>(null);
+  const [fundingActivityDataEnvironment, setFundingActivityDataEnvironment] = useState<string | null>(null);
   const [fundingActivityPending, setFundingActivityPending] = useState({ refresh: false, older: false });
   const [fundingActivityOpen, setFundingActivityOpen] = useState(false);
   const fundingActivityRequestId = useRef(0);
   const fundingActivitySubmitting = useRef({ refresh: false, older: false });
   const fundingActivityLoadRef = useRef<(mode: "refresh" | "older") => Promise<void>>(async () => {});
   const [adminTicket, setAdminTicket] = useState<(AdminOverview["tickets"][number] & { messages?: Array<{ id: number; author_role: "user" | "admin"; body: string; created_at: number }> }) | null>(null);
+  const [adminTicketReadFailed, setAdminTicketReadFailed] = useState(false);
   const [adminTicketReply, setAdminTicketReply] = useState("");
   const [ticketStatusOverrides, setTicketStatusOverrides] = useState<Record<string, string>>({});
   const ticketStatusQueues = useRef(new Map<string, Promise<void>>());
@@ -512,8 +599,12 @@ export function AdminWorkspace({
     setWithdrawalReview(null);
     setWithdrawalError("");
     setInvestorFilter("");
+    investorProfileRequest.current += 1;
     setInvestorProfile(null);
+    setInvestorProfileEnvironment(null);
     setInvestorProfileStatus(null);
+    setInvestorProfileReady(false);
+    setInvestorProfilePending(false);
   }, [environment]);
   useEffect(() => {
     setDepositBonusDraft(activeDepositBonus);
@@ -570,41 +661,46 @@ export function AdminWorkspace({
       setWithdrawalPendingKey(null);
     }
   };
+  const loadSyntheticConfig = async (isActive: () => boolean) => {
+    try {
+      const response = await request("/v1/admin/synthetic-config", {}, "mainnet");
+      if (!isRecord(response.settings) || response.stale === true) {
+        throw new TypeError("Synthetic settings could not be confirmed.");
+      }
+      const settings = Object.fromEntries(
+        Object.entries(response.settings).map(([key, value]) => [key, String(value ?? "")]),
+      );
+      const requiredKeys = [
+        "global_trading_pause",
+        "per_user_exposure_cap_usd",
+        "per_market_exposure_cap_usd",
+        "global_exposure_cap_usd",
+        "principal_liquidity_usd",
+        "fee_bps_explorer",
+        "fee_bps_dedicated",
+        "fee_bps_whale",
+      ];
+      if (
+        requiredKeys.some((key) => !settings[key])
+        || !["true", "false"].includes(settings.global_trading_pause)
+      ) {
+        throw new TypeError("Synthetic settings were missing required controls.");
+      }
+      if (isActive()) {
+        setSyntheticConfig(settings);
+        setSyntheticConfigLoaded(true);
+      }
+    } catch (error) {
+      if (isActive()) {
+        logDeskFailure("admin.synthetic-config", error);
+      }
+    }
+  };
+  syntheticConfigLoadRef.current = loadSyntheticConfig;
   useEffect(() => {
     if (!systemControlsOpen) return;
     let active = true;
-    request("/v1/admin/synthetic-config")
-      .then((response) => {
-        if (active) setSyntheticConfig(response.settings || {});
-      })
-      .catch((error) => {
-        if (active) logDeskFailure("admin.synthetic-config", error);
-      });
-    setSyntheticAutoRejections([]);
-    setSyntheticAutoRejectionsLoaded(false);
-    setSyntheticAutoRejectionsPending(true);
-    request("/v1/admin/synthetic-auto-rejections", {}, environment)
-      .then((response) => {
-        if (!active) return;
-        setSyntheticAutoRejections(Array.isArray(response.auto_rejections) ? response.auto_rejections : []);
-        setSyntheticAutoRejectionsLoaded(true);
-      })
-      .catch((error) => {
-        if (!active) return;
-        logDeskFailure("admin.synthetic-rejections", error);
-      })
-      .finally(() => {
-        if (active) setSyntheticAutoRejectionsPending(false);
-      });
-    request("/v1/admin/memecoin-config")
-      .then((response) => {
-        if (!active) return;
-        setMemecoinConfig(response.settings || {});
-        setMemecoinMetrics(response.metrics || {});
-      })
-      .catch((error) => {
-        if (active) logDeskFailure("admin.memecoin-config", error);
-      });
+    void syntheticConfigLoadRef.current(() => active);
     if (environment === "mainnet") {
       request("/v1/admin/daily-roll-target", {}, "mainnet")
         .then((response) => {
@@ -615,7 +711,14 @@ export function AdminWorkspace({
             min_percent: Number(response.min_percent),
             max_percent: Number(response.max_percent),
           };
-          if (!Number.isFinite(next.target_percent)) return;
+          if (
+            !Object.values(next).every(Number.isFinite)
+            || next.allocation_threshold_usd <= 0
+            || next.min_percent > next.target_percent
+            || next.target_percent > next.max_percent
+          ) {
+            throw new TypeError("Daily target settings response was incomplete.");
+          }
           setDailyRollTarget(next);
           setDailyRollTargetDraft(String(next.target_percent));
         })
@@ -648,6 +751,7 @@ export function AdminWorkspace({
   const validDepositBonus = /^(?:0|[1-9]\d?)(?:\.\d{1,2})?|100(?:\.0{1,2})?$/.test(depositBonusDraft.trim());
   const parsedDailyRollTarget = Number(dailyRollTargetDraft);
   const validDailyRollTarget = Number.isFinite(parsedDailyRollTarget)
+    && dailyRollTarget !== null
     && parsedDailyRollTarget >= (dailyRollTarget?.min_percent ?? 2)
     && parsedDailyRollTarget <= (dailyRollTarget?.max_percent ?? 4);
   const post = async (
@@ -698,6 +802,14 @@ export function AdminWorkspace({
         "mainnet",
       );
       const nextValue = Number(response.target_percent);
+      if (
+        !dailyRollTarget
+        || !Number.isFinite(nextValue)
+        || nextValue < dailyRollTarget.min_percent
+        || nextValue > dailyRollTarget.max_percent
+      ) {
+        throw new TypeError("Daily target save response was incomplete.");
+      }
       setDailyRollTarget((current) => current ? { ...current, target_percent: nextValue } : current);
       setDailyRollTargetDraft(String(nextValue));
       onNotice("Daily target saved.");
@@ -722,6 +834,7 @@ export function AdminWorkspace({
       fundingActivitySubmitting.current[mode]
       || (mode === "older" && (
         fundingActivitySubmitting.current.refresh
+        || fundingActivityDataEnvironment !== environment
         || !fundingActivityHasMore
         || !cursor
       ))
@@ -732,8 +845,6 @@ export function AdminWorkspace({
       requestId = ++fundingActivityRequestId.current;
       fundingActivitySubmitting.current = { refresh: true, older: false };
       setFundingActivityPending({ refresh: true, older: false });
-      setFundingActivityHasMore(false);
-      setFundingActivityNextCursor(null);
     } else {
       fundingActivitySubmitting.current = {
         ...fundingActivitySubmitting.current,
@@ -741,7 +852,8 @@ export function AdminWorkspace({
       };
       setFundingActivityPending((current) => ({ ...current, older: true }));
     }
-    setFundingActivityError("");
+    setFundingActivityReadFailed(false);
+    setFundingActivityErrorEnvironment(null);
 
     const query = new URLSearchParams({ limit: "50" });
     if (cursor) {
@@ -758,21 +870,37 @@ export function AdminWorkspace({
         15_000,
       );
       if (requestId !== fundingActivityRequestId.current) return;
-      const items = Array.isArray(response.items) ? response.items as FundingActivityItem[] : [];
+      if (
+        !Array.isArray(response.items)
+        || !response.items.every(isFundingActivityItem)
+        || typeof response.has_more !== "boolean"
+        || (response.has_more && (!isRecord(response.next_cursor)
+          || !isFiniteNumber(response.next_cursor.created_at)
+          || (response.next_cursor.kind !== "deposit" && response.next_cursor.kind !== "withdrawal")
+          || typeof response.next_cursor.id !== "string"))
+        || !isRecord(response.status)
+        || (response.status.state !== "fresh" && response.status.state !== "stale")
+        || !isFiniteNumber(response.status.updated_at)
+      ) {
+        throw new TypeError("Funding activity response was incomplete.");
+      }
+      const items = response.items as FundingActivityItem[];
       setFundingActivity((current) => mode === "refresh" ? items : [...current, ...items]);
+      setFundingActivityDataEnvironment(environment);
       setFundingActivityHasMore(response.has_more === true);
-      setFundingActivityNextCursor(response.next_cursor || null);
-      setFundingActivityStatus(response.status || null);
+      setFundingActivityNextCursor(response.has_more ? response.next_cursor as FundingActivityCursor : null);
+      setFundingActivityStatus(response.status as { state: "fresh" | "stale"; updated_at: number });
+      setFundingActivityReadFailed(false);
+      setFundingActivityErrorEnvironment(null);
     } catch (error) {
       if (requestId !== fundingActivityRequestId.current) return;
       logDeskFailure("admin.funding-activity", error);
-      setFundingActivityError(
-        mode === "refresh"
-          ? "Funding history is temporarily unavailable; retry the refresh."
-          : "Older funding records could not be loaded; retry to continue.",
-      );
+      setFundingActivityErrorEnvironment(environment);
+      setFundingActivityReadFailed(true);
       if (fundingActivityStatus) {
-        setFundingActivityStatus({ ...fundingActivityStatus, state: "stale" });
+        if (fundingActivityDataEnvironment === environment) {
+          setFundingActivityStatus({ ...fundingActivityStatus, state: "stale" });
+        }
       }
     } finally {
       if (requestId === fundingActivityRequestId.current) {
@@ -787,53 +915,65 @@ export function AdminWorkspace({
   fundingActivityLoadRef.current = loadFundingActivity;
   useEffect(() => {
     if (!fundingActivityOpen) return;
-    setFundingActivity([]);
-    setFundingActivityStatus(null);
-    setFundingActivityHasMore(false);
-    setFundingActivityNextCursor(null);
-    setFundingActivityError("");
-    setFundingActivityPending({ refresh: false, older: false });
     void fundingActivityLoadRef.current("refresh");
     return () => {
       fundingActivityRequestId.current += 1;
       fundingActivitySubmitting.current = { refresh: false, older: false };
+      setFundingActivityPending({ refresh: false, older: false });
     };
   }, [environment, fundingActivityOpen]);
   const openInvestorProfile = async (row: InvestorDirectoryRow) => {
     if (investorProfilePending) return;
+    const requestId = ++investorProfileRequest.current;
+    const requestEnvironment = environment;
     setInvestorProfile({ ...row, deposits: [], withdrawals: [] });
+    setInvestorProfileEnvironment(requestEnvironment);
     setInvestorProfileStatus(null);
+    setInvestorProfileReady(false);
     setInvestorProfilePending(true);
     try {
-      const response = await request(`/v1/admin/investors/${row.user_id}`, {}, environment, 15_000);
-      setInvestorProfile(response.investor || null);
-      setInvestorProfileStatus(response.status || null);
+      const response = await request(`/v1/admin/investors/${row.user_id}`, {}, requestEnvironment, 15_000);
+      if (requestId !== investorProfileRequest.current || environmentRef.current !== requestEnvironment) return;
+      if (
+        !isInvestorProfile(response.investor)
+        || response.investor.user_id !== row.user_id
+        || !isAdminReadStatus(response.status)
+      ) {
+        throw new TypeError("Investor profile response was incomplete.");
+      }
+      setInvestorProfile(response.investor);
+      setInvestorProfileStatus(response.status);
+      setInvestorProfileReady(true);
     } catch (error) {
+      if (requestId !== investorProfileRequest.current || environmentRef.current !== requestEnvironment) return;
       logDeskFailure("admin.investor-profile", error);
-      setInvestorProfile(null);
-      onNotice("Investor history is temporarily unavailable.");
     } finally {
-      setInvestorProfilePending(false);
+      if (requestId === investorProfileRequest.current && environmentRef.current === requestEnvironment) {
+        setInvestorProfilePending(false);
+      }
     }
   };
   const closeAdminTicket = () => {
     adminTicketRequest.current += 1;
     setAdminTicket(null);
+    setAdminTicketReadFailed(false);
   };
   const openAdminTicket = async (ticket: AdminOverview["tickets"][number]) => {
     const actionKey = `support:${ticket.id}:open`;
     if (isAdminActionPending(actionKey)) return;
     const requestId = ++adminTicketRequest.current;
     setAdminTicket({ ...ticket, messages: [] });
+    setAdminTicketReadFailed(false);
     setAdminTicketReply("");
     setPendingAdminActions((current) => ({ ...current, [actionKey]: true }));
     try {
       const response = await request(`/v1/admin/tickets/${ticket.id}`);
       if (requestId !== adminTicketRequest.current) return;
-      setAdminTicket({ ...(response.ticket || ticket), messages: Array.isArray(response.messages) ? response.messages : [] });
+      if (!Array.isArray(response.messages)) throw new TypeError("Support conversation response was incomplete.");
+      setAdminTicket({ ...(response.ticket || ticket), messages: response.messages });
     } catch (error) {
       if (requestId === adminTicketRequest.current) {
-        setAdminTicket(null);
+        setAdminTicketReadFailed(true);
         logDeskFailure("admin.support-ticket", error);
       }
     } finally {
@@ -848,10 +988,12 @@ export function AdminWorkspace({
     try {
       const response = await request(`/v1/admin/tickets/${ticketId}`);
       if (requestId === adminTicketRequest.current && adminTicket?.id === ticketId) {
+        if (!Array.isArray(response.messages)) throw new TypeError("Support conversation response was incomplete.");
         setAdminTicket({
           ...(response.ticket || adminTicket),
-          messages: Array.isArray(response.messages) ? response.messages : [],
+          messages: response.messages,
         });
+        setAdminTicketReadFailed(false);
       }
     } catch (error) {
       if (requestId === adminTicketRequest.current && adminTicket?.id === ticketId) {
@@ -986,14 +1128,20 @@ export function AdminWorkspace({
   };
   const saveSyntheticConfig = async (settings: Record<string, string>) => {
     const actionKey = `synthetic-config:${Object.keys(settings).sort().join(",")}`;
-    if (isAdminActionPending(actionKey)) return;
+    if (!syntheticConfigLoaded || isAdminActionPending(actionKey)) return;
     setPendingAdminActions((current) => ({ ...current, [actionKey]: true }));
     try {
       const response = await request("/v1/admin/synthetic-config", {
         method: "PUT",
         body: JSON.stringify({ settings }),
-      });
-      setSyntheticConfig((current) => ({ ...current, ...(response.settings || settings) }));
+      }, "mainnet");
+      if (!isRecord(response.settings) || Object.keys(settings).some((key) => response.settings[key] === undefined)) {
+        throw new TypeError("Synthetic settings save was not confirmed.");
+      }
+      setSyntheticConfig((current) => ({
+        ...current,
+        ...Object.fromEntries(Object.entries(response.settings).map(([key, value]) => [key, String(value)])),
+      }));
       onNotice("Synthetic configuration saved and audit logged.");
     } catch (error) {
       logDeskFailure("admin.synthetic-config", error);
@@ -1446,6 +1594,11 @@ export function AdminWorkspace({
   const canQueueAutouserRun = Boolean(autouserFile) && !autouserPending && autouserConfirmed
     && autouserMinimumValue !== null && autouserMaximumValue !== null
     && autouserMaximumValue >= autouserMinimumValue;
+  const currentFundingActivityResolved = fundingActivityDataEnvironment === environment;
+  const currentFundingActivity = currentFundingActivityResolved ? fundingActivity : [];
+  const currentFundingActivityStatus = currentFundingActivityResolved ? fundingActivityStatus : null;
+  const currentFundingActivityHasMore = currentFundingActivityResolved && fundingActivityHasMore;
+  const currentFundingActivityError = fundingActivityErrorEnvironment === environment && fundingActivityReadFailed;
   return (
     <DeskLocalized>
     <div className="admin-screen">
@@ -1582,14 +1735,14 @@ export function AdminWorkspace({
         <p className="mono">USER {adminTicket.user_id} · {adminTicket.status.replace("_", " ")}</p>
         {adminTicketLoading ? (
           <p role="status" aria-live="polite">Loading conversation…</p>
-        ) : (
+        ) : adminTicketReadFailed ? null : (
           <AdminScrollableList className="support-thread-messages" label={`Messages for support ticket ${adminTicket.id}`} emptyMessage="No messages in this conversation yet.">
             {(adminTicket.messages || []).map((message) => <div className={`support-message ${message.author_role}`} key={message.id}>
               <strong>{message.author_role === "admin" ? "Admin" : "User"}</strong><p>{message.body}</p>
             </div>)}
           </AdminScrollableList>
         )}
-        {!adminTicketLoading && adminTicket.status !== "closed" && <>
+        {!adminTicketLoading && !adminTicketReadFailed && adminTicket.status !== "closed" && <>
           <label className="amount-field">Reply to user
             <textarea maxLength={1500} value={adminTicketReply} onChange={(event) => setAdminTicketReply(event.target.value)} placeholder="Write a clear, account-safe reply." rows={4} />
           </label>
@@ -1645,13 +1798,16 @@ export function AdminWorkspace({
           }}>{isAdminActionPending(adminTicketReplyKey) ? "Sending…" : "Send reply"} <Send /></button>
         </>}
       </AccessibleDialog>}
-      {investorProfile && <AccessibleDialog
+      {investorProfile && investorProfileEnvironment === environment && <AccessibleDialog
         className="admin-investor-dialog"
         label={`Investor history for ${investorProfile.name}`}
         onClose={() => {
           if (!investorProfilePending) {
+            investorProfileRequest.current += 1;
             setInvestorProfile(null);
+            setInvestorProfileEnvironment(null);
             setInvestorProfileStatus(null);
+            setInvestorProfileReady(false);
           }
         }}
         dismissible={!investorProfilePending}
@@ -1666,7 +1822,7 @@ export function AdminWorkspace({
           <div><small>Balance</small><strong>{money(investorProfile.balance.equity_usd)}</strong></div>
           <div><small>Total deposited</small><strong>{money(investorProfile.total_deposited_usd)}</strong></div>
         </div>
-        {investorProfilePending ? <p role="status">Loading verified deposit and withdrawal history…</p> : <div className="admin-investor-history">
+        {investorProfilePending ? <p role="status">Loading verified deposit and withdrawal history…</p> : investorProfileReady ? <div className="admin-investor-history">
           <section>
             <h4>Deposit history</h4>
             <AdminScrollableList label="Investor deposit history" emptyMessage="No settled deposits in this environment.">
@@ -1701,7 +1857,7 @@ export function AdminWorkspace({
               ))}
             </AdminScrollableList>
           </section>
-        </div>}
+        </div> : null}
       </AccessibleDialog>}
       <div className="admin-head">
         <div>
@@ -1790,7 +1946,6 @@ export function AdminWorkspace({
           <div className="admin-investor-directory-meta" role="status" aria-live="polite">
             <span>{investorDirectory.length} investors</span>
             <span>{investorDirectoryStatus?.updated_at ? `${investorDirectoryStatus.state === "stale" ? "Stale" : "Verified"} · ${new Date(investorDirectoryStatus.updated_at * 1000).toLocaleString()}` : "Snapshot time unavailable"}</span>
-            {investorDirectoryError && <span>{investorDirectoryError}</span>}
           </div>
           <label className="admin-investor-filter">
             Find an investor
@@ -1807,7 +1962,7 @@ export function AdminWorkspace({
               <span className="admin-investor-open">View history</span>
             </button>)}
           </AdminScrollableList>
-        </> : investorDirectoryError ? <p role="status">{investorDirectoryError}</p> : <p role="status">Open this section to load the verified investor directory.</p>}
+        </> : investorDirectoryReadFailed ? null : <p role="status">Open this section to load the verified investor directory.</p>}
       </details>
       <details
         className="admin-table admin-funding-activity"
@@ -1837,18 +1992,13 @@ export function AdminWorkspace({
             {fundingActivityPending.refresh ? "Refreshing…" : "Refresh history"}
           </button>
         </div>
-        <div className="admin-investor-directory-meta" role="status" aria-live="polite">
-          <span>{fundingActivity.length} records loaded{fundingActivityHasMore ? " · older records available" : ""}</span>
-          <span>
-            {fundingActivityStatus
-              ? `${fundingActivityStatus.state === "stale" ? "Stale" : "Updated"} · ${fundingActivityTime(fundingActivityStatus.updated_at)}`
-              : fundingActivityPending.refresh ? "Loading verified history…" : "History not loaded"}
-          </span>
-          {fundingActivityError && <span>{fundingActivityError}</span>}
-        </div>
-        {fundingActivity.length > 0 && (
+        {currentFundingActivityResolved && <div className="admin-investor-directory-meta" role="status" aria-live="polite">
+          <span>{currentFundingActivity.length} records loaded{currentFundingActivityHasMore ? " · older records available" : ""}</span>
+          {currentFundingActivityStatus && <span>{`${currentFundingActivityStatus.state === "stale" ? "Stale" : "Updated"} · ${fundingActivityTime(currentFundingActivityStatus.updated_at)}`}</span>}
+        </div>}
+        {currentFundingActivity.length > 0 && (
           <AdminScrollableList label="Verified deposits and withdrawals" className="admin-funding-activity-list">
-            {fundingActivity.map((item) => (
+            {currentFundingActivity.map((item) => (
               <div className="admin-investor-history-row admin-funding-activity-row" key={`${item.kind}:${item.id}`}>
                 <div className="admin-funding-activity-user">
                   <strong>{item.kind === "deposit" ? "Deposit" : "Wallet withdrawal"} · {item.name}</strong>
@@ -1868,13 +2018,10 @@ export function AdminWorkspace({
             ))}
           </AdminScrollableList>
         )}
-        {fundingActivityPending.refresh && !fundingActivity.length && (
-          <p role="status">Loading verified funding history…</p>
-        )}
-        {!fundingActivityPending.refresh && !fundingActivity.length && !fundingActivityError && (
+        {currentFundingActivityResolved && !fundingActivityPending.refresh && !currentFundingActivity.length && !currentFundingActivityError && (
           <p role="status">No verified deposits or completed withdrawals yet.</p>
         )}
-        {fundingActivityHasMore && (
+        {currentFundingActivityHasMore && (
           <button
             className="small-action"
             type="button"
@@ -2816,9 +2963,10 @@ export function AdminWorkspace({
             <div><strong>Live settlement</strong><small className="mono">RESERVE REQUIRED</small></div>
             <button className="small-action" disabled>Unavailable</button>
           </div>
+          {!syntheticConfigLoaded ? null : <>
           <div className="admin-row">
             <div><strong>Global entry pause</strong><small className="mono">{syntheticConfig.global_trading_pause === "true" ? "PAUSED" : "OPEN"}</small></div>
-            <button className={syntheticConfig.global_trading_pause === "true" ? "small-action" : "danger-action"} disabled={isAdminActionPending("synthetic-config:global_trading_pause")} aria-busy={isAdminActionPending("synthetic-config:global_trading_pause")} onClick={() => void saveSyntheticConfig({ global_trading_pause: syntheticConfig.global_trading_pause === "true" ? "false" : "true" })}>{isAdminActionPending("synthetic-config:global_trading_pause") ? "Updating…" : syntheticConfig.global_trading_pause === "true" ? "Resume" : "Pause"}</button>
+            <button className={syntheticConfig.global_trading_pause === "true" ? "small-action" : "danger-action"} disabled={!syntheticConfigLoaded || isAdminActionPending("synthetic-config:global_trading_pause")} aria-busy={isAdminActionPending("synthetic-config:global_trading_pause")} onClick={() => void saveSyntheticConfig({ global_trading_pause: syntheticConfig.global_trading_pause === "true" ? "false" : "true" })}>{isAdminActionPending("synthetic-config:global_trading_pause") ? "Updating…" : syntheticConfig.global_trading_pause === "true" ? "Resume" : "Pause"}</button>
           </div>
           <select value="PRINCIPAL" disabled>
             <option value="PRINCIPAL">Principal clearing</option>
@@ -2834,31 +2982,15 @@ export function AdminWorkspace({
           ].map(([key, label]) => (
             <div className="admin-row" key={key}>
               <strong>{label}</strong>
-              <input value={syntheticConfig[key] || ""} inputMode="decimal" onChange={(event) => setSyntheticConfig((current) => ({ ...current, [key]: event.target.value }))} onBlur={() => syntheticConfig[key] && saveSyntheticConfig({ [key]: syntheticConfig[key] })} aria-label={label} />
+              <input value={syntheticConfig[key] || ""} disabled={!syntheticConfigLoaded} inputMode="decimal" onChange={(event) => setSyntheticConfig((current) => ({ ...current, [key]: event.target.value }))} onBlur={() => syntheticConfig[key] && saveSyntheticConfig({ [key]: syntheticConfig[key] })} aria-label={label} />
             </div>
           ))}
+          </>}
           <div className="admin-row">
             <div><strong>Recent Auto rejections</strong><small>Mainnet Auto scheduler · last 24 hours</small></div>
-            <span className="mono">{syntheticAutoRejections.length}</span>
+            {syntheticAutoRejectionsLoaded && <span className="mono">{syntheticAutoRejections.length}</span>}
           </div>
-          {!syntheticAutoRejectionsLoaded ? (
-            <div role="status">
-              <button className="small-action" type="button" disabled={syntheticAutoRejectionsPending} aria-busy={syntheticAutoRejectionsPending} onClick={async () => {
-                setSyntheticAutoRejectionsPending(true);
-                try {
-                  const response = await request("/v1/admin/synthetic-auto-rejections", {}, environment);
-                  setSyntheticAutoRejections(Array.isArray(response.auto_rejections) ? response.auto_rejections : []);
-                  setSyntheticAutoRejectionsLoaded(true);
-                } catch (error) {
-                  logDeskFailure("admin.synthetic-rejections", error);
-                } finally {
-                  setSyntheticAutoRejectionsPending(false);
-                }
-              }}>
-                {syntheticAutoRejectionsPending ? "Loading…" : "Reload Auto rejections"}
-              </button>
-            </div>
-          ) : syntheticAutoRejections.length ? <AdminScrollableList label="Recent Auto rejections">
+          {syntheticAutoRejectionsLoaded && syntheticAutoRejections.length ? <AdminScrollableList label="Recent Auto rejections">
             {syntheticAutoRejections.map((event) => (
             <div className="admin-row" key={`${event.timestamp}:${event.user_id}:${event.signal_id}`}>
               <div>
@@ -2867,7 +2999,7 @@ export function AdminWorkspace({
               </div>
             </div>
             ))}
-          </AdminScrollableList> : <p role="status">No recent Auto rejections.</p>}
+          </AdminScrollableList> : syntheticAutoRejectionsLoaded ? <p role="status">No recent Auto rejections.</p> : null}
         </GradientPanel>
           </div>
         </details>

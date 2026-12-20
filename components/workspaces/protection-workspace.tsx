@@ -8,7 +8,7 @@ import { formatCustomerState } from "../../lib/activity-presentation";
 const PAGE_SIZE = 6;
 const money = (value: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value || 0));
 
-export function ProtectionWorkspace({ data }: { data: LiveDashboard }) {
+export function ProtectionWorkspace({ data, hasLoadedData }: { data: LiveDashboard; hasLoadedData: boolean }) {
   const [pageIndex, setPageIndex] = useState(0);
   const protection = data.protection;
   const rows = protection?.settlements || [];
@@ -25,7 +25,7 @@ export function ProtectionWorkspace({ data }: { data: LiveDashboard }) {
           <h2>Strategy protection</h2>
           <p>Up to 75% protection for qualifying automated trades. Eligible settled losses are credited to your usable wallet balance after fees. Qualifying Trench automation is included.</p>
         </header>
-        <section className="gradient-panel protection-history" aria-labelledby="protection-history-title">
+        <section className="gradient-panel protection-history" aria-labelledby="protection-history-title" aria-busy={!hasLoadedData}>
           <div className="section-heading">
             <div>
               <h2 id="protection-history-title">Protection history</h2>
@@ -33,9 +33,9 @@ export function ProtectionWorkspace({ data }: { data: LiveDashboard }) {
             </div>
           </div>
           <div className="fact-block">
-            <span>ELIGIBLE LOSSES <b>{money(Number(protection?.protected_loss_usd || 0))}</b></span>
-            <span>WALLET CREDITS <b>{money(Number(protection?.credits_issued_usd || 0))}</b></span>
-            <span>RATE <b>{Math.round(Number(protection?.coverage_rate || 0.75) * 100)}%</b></span>
+            <span>ELIGIBLE LOSSES <b>{hasLoadedData ? money(Number(protection?.protected_loss_usd || 0)) : "—"}</b></span>
+            <span>WALLET CREDITS <b>{hasLoadedData ? money(Number(protection?.credits_issued_usd || 0)) : "—"}</b></span>
+            <span>RATE <b>{hasLoadedData ? `${Math.round(Number(protection?.coverage_rate || 0.75) * 100)}%` : "—"}</b></span>
           </div>
           {rows.length ? (
             <>
@@ -60,9 +60,9 @@ export function ProtectionWorkspace({ data }: { data: LiveDashboard }) {
                 </nav>
               )}
             </>
-          ) : (
+          ) : hasLoadedData ? (
             <div className="empty-state"><strong>No protection credits yet</strong><p>Eligible credits will appear here after a qualifying loss settles.</p></div>
-          )}
+          ) : null}
         </section>
         <details className="protection-terms">
           <summary>Programme terms <span>What qualifies</span></summary>

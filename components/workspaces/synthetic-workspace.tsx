@@ -36,6 +36,7 @@ const capacityValue = (value: number | null | undefined, pending: boolean, fallb
 const selectSnapshots = (state: DeskState) => state.resources.syntheticSnapshots as SyntheticSnapshots | null;
 const selectQuotes = (state: DeskState) => state.resources.syntheticQuotes as SyntheticQuotes | null;
 const syntheticResourceKey = (environment: "mainnet" | "testnet", market: string) => environment + ":" + market;
+const syntheticSnapshotKey = (userId: number, environment: "mainnet" | "testnet", market: string) => `${userId}:${environment}:${market}`;
 
 function SyntheticQuoteStatus({ environment, error, market, store }: { environment: "mainnet" | "testnet"; error: boolean; market: string; store: DeskStore }) {
   const quotes = useDeskSelector(store, selectQuotes);
@@ -118,9 +119,10 @@ function SyntheticSignalList({ signals, hasResolved }: {
   </section>;
 }
 
-function SyntheticPositionList({ positions, pending, pendingFor, onClose }: {
+function SyntheticPositionList({ positions, pending, confirmed, pendingFor, onClose }: {
   positions: Snapshot["positions"];
   pending: boolean;
+  confirmed: boolean;
   pendingFor: (key: string) => boolean;
   onClose: (positionId: string) => void;
 }) {
@@ -133,9 +135,9 @@ function SyntheticPositionList({ positions, pending, pendingFor, onClose }: {
     return () => window.clearInterval(timer);
   }, [hasExpiries]);
   return <section className="synthetic-position-section" aria-labelledby="synthetic-positions-title">
-    <div className="synthetic-section-heading"><h3 id="synthetic-positions-title">Open positions</h3><span>{pending ? "Updating" : `${openPositions.length} open`}</span></div>
+    <div className="synthetic-section-heading"><h3 id="synthetic-positions-title">Open positions</h3><span>{pending ? "Updating" : confirmed ? `${openPositions.length} open` : ""}</span></div>
     {!openPositions.length
-      ? <p className="synthetic-empty-state" role="status">{pending ? "Checking open positions…" : "No open positions right now."}</p>
+      ? confirmed ? <p className="synthetic-empty-state" role="status">No open positions right now.</p> : null
       : openPositions.map((position) => {
         const key = "synthetic-position:" + position.id + ":close";
         const expiry = Number(position.contract_expires_at);
@@ -220,7 +222,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
       );
     }
   }, []);
-  const resourceKey = syntheticResourceKey(environment, market);
+  const resourceKey = syntheticSnapshotKey(account.user.id, environment, market);
   const snapshots = useDeskSelector(store, selectSnapshots);
   const storedSnapshot = snapshots?.[resourceKey] ?? null;
   const fallbackSnapshot = useMemo<Snapshot>(() => ({ market, partial: true, latest: { market }, ticks: [], positions: [], settings: {} }), [market]);
@@ -248,7 +250,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
       typeof summary.all_time_usd !== "number" ||
       !Number.isFinite(summary.all_time_usd)
     ) {
-      return undefined;
+      throw new TypeError("Synthetic P&L response did not contain a complete summary.");
     }
     return {
       last_24h_usd: summary.last_24h_usd,
@@ -283,7 +285,17 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
   }, [environment, market]);
   useResourcePoller<Snapshot>(async (_token, signal) => {
     try {
-      return await request("/v1/synthetic/" + market + "?view=trading", { signal }, environment) as Snapshot;
+      const response = await request("/v1/synthetic/" + market + "?view=trading", { signal }, environment) as Snapshot;
+      if (response.market !== market || !Array.isArray(response.positions)) {
+        throw new TypeError("Synthetic snapshot did not match the selected market.");
+      }
+      const positionsNeedPreserving = response.positions_available === false
+        || response.positions_stale === true
+        || account.synthetic?.positions_available === false;
+      const current = (store.getState().resources.syntheticSnapshots as SyntheticSnapshots | null)?.[resourceKey];
+      return positionsNeedPreserving && current?.market === market
+        ? { ...response, positions: current.positions }
+        : response;
     }
     catch (error) {
       if (signal.aborted) throw error;
@@ -291,19 +303,20 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
       if (marketRef.current === market) {
         setSnapshotRefreshFailed(true);
       }
-      return undefined;
+      throw error;
     }
   }, (next) => {
     if (next.market !== marketRef.current) return;
     setSnapshotCheckedKey(resourceKey);
     setSnapshotRefreshFailed(false);
-    update((current) => next.positions_available === false && current?.market === market
+    update((current) => (next.positions_available === false || next.positions_stale === true || account.synthetic?.positions_available === false) && current?.market === market
       ? { ...next, positions: current.positions }
       : next);
   }, 5000, true, `synthetic:${environment}:${market}`, (error) => logDeskFailure("synthetic.snapshot", error), "Synthetic");
   const signalsResource = useResourcePoller<Signal[]>(async (_token, signal) => {
     const result = await request("/v1/synthetic/signals?market=" + market + "&limit=10", { signal });
-    return (result.signals || []) as Signal[];
+    if (!Array.isArray(result.signals)) throw new TypeError("Synthetic signals response was incomplete.");
+    return result.signals as Signal[];
   }, (next) => {
     if (market !== marketRef.current) return;
     setSignals((current) => current.length === next.length && current.every((signal, index) => {
@@ -408,12 +421,18 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
   };
   const syntheticAutoOn = syntheticBot?.state === "running" && hasSyntheticAllocation;
   const syntheticClosing = syntheticBot?.state === "closing";
-  const positionsPending = hasSyntheticAllocation && ((snapshot.partial === true && snapshotCheckedKey !== resourceKey)
-    || snapshotRefreshFailed
-    || snapshot.positions_available === false
-    || snapshot.positions_stale === true
-    || account.synthetic?.positions_available === false);
-  const capacityPending = snapshot.execution_preferences_available === false;
+  const snapshotResolved = snapshotCheckedKey === resourceKey;
+  const positionsPending = hasSyntheticAllocation && !snapshotResolved && !snapshotRefreshFailed;
+  const positionsUnavailable = hasSyntheticAllocation && (
+    (!snapshotResolved && snapshotRefreshFailed)
+    || (snapshotResolved && (
+      snapshot.positions_available === false
+      || snapshot.positions_stale === true
+      || account.synthetic?.positions_available === false
+    ))
+  );
+  const capacityPending = !snapshotResolved && !snapshotRefreshFailed;
+  const snapshotPending = positionsPending || positionsUnavailable;
   // Capacity preferences are a secondary read. A slow settings lookup must
   // not leave an otherwise live Synthetic workspace in a permanent checking
   // state; capacityValue renders an em dash until the server confirms it.
@@ -441,7 +460,6 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
           : syntheticAutoOn
             ? "MONITORING"
             : "WAITING";
-  const snapshotPending = positionsPending;
   const recentSettlements = confirmedSettlements.length
     ? confirmedSettlements
     : account.synthetic?.recent_settlements || [];
@@ -475,7 +493,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
             <div className="synthetic-auto-title"><h3 id="synthetic-auto-title">Automatic execution</h3><p>Auto uses your funded Synthetic allocation and includes eligible top-ups automatically.</p></div>
             <div className="synthetic-auto-state" role="status" aria-live="polite" aria-atomic="true"><span className={"status-chip " + (syntheticAutoOn ? "running" : "paused")}><i />{executionStatus}</span></div>
           </div>
-          <div className="synthetic-auto-capacity" aria-label="Auto available and locked margin"><span>Auto available <b>{capacityValue(snapshot.execution?.auto_available_usd, capacityPending)}</b></span><span>Auto locked margin <b>{capacityValue(snapshot.execution?.auto_locked_usd, capacityPending)}</b></span></div>
+          <div className="synthetic-auto-capacity" aria-label="Auto available and locked margin" aria-busy={capacityPending}><span>Auto available <b>{capacityValue(snapshot.execution?.auto_available_usd, capacityPending)}</b></span><span>Auto locked margin <b>{capacityValue(snapshot.execution?.auto_locked_usd, capacityPending)}</b></span></div>
           {shouldShowStrategyPicker && <button type="button" className="primary-action synthetic-strategy-entry" onClick={onPickStrategy}>Pick a strategy <ChevronRight size={14} /></button>}
         </section>
         <SyntheticSignalList signals={signals} hasResolved={signalsResource.hasResolved} />
@@ -484,7 +502,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
         <button className="small-action" disabled={pendingFor(testnetShortKey)} aria-busy={pendingFor(testnetShortKey)} onClick={() => void act("/v1/synthetic/actions", testnetShortPayload).catch(() => undefined)}>{pendingFor(testnetShortKey) ? "Opening…" : "Open $20 short"}</button>
         <button className="danger-action" disabled={pendingFor(testnetResetKey)} aria-busy={pendingFor(testnetResetKey)} onClick={() => void act("/v1/synthetic/actions", testnetResetPayload).catch(() => undefined)}>{pendingFor(testnetResetKey) ? "Resetting…" : "Reset account"}</button>
       </div> : <p>Switch to mainnet to access Synthetic.</p>}
-      {hasSyntheticAllocation && <SyntheticPositionList positions={snapshot.positions} pending={snapshotPending || snapshot.positions_stale === true} pendingFor={pendingFor} onClose={(positionId) => void act("/v1/synthetic/positions/" + positionId + "/close", {}).catch(() => undefined)} />}
+      {hasSyntheticAllocation && <SyntheticPositionList positions={snapshot.positions} pending={positionsPending} confirmed={snapshotResolved && !positionsUnavailable} pendingFor={pendingFor} onClose={(positionId) => void act("/v1/synthetic/positions/" + positionId + "/close", {}).catch(() => undefined)} />}
       <SyntheticSettlementList settlements={recentSettlements} hasLoaded={hasLoadedDashboard} />
     </div>
   </div>

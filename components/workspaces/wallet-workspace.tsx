@@ -208,7 +208,7 @@ export function WalletWorkspace({
     },
     30_000,
     true,
-    `wallet-dashboard:${environment}`,
+    "dashboard",
     () => onNotice(""),
     "Wallet",
   );

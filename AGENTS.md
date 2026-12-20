@@ -1,5 +1,7 @@
 # Agent Instructions
 
+When the user asks to fix a defect, diagnose and repair its underlying cause. A fallback, placeholder, generic unavailable state, or other presentation change may help handle a genuine residual failure, but it must never replace the root-cause fix or be reported as completion.
+
 ## Web data caching and refresh
 
 - For fetched values that refresh or poll in the background—including balances, P&Ls, activity, positions, bot status, and signals—use the shared last-good-data cache in `components/workspaces/use-resource-poller.ts`. Do not add component-local polling state that clears when a tab unmounts or a refresh starts. Reuse a cached response when another field needs data already returned by that resource.

@@ -20,19 +20,24 @@ test("Bots hides disabled Demo accounts and Flashback has a separate workspace",
   assert.match(shellSource, /<FlashbackWorkspace/);
 });
 
-test("a delayed account snapshot keeps its last verified value and logs refresh failures privately", () => {
+test("a delayed account snapshot keeps verified values, records read failures, and can be refreshed", () => {
   assert.match(source, /request\("\/v1\/synthetic\/" \+ market \+ "\?view=trading"/);
-  assert.match(source, /logDeskFailure\("synthetic\.snapshot", error\);[\s\S]*?return undefined;/);
+  assert.match(source, /logDeskFailure\("synthetic\.snapshot", error\);[\s\S]*?throw error;/);
   assert.match(source, /useResourcePoller<Snapshot>/);
   assert.match(source, /const snapshot = storedSnapshot\?\.market === market \? storedSnapshot : fallbackSnapshot;/);
   assert.match(source, /if \(marketRef\.current === market\) \{\s+setSnapshotRefreshFailed\(true\);/);
   assert.match(source, /snapshot\.positions_available === false/);
-  assert.match(source, /next\.positions_available === false && current\?\.market === market/);
+  assert.match(source, /positionsNeedPreserving = response\.positions_available === false[\s\S]*?response\.positions_stale === true/);
+  assert.match(source, /syntheticSnapshotKey\(account\.user\.id, environment, market\)/);
+  assert.match(source, /next\.positions_available === false \|\| next\.positions_stale === true/);
   assert.match(source, /const positionsPending = hasSyntheticAllocation &&/);
+  assert.match(source, /const positionsUnavailable = hasSyntheticAllocation &&/);
+  assert.match(source, /confirmed \? <p className="synthetic-empty-state"/);
+  assert.doesNotMatch(source, /Open positions could not be confirmed\./);
   assert.doesNotMatch(source, /Synthetic position data is temporarily unavailable\. The allocation remains protected while the dedicated read is retried/);
   assert.match(source, /const capacityValue = \(value: number \| null \| undefined, pending: boolean, fallback\?: number\)/);
-  assert.doesNotMatch(source, /snapshot\.partial \? "Unavailable"/);
-  assert.match(source, /syntheticResourceKey\(environment, market\)/);
+  assert.match(source, /const capacityPending = !snapshotResolved && !snapshotRefreshFailed/);
+  assert.match(source, /syntheticSnapshotKey\(account\.user\.id, environment, market\)/);
   assert.doesNotMatch(source, /execution-mode|MANUAL|Enable Auto|Turn Auto off/);
   assert.doesNotMatch(source, /loadError|Market data is temporarily unavailable/);
 });
@@ -82,7 +87,7 @@ test("a dashboard outage does not send an existing browser session to sign-in", 
 });
 
 test("Synthetic Auto rejections are exposed in the admin workspace only", () => {
-  assert.match(adminSource, /request\("\/v1\/admin\/synthetic-auto-rejections", \{\}, environment\)/);
+  assert.match(adminSource, /request\("\/v1\/admin\/synthetic-auto-rejections", \{ signal \}, environment\)/);
   assert.match(adminSource, /Recent Auto rejections/);
   assert.match(adminSource, /event\.reason/);
   assert.doesNotMatch(source, /auto_rejections|auto_signal_rejected/);

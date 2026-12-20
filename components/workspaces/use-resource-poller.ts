@@ -274,8 +274,18 @@ export function useResourcePoller<T>(
         if (readResourceState(scopedResourceKey).status !== "loading") {
           updateResourceStatus(scopedResourceKey, "loading");
         }
+        const previous = readResourceState(scopedResourceKey);
         const value = await pollRef.current(token, signal);
         failureNotified = false;
+        if (value === undefined) {
+          // A no-update response keeps the last verified data without leaving
+          // the shared resource stuck in its loading state.
+          updateResourceStatus(
+            scopedResourceKey,
+            previous.hasResolved ? "ready" : "idle",
+            previous.hasResolved ? undefined : previous.error,
+          );
+        }
         return value;
       },
     });
@@ -310,7 +320,7 @@ export function useResourcePoller<T>(
     isInitialLoading: isPolling
       && pollImmediately
       && !cachedState.hasResolved
-      && cachedState.status !== "error"
+      && cachedState.status === "loading"
       && cachedState.error === undefined,
     isRefreshing: cachedState.hasResolved && cachedState.status === "loading",
     setData,

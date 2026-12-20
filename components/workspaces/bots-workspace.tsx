@@ -577,8 +577,14 @@ export function BotsWorkspace({
     });
   }, [data.bots]);
   useResourcePoller(
-    async (_token, signal) => request("/v1/memecoin/catalog", { signal }),
-    (response) => setMemecoinCatalog(Array.isArray(response.assets) ? response.assets : []),
+    async (_token, signal) => {
+      const response = await request("/v1/memecoin/catalog", { signal });
+      if (!Array.isArray(response.assets)) {
+        throw new TypeError("Memecoin catalogue response was incomplete.");
+      }
+      return response;
+    },
+    (response) => setMemecoinCatalog(response.assets),
     120_000,
     Boolean(!flashbackOnly && selected?.product === "memecoin"),
     `memecoin-catalog:${data.environment}`,
@@ -630,7 +636,20 @@ export function BotsWorkspace({
     async (_token, signal) => request(
       `/v1/memecoin/snapshot?bot_id=${selected?.id}&symbol=${memecoinMarket}`,
       { signal },
-    ),
+    ).then((snapshot) => {
+      if (
+        !snapshot
+        || snapshot.symbol !== memecoinMarket
+        || String(snapshot.bot_id ?? "") !== String(selected?.id ?? "")
+        || snapshot.environment !== data.environment
+        || !Array.isArray(snapshot.points)
+        || !Array.isArray(snapshot.candles)
+        || (!snapshot.partial && !Array.isArray(snapshot.positions))
+      ) {
+        throw new TypeError("Memecoin snapshot did not match the selected bot and market.");
+      }
+      return snapshot;
+    }),
     (snapshot) => {
       if (!snapshot?.partial) {
         setMemecoinSnapshot(snapshot || {});
@@ -662,12 +681,23 @@ export function BotsWorkspace({
     "Bots",
   );
   const memecoinIntelligenceResource = useResourcePoller<MemecoinIntelligence>(
-    async (_token, signal) => request(
-      `/v1/memecoin/intelligence?bot_id=${selected?.id || ""}`,
-      { signal },
-      data.environment,
-      25_000,
-    ),
+    async (_token, signal) => {
+      const response = await request(
+        `/v1/memecoin/intelligence?bot_id=${selected?.id || ""}`,
+        { signal },
+        data.environment,
+        25_000,
+      );
+      if (
+        !Array.isArray(response.trench_eligible)
+        || !Array.isArray(response.trench_pending)
+        || !Array.isArray(response.arena)
+        || !Array.isArray(response.decisions)
+      ) {
+        throw new TypeError("Memecoin intelligence response was incomplete.");
+      }
+      return response as MemecoinIntelligence;
+    },
     () => {},
     15_000,
     Boolean(!flashbackOnly && view === "detail" && selected?.product === "memecoin"),
@@ -1559,11 +1589,7 @@ export function BotsWorkspace({
                   </div>
                 </>
               ) : (
-                <p className="empty-state" role="status" aria-live="polite">
-                  {memecoinIntelligenceResource.error
-                    ? "Memecoin intelligence is temporarily unavailable."
-                    : "Loading…"}
-                </p>
+                null
               )}
             </GradientPanel>
           )}
@@ -1788,7 +1814,7 @@ export function BotsWorkspace({
                       )}
                     </div>
                   </div>;
-                }) : <p>{arbitrageResource.hasResolved ? "No Cross-Venue Arbitrage cycles have settled yet." : "Checking recent Arbitrage cycles…"}</p>}
+                }) : arbitrageResource.hasResolved ? <p>No Cross-Venue Arbitrage cycles have settled yet.</p> : null}
               </div>
             </GradientPanel>
           )}

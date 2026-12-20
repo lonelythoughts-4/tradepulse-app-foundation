@@ -5829,12 +5829,14 @@ function MarketChart({
     </div>
   );
 }
-function LiveEarnScreen({ data }: { data: LiveDashboard }) {
+function LiveEarnScreen({ data, hasLoadedData }: { data: LiveDashboard; hasLoadedData: boolean }) {
   const [copyFeedback, setCopyFeedback] = useState<"copied" | "failed" | null>(null);
   const [copyPending, setCopyPending] = useState(false);
   const copyPendingRef = useRef(false);
   const copyFeedbackTimerRef = useRef<number | null>(null);
-  const link = `https://t.me/${data.referral.bot_username}?start=ref_${data.user.id}`;
+  const botUsername = String(data.referral?.bot_username || "").replace(/^@/, "").trim();
+  const hasReferralLink = hasLoadedData && /^[A-Za-z0-9_]{5,32}$/.test(botUsername);
+  const link = hasReferralLink ? `https://t.me/${botUsername}?start=ref_${data.user.id}` : "";
   const showCopyFeedback = (success: boolean) => {
     setCopyFeedback(success ? "copied" : "failed");
     if (copyFeedbackTimerRef.current !== null) {
@@ -5851,7 +5853,7 @@ function LiveEarnScreen({ data }: { data: LiveDashboard }) {
     }
   }, []);
   const copyLink = async () => {
-    if (copyPendingRef.current) return;
+    if (!hasReferralLink || copyPendingRef.current) return;
     copyPendingRef.current = true;
     setCopyPending(true);
     try {
@@ -5862,6 +5864,7 @@ function LiveEarnScreen({ data }: { data: LiveDashboard }) {
     }
   };
   const share = async () => {
+    if (!hasReferralLink) return;
     if (navigator.share) {
       try {
         await navigator.share({ title: "TradeMemo", url: link });
@@ -5881,6 +5884,7 @@ function LiveEarnScreen({ data }: { data: LiveDashboard }) {
         </div>
         <button
           className="share-action"
+          disabled={!hasReferralLink}
           onClick={() => void share()}
         >
           {copyFeedback === "copied" ? "Copied" : "Share"}
@@ -5889,11 +5893,11 @@ function LiveEarnScreen({ data }: { data: LiveDashboard }) {
       <GradientPanel className="invite-card">
         <div>
           <span className="eyebrow">YOUR INVITE LINK</span>
-          <code>{link}</code>
+          <code>{hasReferralLink ? link : "—"}</code>
         </div>
         <button
           className="earn-copy-link"
-          disabled={copyPending}
+          disabled={!hasReferralLink || copyPending}
           aria-busy={copyPending}
           aria-label={copyFeedback === "failed" ? "Copy failed. Try again." : "Copy referral link"}
           title={copyFeedback === "failed" ? "Could not copy. Try again." : undefined}
@@ -5911,13 +5915,13 @@ function LiveEarnScreen({ data }: { data: LiveDashboard }) {
         <GradientPanel>
           <span className="eyebrow">ACCRUED REFERRAL FEES</span>
           <strong className="big-number">
-            {money(data.referral.accrued_usd)}
+            {hasLoadedData ? money(data.referral.accrued_usd) : "—"}
           </strong>
           <small>Ledger accrual only; not added to your withdrawable wallet balance.</small>
         </GradientPanel>
         <GradientPanel>
           <span className="eyebrow">LINKED DIRECT REFERRALS</span>
-          <strong className="big-number">{data.referral.count}</strong>
+          <strong className="big-number">{hasLoadedData ? data.referral.count : "—"}</strong>
           <small>Users linked when they started through your invite.</small>
         </GradientPanel>
       </div>
@@ -5934,7 +5938,7 @@ function LiveEarnScreen({ data }: { data: LiveDashboard }) {
             </p>
           </div>
         </div>
-        {data.referral_rates.map((rate, index) => (
+        {hasLoadedData && data.referral_rates.map((rate, index) => (
           <div className="level-row" key={rate}>
             <b>0{index + 1}</b>
             <span>
@@ -5951,7 +5955,7 @@ function LiveEarnScreen({ data }: { data: LiveDashboard }) {
           <span>RATE</span>
           <span>ACCOUNT</span>
         </div>
-        {data.tier_config.map((tier) => (
+        {hasLoadedData && data.tier_config.map((tier) => (
           <div
             className={`table-row ${tier.name === data.user.tier ? "current" : ""}`}
             key={tier.name}
@@ -6942,6 +6946,7 @@ function LiveTradePulse() {
       || current?.user.is_admin !== next?.user.is_admin
     ) {
       clearWorkspaceResourceCache();
+      deskStore.applyResource("syntheticSnapshots", {});
       setCharts({});
       setDashboardDataResolved(false);
       setDashboardDetailsResolved(false);
@@ -7409,6 +7414,7 @@ function LiveTradePulse() {
     // deposit monitor stack several expensive dashboard requests together.
     const activeLoad = dashboardLoadRef.current;
     if (activeLoad?.environment === targetEnvironment) return activeLoad.promise;
+    let retryAfterConcurrentDashboardUpdate = false;
     const performLoad = async () => {
     const languageRevisionAtRequest = languageRevisionRef.current;
     const checkingSession = !data && !optimisticSnapshotHydratedRef.current;
@@ -7484,6 +7490,7 @@ function LiveTradePulse() {
       let next: LiveDashboard | null = null;
       let retryCount = 0;
       let includeDetailsResolved = false;
+      let dashboardRevisionAtRequest = deskStore.getState().revisions.dashboard ?? -1;
       while (!next) {
         try {
           // Bootstrap the signed session with the compact account projection.
@@ -7501,6 +7508,7 @@ function LiveTradePulse() {
               || tab === "Synthetic"
               ? "1"
               : "0";
+          dashboardRevisionAtRequest = deskStore.getState().revisions.dashboard ?? -1;
           next = await request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`, {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
           includeDetailsResolved = includeDetails === "1";
         } catch (error) {
@@ -7549,9 +7557,15 @@ function LiveTradePulse() {
       authenticatedUserRef.current = next.user.id;
       setSessionHandoffRequired(false);
       setNoticeValue((current) => current === "Connecting securely. Please wait a moment." ? "" : current);
-      updateDashboard((current) => includeDetailsResolved ? next : preserveDashboardDetails(current, next));
-      setDashboardDataResolved(true);
-      if (includeDetailsResolved) setDashboardDetailsResolved(true);
+      if ((deskStore.getState().revisions.dashboard ?? -1) === dashboardRevisionAtRequest) {
+        updateDashboard((current) => includeDetailsResolved ? next : preserveDashboardDetails(current, next));
+        setDashboardDataResolved(true);
+        if (includeDetailsResolved) setDashboardDetailsResolved(true);
+      } else {
+        // A confirmed action or another fresh projection landed while this
+        // read was in flight. Keep it, then reconcile with a new read.
+        retryAfterConcurrentDashboardUpdate = true;
+      }
       if (checkingSession) {
         window.setTimeout(() => {
           void dashboardRefreshRef.current(targetEnvironment);
@@ -7584,6 +7598,9 @@ function LiveTradePulse() {
     } finally {
       if (dashboardLoadRef.current?.promise === promise) {
         dashboardLoadRef.current = null;
+        if (retryAfterConcurrentDashboardUpdate) {
+          window.setTimeout(() => { void load(targetEnvironment); }, 0);
+        }
       }
     }
   };
@@ -8648,12 +8665,14 @@ function LiveTradePulse() {
               onNotice={setScopedNotice}
             />
           )}
-          {tab === "Earn" && <LiveEarnScreen data={data} />}
+          {tab === "Earn" && <LiveEarnScreen data={data} hasLoadedData={dashboardDataReady} />}
           {tab === "Help" && (
             <HelpWorkspace
               data={data}
+              hasLoadedData={dashboardDataReady}
               request={request}
               onNotice={setScopedNotice}
+              onRecoveryCasesChange={(recovery_cases) => updateDashboard((current) => current && current.user.id === data.user.id && current.environment === data.environment ? { ...current, recovery_cases } : current)}
             />
           )}
           {tab === "Account" && (
@@ -8669,6 +8688,10 @@ function LiveTradePulse() {
               onNotificationsRequestHandled={() => setOpenNotificationsRequest(false)}
               onOpenHelp={() => setTab("Help")}
               onLanguageChange={changeLanguage}
+              onNotificationsChange={(notifications) => updateDashboard((current) => current && current.user.id === data.user.id && current.environment === data.environment ? { ...current, notifications } : current)}
+              onWhitelistChange={(whitelist) => updateDashboard((current) => current && current.user.id === data.user.id && current.environment === data.environment ? { ...current, whitelist } : current)}
+              onSecurityCodeSetChange={(enabled) => updateDashboard((current) => current && current.user.id === data.user.id && current.environment === data.environment ? { ...current, user: { ...current.user, security_code_set: enabled } } : current)}
+              onDashboardRefresh={() => { void reloadDashboard(); }}
               isAdmin={data.user.is_admin}
               onLogout={async () => {
                 await request("/v1/auth/logout", { method: "POST" });
@@ -8691,7 +8714,7 @@ function LiveTradePulse() {
               store={deskStore}
             />
           )}
-          {tab === "Protection" && <ProtectionWorkspace data={data} />}
+          {tab === "Protection" && <ProtectionWorkspace data={data} hasLoadedData={dashboardDataReady} />}
           {tab === "Admin" && admin && (
             <>
               {admin.stale && <p role="status">Showing the last verified operations data while the next refresh is checked.</p>}
