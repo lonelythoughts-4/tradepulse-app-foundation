@@ -6,6 +6,7 @@ import { AccessibleDialog } from "../accessible-dialog";
 import { DeskLocalized } from "../desk-language";
 import { ActionFeedback } from "../ui/action-feedback";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
+import { MEMECOIN_CORE_ASSETS, MEMECOIN_CORE_NAMES, visibleTrenchMarketRows } from "../../lib/memecoin-markets";
 import { CUSTOMER_BOT_SLOT_LIMIT } from "../../lib/bot-limits";
 import { formatCustomerState } from "../../lib/activity-presentation";
 import { flashbackSettlementPresentation } from "../../lib/financial-flow-reconciliation";
@@ -191,10 +192,7 @@ function EmptyBots({ onLaunch, isAdmin = false }: { onLaunch?: () => void; isAdm
   return <DeskLocalized><GradientPanel className="empty-bots"><img src="/illustrations/empty-bots.png" alt="No bots running" className="illustration-empty-bots pointer-events-none select-none" draggable={false} decoding="async" loading="eager" /><span className="eyebrow">YOUR BOT FLEET</span><h2>Set up your first automation</h2><p>{isAdmin ? "Choose Memecoin, Synthetic Indices, or Cross-Venue Arbitrage when at least $20 is available." : "Choose Memecoin or Synthetic Indices when at least $20 is available."}</p><button className="empty-bots-action" onClick={onLaunch}>Choose a strategy <ChevronRight size={14} /></button></GradientPanel></DeskLocalized>;
 }
 
-const memecoinNames: Record<string, string> = {
-  DOGE: "Dogecoin", SHIB: "Shiba Inu", PEPE: "Pepe", WIF: "dogwifhat", BONK: "Bonk",
-};
-const MEMECOIN_CORE_ASSETS = ["DOGE", "SHIB", "PEPE", "WIF", "BONK"];
+const memecoinNames = MEMECOIN_CORE_NAMES;
 const memecoinLogos: Record<string, string> = {
   DOGE: "/icons/crypto/doge.svg", SHIB: "/icons/crypto/shib.svg", PEPE: "/icons/crypto/pepe.svg",
   WIF: "/icons/crypto/wif.png", BONK: "/icons/crypto/bonk.svg",
@@ -1529,7 +1527,7 @@ export function BotsWorkspace({
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
-                    {[...(memecoinIntelligence.trench_eligible || []).slice(0, 4).map((item) => ({ ...item, status: "Eligible" })), ...(memecoinIntelligence.trench_pending || []).slice(0, 3).map((item) => ({ ...item, status: "Pending" }))].map((item, index) => {
+                    {visibleTrenchMarketRows(memecoinIntelligence.trench_eligible, memecoinIntelligence.trench_pending).map((item, index) => {
                       const catalogueAsset = catalogueAssetFor(String(item.symbol || ""), item.market_id);
                       const label = memecoinWatchlistLabel(item);
                       const logoUrl = item.logo_url || catalogueAsset?.logo_url;
@@ -1539,7 +1537,7 @@ export function BotsWorkspace({
                       const ageLabel = Number.isFinite(age) && age > 0 ? `${Math.max(0, Math.floor((Date.now() / 1000 - age) / 3600))}h` : "—";
                       return <div className="activity-row memecoin-watchlist-row" key={`${item.market_id || item.symbol || "market"}-${index}`}>
                         <MemecoinMark symbol={isMarketIdentifier(String(item.symbol || ""), item.market_id) ? label : String(item.symbol || "?")} compact logoUrl={logoUrl} />
-                        <div className="activity-info"><strong>{label} <span className="memecoin-venue-badge">{String(item.dex_id || "DEX").toLowerCase()}</span></strong><small>{item.chain_label || "Market route"} · {ageLabel}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{customerSafeMessage(item.reason) ? ` · ${customerSafeMessage(item.reason)}` : ""}</small></div>
+                        <div className="activity-info"><strong>{label} · {item.status} <span className="memecoin-venue-badge">{String(item.dex_id || "DEX").toLowerCase()}</span></strong><small>{item.chain_label || "Market route"} · {ageLabel}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{customerSafeMessage(item.reason) ? ` · ${customerSafeMessage(item.reason)}` : ""}</small></div>
                         <div className="memecoin-watchlist-quote">{Number.isFinite(price) && price > 0 && <strong>${price < 0.01 ? price.toFixed(8) : price.toFixed(5)}</strong>}{Number.isFinite(change) && <small className={change >= 0 ? "up" : "down"}>{change >= 0 ? "+" : ""}{change.toFixed(2)}%</small>}</div>
                       </div>;
                     })}
