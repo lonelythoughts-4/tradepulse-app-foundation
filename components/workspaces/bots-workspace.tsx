@@ -380,7 +380,6 @@ export function BotsWorkspace({
   const [memecoinMarket, setMemecoinMarket] = useState("DOGE");
   const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; market_id?: string; name?: string; chain_label?: string; logo_url?: string }>>([]);
   const [memecoinSnapshot, setMemecoinSnapshot] = useState<{ symbol?: string; bot_id?: number | null; environment?: string; partial?: boolean; points?: MarketPoint[]; candles?: MarketCandle[]; latest?: { source?: string }; positions?: Array<{ id: string; symbol: string; direction: string; status: string; margin_usd: number; entry_price: number; mark_price?: number; unrealized_pnl?: number; realized_pnl?: number; close_reason?: string; stop_loss_price?: number; take_profit_price?: number; execution_type?: "automatic" | "manual"; idempotency_key?: string }> }>({});
-  const [memecoinIntelligence, setMemecoinIntelligence] = useState<MemecoinIntelligence | null>(null);
   const [arbitrageSnapshot, setArbitrageSnapshot] = useState<ArbitrageSnapshot | null>(null);
   const [arbitrageSnapshotUnavailable, setArbitrageSnapshotUnavailable] = useState(false);
   const [arbitrageClock, setArbitrageClock] = useState(() => Date.now());
@@ -629,19 +628,6 @@ export function BotsWorkspace({
       title: approvedName || "Market label is being verified",
     };
   };
-  const currentMemecoinDecisionStates = (() => {
-    const latest = new Map<string, NonNullable<MemecoinIntelligence["decisions"]>[number]>();
-    const qualifiedCutoff = Math.floor(Date.now() / 1000) - 120;
-    const decisions = [...(memecoinIntelligence?.decisions || [])]
-      .sort((left, right) => Number(right.created_at || 0) - Number(left.created_at || 0));
-    for (const decision of decisions) {
-      if (!["strategy_decision", "strategy_rejected", "trench_decision"].includes(String(decision.kind || ""))) continue;
-      if (String(decision.decision || "").toLowerCase() === "candidate" && Number(decision.created_at || 0) < qualifiedCutoff) continue;
-      const key = String(decision.symbol || "").trim() || "__strategy__";
-      if (!latest.has(key)) latest.set(key, decision);
-    }
-    return [...latest.values()].slice(0, 8);
-  })();
   useResourcePoller(
     async (_token, signal) => request(
       `/v1/memecoin/snapshot?bot_id=${selected?.id}&symbol=${memecoinMarket}`,
@@ -677,11 +663,9 @@ export function BotsWorkspace({
     (error) => logDeskFailure("bots.memecoin-snapshot", error),
     "Bots",
   );
-  useResourcePoller<MemecoinIntelligence>(
+  const memecoinIntelligenceResource = useResourcePoller<MemecoinIntelligence>(
     async (_token, signal) => request(`/v1/memecoin/intelligence?bot_id=${selected?.id || ""}`, { signal }),
-    (payload) => {
-      setMemecoinIntelligence(payload || null);
-    },
+    () => {},
     15_000,
     Boolean(!flashbackOnly && view === "detail" && selected?.product === "memecoin"),
     `memecoin-intelligence:${selected?.id || ""}`,
@@ -690,6 +674,20 @@ export function BotsWorkspace({
     },
     "Bots",
   );
+  const memecoinIntelligence = memecoinIntelligenceResource.data ?? null;
+  const currentMemecoinDecisionStates = (() => {
+    const latest = new Map<string, NonNullable<MemecoinIntelligence["decisions"]>[number]>();
+    const qualifiedCutoff = Math.floor(Date.now() / 1000) - 120;
+    const decisions = [...(memecoinIntelligence?.decisions || [])]
+      .sort((left, right) => Number(right.created_at || 0) - Number(left.created_at || 0));
+    for (const decision of decisions) {
+      if (!["strategy_decision", "strategy_rejected", "trench_decision"].includes(String(decision.kind || ""))) continue;
+      if (String(decision.decision || "").toLowerCase() === "candidate" && Number(decision.created_at || 0) < qualifiedCutoff) continue;
+      const key = String(decision.symbol || "").trim() || "__strategy__";
+      if (!latest.has(key)) latest.set(key, decision);
+    }
+    return [...latest.values()].slice(0, 8);
+  })();
   useResourcePoller<SyntheticStreamSnapshot>(
     async (_token, signal) => {
       if (!syntheticChartEnvironment) {
@@ -1558,7 +1556,11 @@ export function BotsWorkspace({
                   </div>
                 </>
               ) : (
-                <p className="empty-state">Loading…</p>
+                <p className="empty-state" role="status" aria-live="polite">
+                  {memecoinIntelligenceResource.error
+                    ? "Memecoin intelligence is temporarily unavailable."
+                    : "Loading…"}
+                </p>
               )}
             </GradientPanel>
           )}

@@ -84,11 +84,12 @@ function updateResourceStatus(
   error?: unknown,
 ): void {
   const current = readResourceState(key);
-  if (current.status === status && current.error === error) return;
+  const nextError = status === "loading" && error === undefined ? current.error : error;
+  if (current.status === status && current.error === nextError) return;
   publishResourceState(key, {
     ...current,
     status,
-    error,
+    error: nextError,
   });
 }
 
@@ -306,7 +307,11 @@ export function useResourcePoller<T>(
   );
   return {
     ...cachedState,
-    isInitialLoading: isPolling && pollImmediately && !cachedState.hasResolved && cachedState.status !== "error",
+    isInitialLoading: isPolling
+      && pollImmediately
+      && !cachedState.hasResolved
+      && cachedState.status !== "error"
+      && cachedState.error === undefined,
     isRefreshing: cachedState.hasResolved && cachedState.status === "loading",
     setData,
   };
