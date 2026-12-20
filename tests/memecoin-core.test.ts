@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
-import { MEMECOIN_CORE_ASSETS, MEMECOIN_CORE_NAMES, visibleTrenchMarketRows } from "../lib/memecoin-markets.ts";
+import { MEMECOIN_CORE_ASSETS, MEMECOIN_CORE_LOGOS, MEMECOIN_CORE_NAMES, visibleTrenchMarketRows } from "../lib/memecoin-markets.ts";
 
 test("Core exposes the five existing markets and the five requested additions", () => {
   assert.deepEqual(MEMECOIN_CORE_ASSETS, [
@@ -11,6 +13,18 @@ test("Core exposes the five existing markets and the five requested additions", 
   assert.equal(MEMECOIN_CORE_NAMES.SOL, "Solana");
   assert.equal(MEMECOIN_CORE_NAMES.XRP, "XRP");
   assert.equal(MEMECOIN_CORE_NAMES.BNB, "BNB");
+});
+
+test("every Core market has a resolvable local logo", () => {
+  assert.deepEqual(
+    Object.keys(MEMECOIN_CORE_LOGOS).sort(),
+    [...MEMECOIN_CORE_ASSETS].sort(),
+  );
+  for (const symbol of MEMECOIN_CORE_ASSETS) {
+    const logo = MEMECOIN_CORE_LOGOS[symbol];
+    assert.ok(logo, `${symbol} has no logo mapping`);
+    assert.ok(existsSync(resolve(process.cwd(), "public", logo.slice(1))), `${symbol} logo is missing: ${logo}`);
+  }
 });
 
 test("Trench watchlist shows at most twelve eligible and twelve pending rows", () => {

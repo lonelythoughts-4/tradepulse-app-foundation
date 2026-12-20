@@ -6,7 +6,7 @@ import { AccessibleDialog } from "../accessible-dialog";
 import { DeskLocalized } from "../desk-language";
 import { ActionFeedback } from "../ui/action-feedback";
 import { formatSettlementExitReason } from "../../lib/settlement-label";
-import { MEMECOIN_CORE_ASSETS, MEMECOIN_CORE_NAMES, visibleTrenchMarketRows } from "../../lib/memecoin-markets";
+import { MEMECOIN_CORE_ASSETS, MEMECOIN_CORE_LOGOS, MEMECOIN_CORE_NAMES, visibleTrenchMarketRows } from "../../lib/memecoin-markets";
 import { CUSTOMER_BOT_SLOT_LIMIT } from "../../lib/bot-limits";
 import { formatCustomerState } from "../../lib/activity-presentation";
 import { flashbackSettlementPresentation } from "../../lib/financial-flow-reconciliation";
@@ -193,10 +193,7 @@ function EmptyBots({ onLaunch, isAdmin = false }: { onLaunch?: () => void; isAdm
 }
 
 const memecoinNames = MEMECOIN_CORE_NAMES;
-const memecoinLogos: Record<string, string> = {
-  DOGE: "/icons/crypto/doge.svg", SHIB: "/icons/crypto/shib.svg", PEPE: "/icons/crypto/pepe.svg",
-  WIF: "/icons/crypto/wif.png", BONK: "/icons/crypto/bonk.svg",
-};
+const memecoinLogos = MEMECOIN_CORE_LOGOS;
 
 function MemecoinMark({ symbol, compact = false, logoUrl }: { symbol: string; compact?: boolean; logoUrl?: string }) {
   const normalized = symbol.toUpperCase();
