@@ -369,8 +369,9 @@ export function BotsWorkspace({
     percent: number;
   } | null>(null);
   const pollingWorkspace = flashbackOnly ? "Flashback" : "Bots";
-  const syntheticChartEnvironment =
-    data.environment === "mainnet" || data.environment === "testnet" ? data.environment : null;
+  const requestEnvironment =
+    data.environment === "mainnet" || data.environment === "testnet" ? data.environment : undefined;
+  const syntheticChartEnvironment = requestEnvironment ?? null;
   const [initialCompoundPercent, setInitialCompoundPercent] = useState(0);
   const [allocationDeltas, setAllocationDeltas] = useState<Record<string, number>>({});
   const [stateOverrides, setStateOverrides] = useState<Record<string, string>>({});
@@ -685,7 +686,7 @@ export function BotsWorkspace({
       const response = await request(
         `/v1/memecoin/intelligence?bot_id=${selected?.id || ""}`,
         { signal },
-        data.environment,
+        requestEnvironment,
         25_000,
       );
       if (
