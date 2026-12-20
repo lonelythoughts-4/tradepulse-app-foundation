@@ -150,8 +150,8 @@ type ArbitrageSnapshot = {
 
 type MemecoinIntelligence = {
   health?: { status?: string; assets?: number; latest_tick_at?: number | null; trench_eligible?: number; trench_pending?: number };
-  trench_eligible?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
-  trench_pending?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
+  trench_eligible?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; display_liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
+  trench_pending?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; display_liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
   arena?: Array<{ alias?: string; roi?: number; win_rate?: number; max_drawdown?: number; risk_band?: string }>;
   decisions?: Array<{ bot_id?: number; kind?: string; decision?: string; symbol?: string; direction?: string; reason?: string; momentum?: number; created_at?: number }>;
   metrics?: { open_positions?: number; settled_positions?: number; settled_pnl_usd?: number; active_bots?: number };
@@ -614,7 +614,7 @@ export function BotsWorkspace({
     const symbol = String(item.symbol || "");
     const catalogueName = approvedMarketName(catalogueAssetFor(symbol, item.market_id)?.name);
     const namedMarket = approvedMarketName(item.name);
-    return catalogueName || memecoinNames[symbol.toUpperCase()] || (namedMarket && !isMarketIdentifier(namedMarket, item.market_id) ? namedMarket : "") || (!isMarketIdentifier(symbol, item.market_id) ? symbol : "") || "Market name pending";
+    return catalogueName || (namedMarket && !isMarketIdentifier(namedMarket, item.market_id) ? namedMarket : "");
   };
   const memecoinPositionIdentity = (symbol: string) => {
     const catalogueAsset = catalogueAssetFor(symbol);
@@ -1534,8 +1534,8 @@ export function BotsWorkspace({
                       const age = Number(item.pair_created_at);
                       const ageLabel = Number.isFinite(age) && age > 0 ? `${Math.max(0, Math.floor((Date.now() / 1000 - age) / 3600))}h` : "—";
                       return <div className="activity-row memecoin-watchlist-row" key={`${item.market_id || item.symbol || "market"}-${index}`}>
-                        <MemecoinMark symbol={isMarketIdentifier(String(item.symbol || ""), item.market_id) ? label : String(item.symbol || "?")} compact logoUrl={logoUrl} allowCoreLogo={false} />
-                        <div className="activity-info"><strong>{label} · {item.status} <span className="memecoin-venue-badge">{String(item.dex_id || "DEX").toLowerCase()}</span></strong><small>{item.chain_label || "Market route"} · {ageLabel}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{customerSafeMessage(item.reason) ? ` · ${customerSafeMessage(item.reason)}` : ""}</small></div>
+                        <MemecoinMark symbol={String(item.symbol || "")} compact logoUrl={logoUrl} allowCoreLogo={false} />
+                        <div className="activity-info"><strong>{label ? `${label} · ` : ""}{item.status} <span className="memecoin-venue-badge">{String(item.dex_id || "DEX").toLowerCase()}</span></strong><small>{item.chain_label || ""} · {ageLabel}{Number.isFinite(Number(item.display_liquidity_usd)) ? ` · Liquidity ${money(Number(item.display_liquidity_usd))}` : ""}{customerSafeMessage(item.reason) ? ` · ${customerSafeMessage(item.reason)}` : ""}</small></div>
                         <div className="memecoin-watchlist-quote">{Number.isFinite(price) && price > 0 && <strong>${price < 0.01 ? price.toFixed(8) : price.toFixed(5)}</strong>}{Number.isFinite(change) && <small className={change >= 0 ? "up" : "down"}>{change >= 0 ? "+" : ""}{change.toFixed(2)}%</small>}</div>
                       </div>;
                     })}
