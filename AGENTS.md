@@ -1,5 +1,12 @@
 # Agent Instructions
 
+## Web data caching and refresh
+
+- For fetched values that refresh or poll in the background—including balances, P&Ls, activity, positions, bot status, and signals—use the shared last-good-data cache in `components/workspaces/use-resource-poller.ts`. Do not add component-local polling state that clears when a tab unmounts or a refresh starts. Reuse a cached response when another field needs data already returned by that resource.
+- Keep the last successful value visible while a background request is pending or fails. Use the resource's resolved state to distinguish first load from refresh: show an empty state only after a successful initial response confirms there is no data; an initial error must show a recoverable unavailable state. Never replace a real P&L or other value with zero, blank content, or a skeleton during refresh.
+- Keep resource keys unique and rely on the workspace cache scope for account, role, and environment isolation. Do not store customer or financial cache data in an unscoped global store or browser persistence. Confirm mutations from their action responses, then reconcile cached reads; stale cached data is never proof that a financial action succeeded.
+- Add focused regression coverage for tab unmount/remount, refresh failure, confirmed empty data, account/environment isolation, and retention of P&Ls and other values.
+
 ## Production web deployment
 
 - Unless the user explicitly says otherwise, commit and deploy completed fixes using the documented production workflow; do not leave finished updates local. Preserve unrelated work, and stop before deployment if a required regression gate or verification fails.
