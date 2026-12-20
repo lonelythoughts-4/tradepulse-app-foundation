@@ -182,6 +182,23 @@ test("keeps an Arbitrage wallet settlement concise without repeating its strateg
   });
 });
 
+test("identifies the strategy attached to each performance fee", () => {
+  const memecoinFee = describeActivity({
+    kind: "performance_fee",
+    status: "settled",
+    trade_detail: { bot_name: "Memecoin" },
+  });
+  const arbitrageFee = describeActivity({
+    kind: "performance_fee",
+    status: "settled",
+    trade_detail: { bot_name: "Cross-Venue Arbitrage" },
+  });
+
+  assert.equal(memecoinFee.title, "Memecoin performance fee charged");
+  assert.equal(arbitrageFee.title, "Cross-Venue Arbitrage performance fee charged");
+  assert.match(memecoinFee.summary, /eligible profit above this strategy's high-water mark/);
+});
+
 test("describes a withdrawal hold with its customer consequence", () => {
   const activity = describeActivity({
     kind: "withdraw",

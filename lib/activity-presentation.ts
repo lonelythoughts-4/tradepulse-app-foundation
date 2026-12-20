@@ -175,7 +175,11 @@ export function describeActivity(entry: ActivityRecord): ActivityPresentation {
     return { title: "Strategy Protection credited", summary: "Protection credit added to your available wallet balance", status };
   }
   if (kind === "performance_fee") {
-    return { title: "Performance fee charged", summary: "Charged only after a profitable strategy settlement", status };
+    const feeScope = detail?.bot_name?.trim();
+    const title = feeScope && feeScope.toLowerCase() !== "bot"
+      ? `${feeScope} performance fee charged`
+      : "Performance fee charged";
+    return { title, summary: "Applied to eligible profit above this strategy's high-water mark", status };
   }
   if (kind === "demo_fee_credit_used") {
     return { title: "Demo fee credit applied", summary: "Eligible fee credit used for this settled strategy", status };

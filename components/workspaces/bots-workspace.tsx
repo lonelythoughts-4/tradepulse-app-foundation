@@ -1488,12 +1488,18 @@ export function BotsWorkspace({
                   const livePnl = Number(position.unrealized_pnl);
                   const hasLiveMark = position.status === "open" && Number.isFinite(mark) && mark > 0 && Number.isFinite(livePnl);
                   const livePnlPercent = hasLiveMark ? percentageFromMargin(livePnl, Number(position.margin_usd)) : 0;
+                  const settlementRun = position.status === "open"
+                    ? undefined
+                    : data.engine.find((run) => run.event_key === `memecoin-close:${position.id}`);
                   return <div className="activity-row" key={position.id}>
                     <div className="activity-info">
                       <strong title={identity.title}><MemecoinMark symbol={position.symbol} compact logoUrl={identity.logoUrl} />{identity.label} · {position.direction.toUpperCase()} · {entryType} · {formatCustomerState(position.status)}</strong>
                       {position.status === "open"
                         ? <><small>{entryType === "automatic" ? "Auto-managed" : "Manual order"} · Margin {money(position.margin_usd)} · Entry {formatMarketPrice(position.entry_price)}{entryType === "automatic" && position.stop_loss_price && position.take_profit_price ? ` · Stop ${formatMarketPrice(position.stop_loss_price)} · Target ${formatMarketPrice(position.take_profit_price)}` : ""}</small><small className="memecoin-live-position">{hasLiveMark ? <><span>Mark {formatMarketPrice(mark)}</span><span>Live P&amp;L <b className={livePnl >= 0 ? "up" : "down"}>{livePnl >= 0 ? "+" : ""}{money(livePnl)} ({percentageLabel(livePnlPercent)})</b></span>{position.take_profit_price && <span className="memecoin-target-distance">{remainingTargetLabel(mark, Number(position.take_profit_price), position.direction)}</span>}{position.stop_loss_price && <span className="memecoin-stop-distance">{remainingStopLabel(mark, Number(position.stop_loss_price), position.direction)}</span>}</> : <span>Live reference awaiting a current executable price</span>}</small></>
-                        : <small>{entryType === "automatic" ? "Auto exit" : "Manual exit"} · Margin {money(position.margin_usd)} · P&amp;L <b className={Number(position.realized_pnl || 0) >= 0 ? "up" : "down"}>{Number(position.realized_pnl || 0) >= 0 ? "+" : ""}{money(Number(position.realized_pnl || 0))}</b>{position.close_reason ? ` · ${formatSettlementExitReason(position.close_reason, Number(position.realized_pnl || 0))}` : ""}</small>}
+                        : <>
+                          <small>{entryType === "automatic" ? "Auto exit" : "Manual exit"} · Margin {money(position.margin_usd)} · P&amp;L <b className={Number(position.realized_pnl || 0) >= 0 ? "up" : "down"}>{Number(position.realized_pnl || 0) >= 0 ? "+" : ""}{money(Number(position.realized_pnl || 0))}</b>{position.close_reason ? ` · ${formatSettlementExitReason(position.close_reason, Number(position.realized_pnl || 0))}` : ""}</small>
+                          {settlementRun && <small>Performance fee {money(Number(settlementRun.fee_usd || 0))}</small>}
+                        </>}
                     </div>
                     {position.status === "open" && <button className="small-action" disabled={isActionPending(`memecoin-position:${position.id}:close`)} aria-busy={isActionPending(`memecoin-position:${position.id}:close`)} title={`Close this ${identity.label} position at the next executable market price`} aria-label={`Close ${identity.label} ${position.direction} position`} onClick={() => void run(`/v1/memecoin/positions/${position.id}/close`, {})}>{isActionPending(`memecoin-position:${position.id}:close`) ? "Closing…" : "Close position"} <X /></button>}
                   </div>;
@@ -2014,6 +2020,9 @@ export function BotsWorkspace({
             const latestMemecoinEngine = latestMemecoinSettlement
               ? data.engine.find((run) => run.event_key === `memecoin-close:${latestMemecoinSettlement.id}`)
               : undefined;
+            const latestArbitrageEngine = isArbitrage
+              ? data.engine.find((run) => Number(run.bot_id) === Number(bot.id) && String(run.event_key || "").startsWith("arbitrage-simulation:"))
+              : undefined;
             const latestSettlement = latestSyntheticSettlement || latestMemecoinSettlement;
             const latestSettlementPnl = latestSyntheticSettlement
               ? Number(latestSyntheticSettlement.user_net_pnl_usd ?? latestSyntheticSettlement.realized_pnl_usd ?? 0)
@@ -2089,6 +2098,8 @@ export function BotsWorkspace({
                     {isArbitrage ? `${Number(bot.settled_cycles || 0)} cycles today` : isSynthetic ? latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : noSettlementLabel : hasSettledPnl ? `${settledPnl >= 0 ? "+" : "−"}${money(Math.abs(settledPnl))}` : noSettlementLabel}
                   </strong>
                   {latestSettlement && <small>{formatSettlementExitReason(settlementReason, latestSettlementPnl)}</small>}
+                  {latestArbitrageEngine && <small>Performance fee {money(Number(latestArbitrageEngine.fee_usd || 0))} · latest settlement</small>}
+                  {!isArbitrage && !isSynthetic && latestMemecoinEngine && <small>Performance fee {money(Number(latestMemecoinEngine.fee_usd || 0))} · latest settlement</small>}
                 </div>
               </div>
               <div className="fleet-bot-actions">
