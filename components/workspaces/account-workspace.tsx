@@ -56,6 +56,7 @@ const languages: Array<{ code: LanguageCode; label: string; flag: string }> = [
 
 export function AccountWorkspace({
   data,
+  hasLoadedData,
   request,
   onNotice,
   avatarId = "orbit",
@@ -69,6 +70,7 @@ export function AccountWorkspace({
   isAdmin = false,
 }: {
   data: AccountDashboard;
+  hasLoadedData: boolean;
   request: (path: string, options?: RequestInit, environment?: "mainnet" | "testnet") => Promise<any>;
   onNotice: (message: string) => void;
   avatarId?: AvatarId;
@@ -696,10 +698,14 @@ export function AccountWorkspace({
                       </div>
                     );
                   })
-                ) : (
+                ) : hasLoadedData ? (
                   <div className="empty-wallet-state">
                     <strong>No saved destinations</strong>
                     <small>Add a trusted withdrawal destination below.</small>
+                  </div>
+                ) : (
+                  <div className="empty-wallet-state" role="status">
+                    <strong>Checking saved destinations…</strong>
                   </div>
                 )}
                 <label className="amount-field">

@@ -471,7 +471,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
     </div>
     <div id="synthetic-market-snapshot" aria-label={market + " market snapshot"}>
       <MemoizedSyntheticMarketData account={account} environment={environment} executionLabel={executionLabel} market={market} marketChart={MarketChart} snapshot={snapshot} store={store} syntheticAutoOn={syntheticAutoOn} />
-      <ProductPnlSummary product="Synthetic" summary={account.synthetic?.pnl_summary} />
+      <ProductPnlSummary product="Synthetic" summary={account.synthetic?.pnl_summary} hasResolved={hasLoadedDashboard} />
       {environment === "mainnet" ? <>
         <section className="synthetic-auto-panel" aria-labelledby="synthetic-auto-title">
           <div className="synthetic-auto-heading">

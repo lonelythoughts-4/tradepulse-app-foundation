@@ -1115,9 +1115,11 @@ function MiniSparkline({ negative = false }: { negative?: boolean }) {
 }
 function BotCard({
   bot,
+  dataLoaded,
   onOpen,
 }: {
   bot: Bot;
+  dataLoaded: boolean;
   onOpen?: () => void;
 }) {
   const factual = bot.truth;
@@ -1127,7 +1129,7 @@ function BotCard({
     ? bot.pnl24h
     : null;
   const pnlLabel = pnlValue === null
-    ? "—"
+    ? dataLoaded ? "Unavailable" : "Checking"
     : `${pnlValue > 0 ? "+" : pnlValue < 0 ? "−" : ""}${money(Math.abs(pnlValue))}`;
   const pnlTone = pnlValue === null ? "" : pnlValue > 0 ? "up" : pnlValue < 0 ? "down" : "";
   return (
@@ -2823,6 +2825,7 @@ export function Dashboard({
               <BotCard
                 key={bot.name}
                 bot={bot}
+                dataLoaded={dataLoaded}
                 onOpen={() => {
                   if (onOpenBot) onOpenBot(bot);
                   else onManage?.();
@@ -6865,6 +6868,49 @@ function deskTabFromHash(): DeskTab | null {
   return deskTabs.find((tab) => tab.toLowerCase() === requestedTab) || null;
 }
 
+function preserveDashboardDetails(current: LiveDashboard | null, incoming: LiveDashboard): LiveDashboard {
+  if (
+    !current
+    || current.environment !== incoming.environment
+    || current.user.id !== incoming.user.id
+    || current.user.is_admin !== incoming.user.is_admin
+  ) return incoming;
+
+  const memecoin = current.memecoin && incoming.memecoin
+    ? {
+        ...incoming.memecoin,
+        pnl_summary: current.memecoin.pnl_summary ?? incoming.memecoin.pnl_summary,
+        recent_settlements: current.memecoin.recent_settlements ?? incoming.memecoin.recent_settlements,
+      }
+    : incoming.memecoin ?? current.memecoin;
+  const synthetic = current.synthetic && incoming.synthetic
+    ? {
+        ...incoming.synthetic,
+        execution_mode: current.synthetic.execution_mode ?? incoming.synthetic.execution_mode,
+        positions_available: current.synthetic.positions_available ?? incoming.synthetic.positions_available,
+        pnl_summary: current.synthetic.pnl_summary ?? incoming.synthetic.pnl_summary,
+        open_positions: current.synthetic.open_positions ?? incoming.synthetic.open_positions,
+        realized_pnl_usd: current.synthetic.realized_pnl_usd ?? incoming.synthetic.realized_pnl_usd,
+        recent_settlements: current.synthetic.recent_settlements ?? incoming.synthetic.recent_settlements,
+      }
+    : incoming.synthetic ?? current.synthetic;
+
+  return {
+    ...incoming,
+    deposits: current.deposits,
+    withdrawals: current.withdrawals,
+    ledger: current.ledger,
+    engine: current.engine,
+    alerts: current.alerts,
+    whitelist: current.whitelist,
+    flashback_sessions: current.flashback_sessions,
+    flashback_rules: current.flashback_rules,
+    flashback_direction: current.flashback_direction,
+    memecoin,
+    synthetic,
+  };
+}
+
 function LiveTradePulse() {
   const reduceMotion = useReducedMotion();
   const [deskTheme, setDeskTheme] = useState<DeskTheme>("light");
@@ -6896,6 +6942,7 @@ function LiveTradePulse() {
       || current?.user.is_admin !== next?.user.is_admin
     ) {
       clearWorkspaceResourceCache();
+      setCharts({});
       setDashboardDataResolved(false);
       setDashboardDetailsResolved(false);
     }
@@ -7184,6 +7231,7 @@ function LiveTradePulse() {
           entry_price?: number;
           status: string;
         }>;
+        positionsAvailable: boolean;
         activity: Array<{ created_at: number; net_realized: number }>;
         updated_at: number;
       }
@@ -7444,7 +7492,15 @@ function LiveTradePulse() {
           // account is visible, the normal refresh fills the detail surfaces.
           const includeDetails = checkingSession
             ? "0"
-            : tab === "Dashboard" || tab === "Wallet" || tab === "Flashback" || tab === "Desk" || tab === "Synthetic" ? "1" : "0";
+            : tab === "Dashboard"
+              || tab === "Bots"
+              || tab === "Wallet"
+              || tab === "Flashback"
+              || tab === "Desk"
+              || tab === "Account"
+              || tab === "Synthetic"
+              ? "1"
+              : "0";
           next = await request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`, {}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS);
           includeDetailsResolved = includeDetails === "1";
         } catch (error) {
@@ -7493,7 +7549,7 @@ function LiveTradePulse() {
       authenticatedUserRef.current = next.user.id;
       setSessionHandoffRequired(false);
       setNoticeValue((current) => current === "Connecting securely. Please wait a moment." ? "" : current);
-      updateDashboard(next);
+      updateDashboard((current) => includeDetailsResolved ? next : preserveDashboardDetails(current, next));
       setDashboardDataResolved(true);
       if (includeDetailsResolved) setDashboardDetailsResolved(true);
       if (checkingSession) {
@@ -7584,7 +7640,7 @@ function LiveTradePulse() {
             return {
               ...current,
               wallet: live.wallet || current.wallet,
-              bots: live.bots?.length ? live.bots : current.bots,
+              bots: Array.isArray(live.bots) ? live.bots : current.bots,
               ledger: Array.isArray(live.ledger) ? live.ledger : current.ledger,
               memecoin: nextMemecoin,
             };
@@ -7635,7 +7691,14 @@ function LiveTradePulse() {
     return () => window.clearTimeout(timer);
   }, [Boolean(data), notice, sessionHandoffRequired, webEnvironment]);
   useEffect(() => {
-    if (tab !== "Wallet" && tab !== "Flashback" && tab !== "Desk" && tab !== "Synthetic") return;
+    if (
+      tab !== "Wallet"
+      && tab !== "Flashback"
+      && tab !== "Desk"
+      && tab !== "Account"
+      && tab !== "Bots"
+      && tab !== "Synthetic"
+    ) return;
     void dashboardRefreshRef.current(webEnvironment);
   }, [tab, webEnvironment]);
   useEffect(() => {
@@ -7792,6 +7855,7 @@ function LiveTradePulse() {
                 timestamp: tick.timestamp ?? tick.created_at,
               })), String(snapshot.market || "SYN-25")),
               positions: snapshot.positions || [],
+              positionsStale: snapshot.positions_stale === true,
               activity: [],
               updated_at: Date.now(),
             },
@@ -7811,12 +7875,23 @@ function LiveTradePulse() {
                   market: previous?.market || "Memecoin market",
                   points: previous?.points || [],
                   positions: previous?.positions || [],
+                  positionsAvailable: previous?.positionsAvailable || false,
                   activity: previous?.activity || [],
                   updated_at: Date.now(),
                   feedError: item.error,
                 };
               } else {
-                next[item.product] = item.value;
+                const previous = next[item.product];
+                const positionsStale = item.product === "synthetic"
+                  ? item.value.positionsStale === true
+                  : item.value.feed_state === "cached";
+                next[item.product] = {
+                  ...item.value,
+                  positions: positionsStale
+                    ? previous?.positions || []
+                    : Array.isArray(item.value.positions) ? item.value.positions : previous?.positions || [],
+                  positionsAvailable: !positionsStale && Array.isArray(item.value.positions),
+                };
               }
             }
             return next;
@@ -7878,7 +7953,12 @@ function LiveTradePulse() {
             synthetic: {
               market,
               points,
-              positions: stream.positions || existing?.positions || [],
+              positions: stream.positions_stale === true
+                ? existing?.positions || []
+                : Array.isArray(stream.positions) ? stream.positions : existing?.positions || [],
+              positionsAvailable: stream.positions_stale === true
+                ? existing?.positionsAvailable || false
+                : Array.isArray(stream.positions) || existing?.positionsAvailable === true,
               activity: existing?.activity || [],
               updated_at: Date.now(),
             },
@@ -8462,7 +8542,7 @@ function LiveTradePulse() {
                       <small>
                         {chart.positions.length
                           ? `${chart.positions.length} open ${chart.positions.length === 1 ? "position" : "positions"} shown below`
-                          : "No open positions for this account"}
+                          : chart.positionsAvailable ? "No open positions for this account" : "Checking open positions…"}
                       </small>
                     </div>
                   </div>
@@ -8514,7 +8594,7 @@ function LiveTradePulse() {
           {tab === "Bots" && (
             <BotsWorkspace
               data={data}
-              hasLoadedDashboard={dashboardDataReady}
+              hasLoadedDashboard={dashboardDetailsReady}
               request={request}
               reload={reloadDashboard}
               onActionResult={applyActionResult}
@@ -8526,7 +8606,7 @@ function LiveTradePulse() {
           {tab === "Flashback" && (
             <FlashbackWorkspace
               data={data}
-              hasLoadedDashboard={dashboardDataReady}
+              hasLoadedDashboard={dashboardDetailsReady}
               request={request}
               reload={reloadDashboard}
               onActionResult={applyActionResult}
@@ -8562,6 +8642,7 @@ function LiveTradePulse() {
           {tab === "Desk" && liveDeskEnabled && (
             <DeskWorkspace
               data={data}
+              hasLoadedData={dashboardDetailsReady}
               request={request}
               reload={reloadDashboard}
               onNotice={setScopedNotice}
@@ -8578,6 +8659,7 @@ function LiveTradePulse() {
           {tab === "Account" && (
             <AccountWorkspace
               data={data}
+              hasLoadedData={dashboardDetailsReady}
               request={request}
               onNotice={setScopedNotice}
               avatarId={avatarId}

@@ -122,6 +122,66 @@ test("an incomplete dashboard response cannot erase confirmed history", () => {
   assert.deepEqual(dashboard.synthetic.recent_settlements, [{ id: "settlement-1", status: "closed", closed_at: 20 }]);
 });
 
+test("a compact dashboard refresh keeps the last confirmed product P&L", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        synthetic: { pnl_summary: { last_24h_usd: 18.42, all_time_usd: 81.16 } },
+        memecoin: { pnl_summary: { last_24h_usd: -4.25, all_time_usd: 22.8 } },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    synthetic: { pnl_summary: null },
+    memecoin: { pnl_summary: null },
+  }, 1), true);
+
+  const dashboard = store.getState().resources.dashboard as any;
+  assert.deepEqual(dashboard.synthetic.pnl_summary, { last_24h_usd: 18.42, all_time_usd: 81.16 });
+  assert.deepEqual(dashboard.memecoin.pnl_summary, { last_24h_usd: -4.25, all_time_usd: 22.8 });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    synthetic: { pnl_summary: { last_24h_usd: 0, all_time_usd: 0 } },
+  }, 2), true);
+  assert.deepEqual(
+    (store.getState().resources.dashboard as any).synthetic.pnl_summary,
+    { last_24h_usd: 0, all_time_usd: 0 },
+  );
+});
+
+test("product P&L history does not cross account or environment scopes", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        synthetic: { pnl_summary: { last_24h_usd: 18.42, all_time_usd: 81.16 } },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 42 },
+    synthetic: { pnl_summary: null },
+  }, 1), true);
+  assert.deepEqual((store.getState().resources.dashboard as any).synthetic, { pnl_summary: null });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "testnet",
+    user: { id: 42 },
+    synthetic: { pnl_summary: null },
+  }, 2), true);
+  assert.deepEqual((store.getState().resources.dashboard as any).synthetic, { pnl_summary: null });
+});
+
 test("an authoritative ledger response replaces legacy activity rows", () => {
   const store = createDeskStore({
     resources: {

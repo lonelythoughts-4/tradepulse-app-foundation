@@ -276,8 +276,48 @@ test("shows realized product P&L on dashboard bot cards and retains workspace de
   assert.doesNotMatch(shell, /24H NET P&amp;L/);
   assert.match(
     bots,
-    /ProductPnlSummary product="Memecoin" summary=\{data\.memecoin\?\.pnl_summary\}/,
+    /ProductPnlSummary product="Memecoin" summary=\{data\.memecoin\?\.pnl_summary\} hasResolved=\{hasLoadedDashboard\}/,
   );
+});
+
+test("tab summaries keep checking until their detail reads resolve", async () => {
+  const shell = await readFile(
+    new URL("../components/tradepulse-shell.tsx", import.meta.url),
+    "utf8",
+  );
+  const account = await readFile(
+    new URL("../components/workspaces/account-workspace.tsx", import.meta.url),
+    "utf8",
+  );
+  const desk = await readFile(
+    new URL("../components/workspaces/desk-workspace.tsx", import.meta.url),
+    "utf8",
+  );
+  const sharedUi = await readFile(
+    new URL("../components/workspaces/shared-ui.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(shell, /tab === "Bots"[\s\S]{0,300}tab === "Account"/);
+  assert.match(shell, /preserveDashboardDetails\(current, next\)/);
+  assert.match(shell, /flashback_sessions: current\.flashback_sessions/);
+  assert.match(shell, /hasLoadedDashboard=\{dashboardDetailsReady\}/);
+  assert.match(shell, /hasLoadedData=\{dashboardDetailsReady\}/);
+  assert.match(account, /hasLoadedData \? \([\s\S]{0,300}No saved destinations/);
+  assert.match(account, /Checking saved destinations/);
+  assert.match(desk, /hasLoadedData \? \([\s\S]{0,300}No active alerts/);
+  assert.match(desk, /Checking active alerts/);
+  assert.match(sharedUi, /hasResolved \? "Unavailable" : "Checking"/);
+});
+
+test("dashboard position summaries retain values from stale position reads", async () => {
+  const shell = await readFile(
+    new URL("../components/tradepulse-shell.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(shell, /positionsStale\s*\?\s*previous\?\.positions \|\| \[\]/);
+  assert.match(shell, /positionsAvailable \? "No open positions for this account" : "Checking open positions/);
 });
 
 test("dashboard and bot fleet share the customer bot slot limit", async () => {

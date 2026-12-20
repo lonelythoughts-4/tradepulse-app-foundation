@@ -72,9 +72,11 @@ export type ProductPnlSummaryData = {
 export function ProductPnlSummary({
   product,
   summary,
+  hasResolved = true,
 }: {
   product: "Memecoin" | "Synthetic";
   summary?: ProductPnlSummaryData | null;
+  hasResolved?: boolean;
 }) {
   const values = [
     { label: "24-HOUR REALIZED NET P&L", value: summary?.last_24h_usd },
@@ -90,7 +92,7 @@ export function ProductPnlSummary({
             : null;
           const display = amount !== null
             ? `${amount > 0 ? "+" : ""}${money(amount)}`
-            : "Unavailable";
+            : hasResolved ? "Unavailable" : "Checking";
           return (
             <div key={label}>
               <dt>{label}</dt>

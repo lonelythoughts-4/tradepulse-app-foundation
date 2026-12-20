@@ -1503,7 +1503,7 @@ export function BotsWorkspace({
             </GradientPanel>
           )}
           {selected.product === "memecoin" && (
-            <ProductPnlSummary product="Memecoin" summary={data.memecoin?.pnl_summary} />
+            <ProductPnlSummary product="Memecoin" summary={data.memecoin?.pnl_summary} hasResolved={hasLoadedDashboard} />
           )}
           {selected.product === "memecoin" && (
             <GradientPanel className="compound-panel memecoin-intelligence-panel">
@@ -1993,7 +1993,11 @@ export function BotsWorkspace({
               : bot.state === "running" && Number(bot.capital_usd || 0) > 0
                 ? data.synthetic?.open_positions?.length ? "Position open" : "Monitoring"
                 : "Waiting for funding";
-            const realizedSynthetic = Number(data.synthetic?.realized_pnl_usd || 0);
+            const syntheticAllTimePnl = data.synthetic?.pnl_summary?.all_time_usd;
+            const realizedSynthetic = typeof syntheticAllTimePnl === "number" && Number.isFinite(syntheticAllTimePnl)
+              ? syntheticAllTimePnl
+              : Number(data.synthetic?.realized_pnl_usd || 0);
+            const noSettlementLabel = hasLoadedDashboard ? "No settled positions" : "Checking latest result…";
             const recentSyntheticSettlements = isSynthetic
               ? (data.synthetic?.recent_settlements || []).slice(0, 8)
               : [];
@@ -2075,21 +2079,21 @@ export function BotsWorkspace({
                       : isSynthetic
                       ? hasRecentSyntheticCustomerNet
                         ? `${recentSyntheticCustomerNet >= 0 ? "+" : "−"}${money(Math.abs(recentSyntheticCustomerNet))}`
-                        : recentSyntheticSettlements.length ? "Checking latest result" : "No settled positions"
-                      : latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : "No settled positions"}
+                        : noSettlementLabel
+                      : latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : noSettlementLabel}
                   </strong>
                 </div>
                 <div>
                   <span>{isArbitrage ? "CYCLES" : isSynthetic ? "LATEST SETTLEMENT" : "RECENT CUSTOMER NET"}</span>
                   <strong className={latestSettlement ? (latestSettlementPnl >= 0 ? "up" : "down") : hasSettledPnl && settledPnl < 0 ? "down" : "up"}>
-                    {isArbitrage ? `${Number(bot.settled_cycles || 0)} cycles today` : isSynthetic ? latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : "No settled positions" : hasSettledPnl ? `${settledPnl >= 0 ? "+" : "−"}${money(Math.abs(settledPnl))}` : "No settled positions"}
+                    {isArbitrage ? `${Number(bot.settled_cycles || 0)} cycles today` : isSynthetic ? latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : noSettlementLabel : hasSettledPnl ? `${settledPnl >= 0 ? "+" : "−"}${money(Math.abs(settledPnl))}` : noSettlementLabel}
                   </strong>
                   {latestSettlement && <small>{formatSettlementExitReason(settlementReason, latestSettlementPnl)}</small>}
                 </div>
               </div>
               <div className="fleet-bot-actions">
                 <span className="compound-chip">
-                  {isArbitrage ? `COMPOUND ${bot.compound_percent}%` : isSynthetic ? hasSettledPnl ? `${settledPnl >= 0 ? "ALL SETTLED P&L +" : "ALL SETTLED P&L −"}${money(Math.abs(settledPnl))}` : "NO SETTLED POSITIONS" : `COMPOUND ${bot.compound_percent}%`}
+                  {isArbitrage ? `COMPOUND ${bot.compound_percent}%` : isSynthetic ? hasSettledPnl ? `${settledPnl >= 0 ? "ALL SETTLED P&L +" : "ALL SETTLED P&L −"}${money(Math.abs(settledPnl))}` : hasLoadedDashboard ? "NO SETTLED POSITIONS" : "CHECKING SETTLEMENTS" : `COMPOUND ${bot.compound_percent}%`}
                 </span>
                 <button
                   className="small-action"

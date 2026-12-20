@@ -122,11 +122,25 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
       continue;
     }
     if (previousSection && nextSection && typeof previousSection === "object" && typeof nextSection === "object") {
+      const previousRecord = previousSection as Record<string, unknown>;
+      const nextRecord = nextSection as Record<string, unknown>;
+      const incomingPnl = nextRecord.pnl_summary;
+      const incomingPnlResolved = Boolean(
+        incomingPnl
+        && typeof incomingPnl === "object"
+        && typeof (incomingPnl as Record<string, unknown>).last_24h_usd === "number"
+        && Number.isFinite((incomingPnl as Record<string, unknown>).last_24h_usd)
+        && typeof (incomingPnl as Record<string, unknown>).all_time_usd === "number"
+        && Number.isFinite((incomingPnl as Record<string, unknown>).all_time_usd),
+      );
       merged[section] = {
-        ...(nextSection as Record<string, unknown>),
+        ...nextRecord,
+        pnl_summary: incomingPnlResolved
+          ? incomingPnl
+          : previousRecord.pnl_summary ?? incomingPnl ?? null,
         recent_settlements: mergeHistory(
-          (previousSection as Record<string, unknown>).recent_settlements,
-          (nextSection as Record<string, unknown>).recent_settlements,
+          previousRecord.recent_settlements,
+          nextRecord.recent_settlements,
         ),
       };
     }

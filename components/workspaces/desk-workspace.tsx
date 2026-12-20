@@ -8,11 +8,13 @@ import { logDeskFailure } from "../../lib/desk-api";
 
 export function DeskWorkspace({
   data,
+  hasLoadedData,
   request,
   reload,
   onNotice,
 }: {
   data: WorkspaceDashboard;
+  hasLoadedData: boolean;
   request: (path: string, options?: RequestInit, environment?: "mainnet" | "testnet", timeoutMs?: number) => Promise<any>;
   reload: () => Promise<void>;
   onNotice: (message: string) => void;
@@ -430,7 +432,7 @@ export function DeskWorkspace({
               </button>
             </div>
           ))
-        ) : (
+        ) : hasLoadedData ? (
           <div className="empty-alerts">
             <img
               src="/illustrations/alert-bell.png"
@@ -439,6 +441,10 @@ export function DeskWorkspace({
             />
             <strong>No active alerts</strong>
             <small>Create an alert to monitor a market condition.</small>
+          </div>
+        ) : (
+          <div className="empty-alerts" role="status">
+            <strong>Checking active alerts…</strong>
           </div>
         )}
       </GradientPanel>
