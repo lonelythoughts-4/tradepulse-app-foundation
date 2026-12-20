@@ -150,11 +150,9 @@ type ArbitrageSnapshot = {
 
 type MemecoinIntelligence = {
   health?: { status?: string; assets?: number; latest_tick_at?: number | null; trench_eligible?: number; trench_pending?: number };
-  catalogue?: Array<{ symbol?: string; market_id?: string; name?: string; category?: string; eligible?: boolean; reason?: string; chain_label?: string; liquidity_usd?: number; volume_24h_usd?: number; transactions_24h?: number; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
   trench_eligible?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
   trench_pending?: Array<{ symbol?: string; market_id?: string; name?: string; chain_label?: string; liquidity_usd?: number; reason?: string; logo_url?: string; price_usd?: number; fdv_usd?: number; price_change_24h?: number; dex_id?: string; pair_created_at?: number }>;
   arena?: Array<{ alias?: string; roi?: number; win_rate?: number; max_drawdown?: number; risk_band?: string }>;
-  insights?: Array<{ symbol?: string; available?: boolean; completed_positions?: number; participant_count?: number; positive_position_rate?: number }>;
   decisions?: Array<{ bot_id?: number; kind?: string; decision?: string; symbol?: string; direction?: string; reason?: string; momentum?: number; created_at?: number }>;
   metrics?: { open_positions?: number; settled_positions?: number; settled_pnl_usd?: number; active_bots?: number };
 };
@@ -664,7 +662,12 @@ export function BotsWorkspace({
     "Bots",
   );
   const memecoinIntelligenceResource = useResourcePoller<MemecoinIntelligence>(
-    async (_token, signal) => request(`/v1/memecoin/intelligence?bot_id=${selected?.id || ""}`, { signal }),
+    async (_token, signal) => request(
+      `/v1/memecoin/intelligence?bot_id=${selected?.id || ""}`,
+      { signal },
+      data.environment,
+      25_000,
+    ),
     () => {},
     15_000,
     Boolean(!flashbackOnly && view === "detail" && selected?.product === "memecoin"),
