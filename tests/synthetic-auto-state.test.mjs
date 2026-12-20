@@ -70,7 +70,7 @@ test("Auto settings and status have a dedicated responsive group", () => {
   assert.match(source, /className="synthetic-auto-state" role="status" aria-live="polite"/);
   assert.doesNotMatch(source, /Daily Auto progress:/);
   assert.doesNotMatch(source, /dailyGoalUsd|dailyNetUsd|dailyTargetLabel/);
-  assert.match(source, /syntheticAutoOn && dailyExecutionPause/);
+  assert.match(source, /const executionStatus = syntheticBot\?\.state === "paused"/);
   assert.doesNotMatch(source, /0\.2–0\.3%|daily-loss reference|profit ceiling/);
   assert.match(source, /Auto uses your funded Synthetic allocation and includes eligible top-ups automatically\./);
   assert.match(source, /aria-label="Auto available and locked margin"/);

@@ -17,7 +17,8 @@ test("the open investor directory refreshes and retains rows during refresh", as
   assert.match(source, /onToggle=\{\(event\) => \{\s*setInvestorDirectoryOpen\(event\.currentTarget\.open\);/);
   assert.match(source, /await request\("\/v1\/admin\/investors"/);
   assert.match(source, /investorDirectoryPending && !investorDirectory/);
-  assert.match(source, /Refresh failed; showing the last verified investor directory/);
+  assert.match(source, /const investorDirectory = investorDirectoryResource\.data\?\.investors \?\? null/);
+  assert.doesNotMatch(source, /Refresh failed; showing the last verified investor directory|temporarily unavailable/);
   assert.doesNotMatch(source, /if \(investorDirectoryPending \|\| investorDirectory\) return/);
   assert.match(poller, /const cached = readResourceState<T>\(scopedResourceKey\);[\s\S]*?if \(cached\.hasResolved && cached\.data !== undefined\) \{\s*applyRef\.current\(cached\.data\);/);
   assert.match(poller, /document\.addEventListener\("visibilitychange", updateVisibility\)/);

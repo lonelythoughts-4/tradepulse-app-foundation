@@ -23,7 +23,7 @@ test("Wallet activity refreshes the dashboard ledger while Wallet is active", ()
 
   const pollerCall = source.slice(pollerStart, pollerEnd);
   assert.match(pollerCall, /,\s*30_000,\s*true,/);
-  assert.match(pollerCall, /`wallet-dashboard:\$\{environment\}`/);
+  assert.match(pollerCall, /"dashboard"/);
   assert.match(pollerCall, /"Wallet"/);
   assert.match(source, /const sortedBotActivity = data\.ledger/);
   const activityViewStart = source.indexOf('if (view === "activity")');
