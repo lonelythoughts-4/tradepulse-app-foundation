@@ -1,6 +1,6 @@
 # Agent Instructions
 
-When the user asks to fix a defect, diagnose and repair its underlying cause. A fallback, placeholder, generic unavailable state, or other presentation change may help handle a genuine residual failure, but it must never replace the root-cause fix or be reported as completion.
+When the user asks to fix a defect, diagnose and repair its underlying cause. Do not add a customer-facing fallback, placeholder, or generic error/unavailable message in place of repairing a broken data source or flow.
 
 ## Web data caching and refresh
 
