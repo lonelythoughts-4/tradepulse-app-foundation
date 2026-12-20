@@ -5,12 +5,12 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const source = fs.readFileSync(path.join(root, "components", "workspaces", "synthetic-workspace.tsx"), "utf8");
-const workspacesCss = fs.readFileSync(path.join(root, "app", "workspaces.css"), "utf8");
-const botsSource = fs.readFileSync(path.join(root, "components", "workspaces", "bots-workspace.tsx"), "utf8");
-const flashbackWorkspace = fs.readFileSync(path.join(root, "components", "workspaces", "flashback-workspace.tsx"), "utf8");
-const shellSource = fs.readFileSync(path.join(root, "components", "tradepulse-shell.tsx"), "utf8");
-const adminSource = fs.readFileSync(path.join(root, "components", "workspaces", "admin-workspace.tsx"), "utf8");
+const source = fs.readFileSync(path.join(root, "components", "workspaces", "synthetic-workspace.tsx"), "utf8").replace(/\r\n/g, "\n");
+const workspacesCss = fs.readFileSync(path.join(root, "app", "workspaces.css"), "utf8").replace(/\r\n/g, "\n");
+const botsSource = fs.readFileSync(path.join(root, "components", "workspaces", "bots-workspace.tsx"), "utf8").replace(/\r\n/g, "\n");
+const flashbackWorkspace = fs.readFileSync(path.join(root, "components", "workspaces", "flashback-workspace.tsx"), "utf8").replace(/\r\n/g, "\n");
+const shellSource = fs.readFileSync(path.join(root, "components", "tradepulse-shell.tsx"), "utf8").replace(/\r\n/g, "\n");
+const adminSource = fs.readFileSync(path.join(root, "components", "workspaces", "admin-workspace.tsx"), "utf8").replace(/\r\n/g, "\n");
 
 test("Bots hides disabled Demo accounts and Flashback has a separate workspace", () => {
   assert.match(botsSource, /\.filter\(\(bot\) => !bot\.demo_trial && !bot\.demo_credit_only/);

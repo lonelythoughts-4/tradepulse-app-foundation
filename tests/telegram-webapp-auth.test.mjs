@@ -36,7 +36,7 @@ test("only a probable Telegram launch waits for a delayed bridge before browser-
   const shell = await readFile(
     new URL("../components/tradepulse-shell.tsx", import.meta.url),
     "utf8",
-  );
+  ).then((source) => source.replace(/\r\n/g, "\n"));
   const translations = await readFile(
     new URL("../lib/desk-i18n.ts", import.meta.url),
     "utf8",
@@ -49,8 +49,7 @@ test("only a probable Telegram launch waits for a delayed bridge before browser-
   assert.match(shell, /const telegramContext = !telegramHandoffSessionRef\.current && \(\s*openedInsideTelegram\(\)\s*\|\| \(checkingSession && mayHaveDelayedTelegramBridge\(\) && await detectTelegramLaunch\(\)\)\s*\);/);
   assert.match(shell, /telegramWebApp\(\)\?\.platform/);
   const loadStart = shell.indexOf("const load = async");
-  const dashboardRequestMatch = shell.slice(loadStart).match(/request(?:<[^>]+>)?\("\/v1\/dashboard", \{\}, targetEnvironment, DASHBOARD_REQUEST_TIMEOUT_MS\)/);
-  const dashboardRequest = dashboardRequestMatch ? loadStart + dashboardRequestMatch.index : -1;
+  const dashboardRequest = shell.indexOf("request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`", loadStart);
   assert.notEqual(dashboardRequest, -1, "initial load should request the dashboard after Telegram handoff checks");
   assert.match(
     shell.slice(loadStart, dashboardRequest),
@@ -68,7 +67,7 @@ test("desk tab synchronization preserves Telegram launch data in the URL fragmen
   const shell = await readFile(
     new URL("../components/tradepulse-shell.tsx", import.meta.url),
     "utf8",
-  );
+  ).then((source) => source.replace(/\r\n/g, "\n"));
   const expectedHashIndex = shell.indexOf("const expected = `#${tab.toLowerCase()}`;");
   const effectStart = shell.lastIndexOf("useEffect(() => {", expectedHashIndex);
   const effectEnd = shell.indexOf("}, [tab]);", expectedHashIndex);
@@ -87,7 +86,7 @@ test("Telegram Mini Apps recover to secure handoff after bridge detection or ses
   const shell = await readFile(
     new URL("../components/tradepulse-shell.tsx", import.meta.url),
     "utf8",
-  );
+  ).then((source) => source.replace(/\r\n/g, "\n"));
   const handoffStart = shell.indexOf("function BrowserBotHandoff");
   const handoffEnd = shell.indexOf("\nfunction ", handoffStart + 1);
   const handoff = shell.slice(handoffStart, handoffEnd);
@@ -100,15 +99,15 @@ test("Telegram Mini Apps recover to secure handoff after bridge detection or ses
   assert.match(shell, /<BrowserBotHandoff onComplete=\{async \(\) => \{[\s\S]*?telegramHandoffSessionRef\.current = true;[\s\S]*?const loaded = await load\(\);/);
   assert.doesNotMatch(handoff, /state === "error"/);
   assert.match(load, /if \(checkingSession && telegramContext && !telegramInitData\(\)\) \{\s*setTelegramIdentityPending\(false\);\s*setTelegramLaunchContext\(false\);\s*setSessionHandoffRequired\(true\);\s*setSessionBootstrapComplete\(true\);\s*return false;\s*\}/);
-  assert.ok(load.indexOf("if (checkingSession && telegramContext && !telegramInitData())") < load.search(/request(?:<[^>]+>)?\("\/v1\/dashboard"/));
-  assert.match(shell, /onRetry=\{notice \? \(\) => \{ void load\(\); \} : undefined\}/);
+  assert.ok(load.indexOf("if (checkingSession && telegramContext && !telegramInitData())") < load.indexOf("request<LiveDashboard>(`/v1/dashboard?include_details=${includeDetails}`"));
+  assert.match(shell, /onRetry=\{notice && !sessionHandoffRequired \? \(\) => \{ void load\(\); \} : undefined\}/);
 });
 
 test("an endpoint-specific 401 validates the dashboard before asking the user to sign in again", async () => {
   const shell = await readFile(
     new URL("../components/tradepulse-shell.tsx", import.meta.url),
     "utf8",
-  );
+  ).then((source) => source.replace(/\r\n/g, "\n"));
   const request = shell.slice(
     shell.indexOf("const request = useCallback"),
     shell.indexOf("const noticeCenter"),
@@ -116,7 +115,7 @@ test("an endpoint-specific 401 validates the dashboard before asking the user to
 
   assert.match(
     request,
-    /if \(response\.status === 401\) \{\s*if \(path === "\/v1\/dashboard" \|\| path === "\/v1\/auth\/miniapp\/verify"\) \{[\s\S]*?dashboardAuthenticationRejectedRef\.current = true;[\s\S]*?setTelegramIdentityPending\(false\);[\s\S]*?setTelegramLaunchContext\(false\);[\s\S]*?setSessionHandoffRequired\(true\);[\s\S]*?setSessionBootstrapComplete\(true\);\s*\} else \{\s*sessionValidationRef\.current\?\.\(targetEnvironment\);\s*\}\s*throw new DeskApiError/,
+    /if \(response\.status === 401\) \{\s*const requestRoute = path\.split\("\?", 1\)\[0\];\s*if \(!data \|\| requestRoute === "\/v1\/dashboard" \|\| requestRoute === "\/v1\/auth\/miniapp\/verify"\) \{[\s\S]*?dashboardAuthenticationRejectedRef\.current = true;[\s\S]*?setTelegramIdentityPending\(false\);[\s\S]*?setTelegramLaunchContext\(false\);[\s\S]*?setSessionHandoffRequired\(true\);[\s\S]*?setSessionBootstrapComplete\(true\);\s*\} else \{\s*sessionValidationRef\.current\?\.\(targetEnvironment\);\s*\}\s*throw new DeskApiError/,
   );
   assert.doesNotMatch(shell, /Reconnect your TradeMemo session/);
 });

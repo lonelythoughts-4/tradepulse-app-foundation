@@ -17,7 +17,7 @@ test("notification drawer keeps its panel and message copy measurable", async ()
   assert.match(component, /aria-label=\{`Open \$\{item\.title\}`\}/);
   assert.doesNotMatch(component, /notification-body.*item\.body/);
   assert.match(component, /onClose=\{closeNotifications\}/);
-  assert.match(component, /onClick=\{closeNotifications\}/);
+  assert.match(component, /onClick=\{closeDetailOrNotifications\}/);
   assert.match(component, /legacy-read-state/);
   assert.match(component, /const storageKey = `tradepulse\.notice-read:\$\{scope\}`/);
   assert.match(component, /localStorage\.getItem\(storageKey\)/);

@@ -11,11 +11,13 @@ const shellSource = fs.readFileSync(path.join(root, "components", "tradepulse-sh
 const styles = fs.readFileSync(path.join(root, "app", "globals.css"), "utf8");
 
 test("funded Synthetic is Auto-managed without a Manual mode switch", () => {
-  assert.match(source, /const syntheticAutoOn = syntheticBot\?\.state === "running" && Number\(syntheticBot\.capital_usd \|\| 0\) > 0/);
+  assert.match(source, /const hasSyntheticAllocation = environment === "testnet" && account\.user\.is_admin\s*\|\| Number\(syntheticBot\?\.capital_usd \|\| 0\) > 0/);
+  assert.match(source, /const syntheticAutoOn = syntheticBot\?\.state === "running" && hasSyntheticAllocation/);
   assert.match(source, /const syntheticClosing = syntheticBot\?\.state === "closing"/);
-  assert.match(source, /const executionStatus = syntheticBot\?\.state === "paused" \? "Paused" : syntheticClosing \? "Closing allocation" : syntheticAutoOn \? "Auto on" : "Waiting for funding"/);
-  assert.match(source, /"SIM FEED · 1s"/);
-  assert.match(botsSource, /bot\.state === "running" && Number\(bot\.capital_usd \|\| 0\) > 0\s+\? "Auto on"/);
+  assert.match(source, /const executionStatus = syntheticBot\?\.state === "paused"[\s\S]*?syntheticClosing[\s\S]*?syntheticAutoOn[\s\S]*?"Waiting for funding"/);
+  assert.match(source, /"LIVE QUOTE"/);
+  assert.match(source, /setInterval\(\(\) => setNow\(Date\.now\(\)\), 1000\)/);
+  assert.match(botsSource, /const syntheticExecution = bot\.state === "closing"[\s\S]*?bot\.state === "running" && Number\(bot\.capital_usd \|\| 0\) > 0[\s\S]*?"Monitoring"/);
   assert.doesNotMatch(source, /execution-mode|MANUAL|Enable Auto|Turn Auto off|executionModeKnown/);
   assert.doesNotMatch(botsSource, /data\.synthetic\?\.execution_mode \|\| "MANUAL"|Auto off/);
 });
@@ -23,8 +25,7 @@ test("funded Synthetic is Auto-managed without a Manual mode switch", () => {
 test("a closing bot keeps a retry action and shows product-specific close steps", () => {
   assert.match(botsSource, /isClosing \? "Finish closing bot" : "Close bot"/);
   assert.doesNotMatch(botsSource, /!isClosing && <button\s+className="danger-action"/);
-  assert.match(botsSource, /Closing stops Synthetic Auto first\. It does not close simulated positions/);
-  assert.match(botsSource, /Existing positions remain protected while the bot finishes closing them at executable market prices/);
+  assert.match(botsSource, /Closing stops Synthetic Auto first\. It does not close open positions: close each one in Synthetic, then finish closing here to return the remaining allocation\./);
 });
 
 test("the fleet shows Synthetic and Memecoin recent customer-net summaries", () => {
@@ -71,7 +72,7 @@ test("Auto settings and status have a dedicated responsive group", () => {
   assert.doesNotMatch(source, /dailyGoalUsd|dailyNetUsd|dailyTargetLabel/);
   assert.match(source, /syntheticAutoOn && dailyExecutionPause/);
   assert.doesNotMatch(source, /0\.2–0\.3%|daily-loss reference|profit ceiling/);
-  assert.match(source, /Auto evaluates shared signals using 100% of your funded Synthetic allocation/);
+  assert.match(source, /Auto uses your funded Synthetic allocation and includes eligible top-ups automatically\./);
   assert.match(source, /aria-label="Auto available and locked margin"/);
   assert.match(styles, /@media\(max-width:520px\)\{[\s\S]*?\.synthetic-auto-capacity\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
@@ -85,7 +86,9 @@ test("Synthetic contract and action controls keep readable theme-aware states", 
 
 test("shared signals are informational and manual order controls are absent", () => {
   assert.match(source, /function SyntheticSignalList/);
-  assert.match(source, /shared signal/);
+  assert.match(source, /Current Auto signals/);
+  assert.match(source, /Auto signal · expires in/);
+  assert.match(source, /Auto feed/);
   assert.doesNotMatch(source, /signalSubmissions|signalResults|manualOrderPending|Approve signal/);
 });
 

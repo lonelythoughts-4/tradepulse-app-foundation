@@ -38,7 +38,7 @@ test("Arbitrage acknowledgement controls creation and retains estimate disclosur
   assert.match(workspace, /arbitrage_disclosure_acknowledged: arbitrageDisclosureAcknowledged/);
   assert.match(
     workspace,
-    /Simulated execution · 1:1 allocation · settled net results update TradeMemo wallet and bot balances\./,
+    /Active execution · 1:1 allocation · settled net results update TradeMemo wallet and bot balances\./,
   );
   assert.match(workspace, /<span>I understand\.<\/span>/);
   assert.match(workspace, /Trading fees, MEV protection, slippage, and gas are estimates\./);

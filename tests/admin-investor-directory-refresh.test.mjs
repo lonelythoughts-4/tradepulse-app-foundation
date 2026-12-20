@@ -7,16 +7,20 @@ test("the open investor directory refreshes and retains rows during refresh", as
     new URL("../components/workspaces/admin-workspace.tsx", import.meta.url),
     "utf8",
   );
+  const poller = await readFile(
+    new URL("../components/workspaces/use-resource-poller.ts", import.meta.url),
+    "utf8",
+  );
 
-  assert.match(source, /investorDirectorySubmitting\.current\) return/);
-  assert.match(source, /setInterval\(refresh, 30_000\)/);
-  assert.match(source, /document\.addEventListener\("visibilitychange", refresh\)/);
-  assert.match(source, /investorDirectoryOpen,?\s*\]/);
-  assert.match(source, /if \(event\.currentTarget\.open\) void investorDirectoryLoadRef\.current\(\)/);
+  assert.match(source, /useResourcePoller<\{[\s\S]*?investors: InvestorDirectoryRow\[\]/);
+  assert.match(source, /30_000,\s*investorDirectoryOpen,\s*`admin-investor-directory:\$\{environment\}`/);
+  assert.match(source, /onToggle=\{\(event\) => \{\s*setInvestorDirectoryOpen\(event\.currentTarget\.open\);/);
   assert.match(source, /await request\("\/v1\/admin\/investors"/);
   assert.match(source, /investorDirectoryPending && !investorDirectory/);
   assert.match(source, /Refresh failed; showing the last verified investor directory/);
   assert.doesNotMatch(source, /if \(investorDirectoryPending \|\| investorDirectory\) return/);
+  assert.match(poller, /const cached = readResourceState<T>\(scopedResourceKey\);[\s\S]*?if \(cached\.hasResolved && cached\.data !== undefined\) \{\s*applyRef\.current\(cached\.data\);/);
+  assert.match(poller, /document\.addEventListener\("visibilitychange", updateVisibility\)/);
 });
 
 test("growing Admin record lists use bounded ten-row pages", async () => {
@@ -33,6 +37,7 @@ test("growing Admin record lists use bounded ten-row pages", async () => {
   assert.match(source, /label="Investor directory"/);
   assert.match(source, /label="Withdrawal approvals"/);
   assert.match(source, /label="Support queue"/);
-  assert.match(source, /label="Engine settlements"/);
+  assert.match(source, /label="Pending movement"/);
+  assert.match(source, /label="Awaiting customer remainder"/);
   assert.match(styles, /\.admin-list-scroll\{max-height:min\(52vh,420px\);overflow-y:auto/);
 });

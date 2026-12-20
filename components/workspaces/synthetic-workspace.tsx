@@ -313,7 +313,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
     }) ? current : next);
   }, 2000, true, `synthetic-signals:${environment}:${market}`, (error) => logDeskFailure("synthetic.signals", error), "Synthetic");
   useResourcePoller<Record<string, unknown>>(async (_token, signal) => {
-    return await request("/v1/synthetic/stream?market=" + market + "&include_history=1", { signal }, environment);
+    return await request("/v1/synthetic/stream?market=" + market, { signal }, environment);
   }, (stream) => {
     if (market !== marketRef.current) return;
     const latest = stream.latest as Snapshot["latest"];

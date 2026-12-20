@@ -59,14 +59,15 @@ test("admin overview outages keep a neutral retry path without exposing error de
   assert.doesNotMatch(retryAction, /error\.message|setNotice\(/);
 });
 
-test("admin overview refreshes on entry and every five minutes without overlapping requests", () => {
+test("admin overview refreshes on entry and every fifteen seconds without overlapping requests", () => {
   const effectStart = shell.indexOf('tab !== "Admin"');
   const effectEnd = shell.indexOf('tab !== "Dashboard"', effectStart);
   const effect = shell.slice(effectStart, effectEnd);
   assert.notEqual(effectStart, -1);
   assert.match(effect, /const refresh = \(\) => \{\s*if \(!active \|\| inFlight\) return;/);
-  assert.match(effect, /\/v1\/admin\/overview\?refresh_user_metrics=1/);
-  assert.match(effect, /refresh\(\);\s*const timer = window\.setInterval\(refresh, 5 \* 60 \* 1000\);/);
+  assert.match(effect, /\/v1\/admin\/overview"/);
+  assert.match(effect, /refresh\(\);/);
+  assert.match(effect, /window\.setInterval\(refresh, 15_000\)/);
   assert.match(effect, /window\.clearInterval\(timer\);\s*controller\.abort\(\);/);
   assert.match(shell, /Admin overview refresh failed; showing the last loaded data\./);
 });

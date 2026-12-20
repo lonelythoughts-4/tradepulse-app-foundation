@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test tests/*.test.ts && node --test tests/*.test.mjs",
+    "test": "node --import=./tests/register-typescript-loader.mjs --experimental-strip-types --test tests/*.test.ts && node --test tests/*.test.mjs",
     "typecheck": "tsc --project tsconfig.verify.json",
     "lint": "pnpm run typecheck"
   },

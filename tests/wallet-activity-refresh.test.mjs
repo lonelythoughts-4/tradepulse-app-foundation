@@ -5,15 +5,15 @@ import test from "node:test";
 const source = await readFile(
   new URL("../components/workspaces/wallet-workspace.tsx", import.meta.url),
   "utf8",
-);
+).then((value) => value.replace(/\r\n/g, "\n"));
 const dashboardSource = await readFile(
   new URL("../components/workspaces/dashboard-workspace.tsx", import.meta.url),
   "utf8",
-);
+).then((value) => value.replace(/\r\n/g, "\n"));
 const noticeCenterSource = await readFile(
   new URL("../components/notice-center.tsx", import.meta.url),
   "utf8",
-);
+).then((value) => value.replace(/\r\n/g, "\n"));
 
 test("Wallet activity refreshes the dashboard ledger while Wallet is active", () => {
   const pollerStart = source.indexOf("useResourcePoller(");
@@ -37,7 +37,7 @@ test("Wallet activity refreshes the dashboard ledger while Wallet is active", ()
   assert.match(activityView, /View settlement.*View event/);
 });
 
-test("Dashboard avoids an immediate duplicate projection poll and refreshes at a sustainable interval", () => {
+test("Dashboard starts one detail poll and refreshes at a sustainable interval", () => {
   const pollerStart = dashboardSource.indexOf("useResourcePoller(");
   const pollerEnd = dashboardSource.indexOf("\n  );", pollerStart);
   assert.notEqual(pollerStart, -1);
@@ -46,7 +46,8 @@ test("Dashboard avoids an immediate duplicate projection poll and refreshes at a
   const pollerCall = dashboardSource.slice(pollerStart, pollerEnd);
   assert.match(pollerCall, /,\s*30_000,\s*true,/);
   assert.match(pollerCall, /"Dashboard"/);
-  assert.match(pollerCall, /"Dashboard",\s*false/);
+  assert.match(pollerCall, /"Dashboard",\s*true/);
+  assert.match(dashboardSource, /cache deduplicates this with any shell refresh already in flight/);
 });
 
 test("initial notices use the dashboard payload and refresh only when opened", () => {
