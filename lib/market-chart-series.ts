@@ -3,6 +3,21 @@ export type MarketChartPoint = {
   timestamp?: number;
 };
 
+export function retainSameMarketChartPoints<TPoint>(
+  previous: { market: string; points: TPoint[] } | undefined,
+  incoming: { market: string; points: TPoint[] },
+): TPoint[] {
+  if (
+    previous
+    && previous.market === incoming.market
+    && previous.points.length > 0
+    && incoming.points.length === 0
+  ) {
+    return previous.points;
+  }
+  return incoming.points;
+}
+
 export type MarketChartCandle = {
   open: number;
   close: number;

@@ -1,11 +1,39 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatMarketPrice, makeMarketCandles, makeMarketPriceSeries, shouldShowMarketCloseTrace } from "../lib/market-chart-series.ts";
+import { formatMarketPrice, makeMarketCandles, makeMarketPriceSeries, retainSameMarketChartPoints, shouldShowMarketCloseTrace } from "../lib/market-chart-series.ts";
 
 test("market prices retain enough decimals to display micro-priced assets", () => {
   assert.equal(formatMarketPrice(0.0000000123), "0.0000000123");
   assert.equal(formatMarketPrice(0.123456), "0.123456");
   assert.equal(formatMarketPrice(1234.56), "1234.56");
+});
+
+test("an empty same-market refresh keeps the last confirmed chart points", () => {
+  const previous = {
+    market: "SYN-25",
+    points: [{ timestamp: 120, price: 817.7 }],
+  };
+
+  assert.deepEqual(
+    retainSameMarketChartPoints(previous, { market: "SYN-25", points: [] }),
+    previous.points,
+  );
+});
+
+test("confirmed chart points and explicit market changes replace the previous series", () => {
+  const previous = {
+    market: "SYN-25",
+    points: [{ timestamp: 120, price: 817.7 }],
+  };
+
+  assert.deepEqual(
+    retainSameMarketChartPoints(previous, { market: "SYN-25", points: [{ timestamp: 180, price: 818.1 }] }),
+    [{ timestamp: 180, price: 818.1 }],
+  );
+  assert.deepEqual(
+    retainSameMarketChartPoints(previous, { market: "SYN-50", points: [] }),
+    [],
+  );
 });
 
 test("market chart points without synthetic market IDs still produce candles", () => {

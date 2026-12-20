@@ -27,7 +27,7 @@ import {
 import { createInFlightRequestCache } from "../lib/in-flight-request-cache";
 import { reconcileSyntheticTicks, type SyntheticTick } from "../lib/synthetic-ticks";
 import { formatMarketChartTime } from "../lib/market-chart-time";
-import { formatMarketPrice, makeMarketCandles, makeMarketPriceSeries, shouldShowMarketCloseTrace, type MarketChartCandle, type MarketChartPoint } from "../lib/market-chart-series";
+import { formatMarketPrice, makeMarketCandles, makeMarketPriceSeries, retainSameMarketChartPoints, shouldShowMarketCloseTrace, type MarketChartCandle, type MarketChartPoint } from "../lib/market-chart-series";
 import { memecoinMarketDisplayName } from "../lib/market-display";
 import { CUSTOMER_BOT_SLOT_LIMIT } from "../lib/bot-limits";
 import {
@@ -7899,11 +7899,13 @@ function LiveTradePulse() {
                 };
               } else {
                 const previous = next[item.product];
+                const points = retainSameMarketChartPoints(previous, item.value);
                 const positionsStale = item.product === "synthetic"
                   ? item.value.positionsStale === true
                   : item.value.feed_state === "cached";
                 next[item.product] = {
                   ...item.value,
+                  points,
                   positions: positionsStale
                     ? previous?.positions || []
                     : Array.isArray(item.value.positions) ? item.value.positions : previous?.positions || [],

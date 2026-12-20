@@ -34,3 +34,7 @@ test("dashboard details refresh immediately after snapshot hydration", () => {
   assert.match(dashboardWorkspaceSource, /The shell may hydrate this workspace from the fast local snapshot/);
   assert.match(dashboardWorkspaceSource, /"Dashboard",\s*true,\s*\);/);
 });
+
+test("dashboard chart refreshes retain confirmed points for the same market", () => {
+  assert.match(shellSource, /retainSameMarketChartPoints\(previous, item\.value\)/);
+});
