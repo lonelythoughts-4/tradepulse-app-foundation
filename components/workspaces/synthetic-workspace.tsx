@@ -452,9 +452,6 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
     || snapshot.positions.length > 0
     || hasStartedTradeThisSession;
   const shouldShowStrategyPicker = environment === "mainnet" && account.bots.length === 0 && !hasTradeHistory && !snapshotPending;
-  const dailyExecutionPause = !snapshot.partial && snapshot.execution?.daily_execution_locked
-    ? "Today's scheduled trades are complete. Auto remains enabled and resumes with the next UTC session."
-    : "";
   const testnetLongPayload = { action: "open", market, direction: "long", amount: 20 };
   const testnetShortPayload = { action: "open", market, direction: "short", amount: 20 };
   const testnetResetPayload = { action: "reset" };
@@ -480,7 +477,6 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
           </div>
           <div className="synthetic-auto-capacity" aria-label="Auto available and locked margin"><span>Auto available <b>{capacityValue(snapshot.execution?.auto_available_usd, capacityPending)}</b></span><span>Auto locked margin <b>{capacityValue(snapshot.execution?.auto_locked_usd, capacityPending)}</b></span></div>
           {shouldShowStrategyPicker && <button type="button" className="primary-action synthetic-strategy-entry" onClick={onPickStrategy}>Pick a strategy <ChevronRight size={14} /></button>}
-          {syntheticAutoOn && dailyExecutionPause && <p className="synthetic-auto-hint" role="status">{dailyExecutionPause}</p>}
         </section>
         <SyntheticSignalList signals={signals} hasResolved={signalsResource.hasResolved} />
       </> : account.user.is_admin ? <div className="button-row">

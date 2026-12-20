@@ -99,10 +99,8 @@ test("the mobile brand keeps its wordmark without the marked SVG", () => {
   assert.doesNotMatch(mobileBrand, /PulseMark/);
 });
 
-test("Auto only reports a daily stop after the scheduled UTC trades are complete", () => {
-  assert.match(source, /snapshot\.execution\?\.daily_execution_locked/);
-  assert.match(source, /Today's scheduled trades are complete\. Auto remains enabled and resumes with the next UTC session\./);
-  assert.doesNotMatch(source, /Auto entries are paused for today because the protective daily loss limit was reached\./);
-  assert.match(source, /syntheticAutoOn && dailyExecutionPause && <p className="synthetic-auto-hint" role="status">/);
+test("customer UI does not expose internal daily execution state", () => {
+  assert.doesNotMatch(source, /Today's scheduled trades are complete\. Auto remains enabled and resumes with the next UTC session\./);
+  assert.doesNotMatch(source, /dailyExecutionPause|synthetic-auto-hint/);
   assert.doesNotMatch(source, /A protective loss-streak check is blocking new entries/);
 });
