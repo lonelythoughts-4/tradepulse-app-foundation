@@ -65,6 +65,17 @@ test("Memecoin positions use catalogue identity and logo data when available", a
   assert.match(source, /\[1-9A-HJ-NP-Za-km-z\]\{32,44\}/);
 });
 
+test("Trench rows retry changed token logos and never substitute a ticker initial", async () => {
+  const source = await readFile("components/workspaces/bots-workspace.tsx", "utf8");
+  const config = await readFile("next.config.mjs", "utf8");
+  assert.match(source, /failedLogoUrl !== logoUrl/);
+  assert.match(source, /allowCoreLogo=\{false\}/);
+  assert.match(source, /const logoUrl = item\.logo_url;/);
+  assert.doesNotMatch(source, /item\.logo_url \|\| catalogueAsset\?\.logo_url/);
+  assert.doesNotMatch(source, /memecoin-mark-fallback|normalized\.slice\(0, 1\)/);
+  assert.match(config, /https:\/\/ipfs\.io https:\/\/arweave\.net/);
+});
+
 test("admin issue rows do not render raw backend error text", async () => {
   const admin = await readFile("components/workspaces/admin-workspace.tsx", "utf8");
   assert.match(admin, /const issueDetail = customerSafeMessage\(issue\.last_error\) \|\| "Action requires attention\."/);

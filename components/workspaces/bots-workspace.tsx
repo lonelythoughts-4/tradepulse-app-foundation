@@ -195,15 +195,16 @@ function EmptyBots({ onLaunch, isAdmin = false }: { onLaunch?: () => void; isAdm
 const memecoinNames = MEMECOIN_CORE_NAMES;
 const memecoinLogos = MEMECOIN_CORE_LOGOS;
 
-function MemecoinMark({ symbol, compact = false, logoUrl }: { symbol: string; compact?: boolean; logoUrl?: string }) {
+function MemecoinMark({ symbol, compact = false, logoUrl, allowCoreLogo = true }: { symbol: string; compact?: boolean; logoUrl?: string; allowCoreLogo?: boolean }) {
   const normalized = symbol.toUpperCase();
   const size = compact ? 16 : 18;
-  const source = memecoinLogos[normalized];
-  const [logoFailed, setLogoFailed] = useState(false);
-  if (logoUrl && !logoFailed) return <img className="memecoin-mark memecoin-token-logo" src={logoUrl} alt="" aria-hidden="true" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setLogoFailed(true)} />;
+  const source = allowCoreLogo ? memecoinLogos[normalized] : undefined;
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  useEffect(() => setFailedLogoUrl(null), [logoUrl]);
+  if (logoUrl && failedLogoUrl !== logoUrl) return <img className="memecoin-mark memecoin-token-logo" src={logoUrl} alt="" aria-hidden="true" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedLogoUrl(logoUrl)} />;
   return source
     ? <img className="memecoin-mark" src={source} alt="" aria-hidden="true" width={size} height={size} />
-    : <span className="memecoin-mark memecoin-mark-fallback" aria-hidden="true" style={{ width: size, height: size }}>{normalized.slice(0, 1)}</span>;
+    : null;
 }
 
 function percentageFromMargin(amount: number, margin: number) {
@@ -1525,15 +1526,14 @@ export function BotsWorkspace({
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
                     {visibleTrenchMarketRows(memecoinIntelligence.trench_eligible, memecoinIntelligence.trench_pending).map((item, index) => {
-                      const catalogueAsset = catalogueAssetFor(String(item.symbol || ""), item.market_id);
                       const label = memecoinWatchlistLabel(item);
-                      const logoUrl = item.logo_url || catalogueAsset?.logo_url;
+                      const logoUrl = item.logo_url;
                       const price = Number(item.price_usd);
                       const change = Number(item.price_change_24h);
                       const age = Number(item.pair_created_at);
                       const ageLabel = Number.isFinite(age) && age > 0 ? `${Math.max(0, Math.floor((Date.now() / 1000 - age) / 3600))}h` : "—";
                       return <div className="activity-row memecoin-watchlist-row" key={`${item.market_id || item.symbol || "market"}-${index}`}>
-                        <MemecoinMark symbol={isMarketIdentifier(String(item.symbol || ""), item.market_id) ? label : String(item.symbol || "?")} compact logoUrl={logoUrl} />
+                        <MemecoinMark symbol={isMarketIdentifier(String(item.symbol || ""), item.market_id) ? label : String(item.symbol || "?")} compact logoUrl={logoUrl} allowCoreLogo={false} />
                         <div className="activity-info"><strong>{label} · {item.status} <span className="memecoin-venue-badge">{String(item.dex_id || "DEX").toLowerCase()}</span></strong><small>{item.chain_label || "Market route"} · {ageLabel}{Number.isFinite(Number(item.liquidity_usd)) ? ` · Liquidity ${money(Number(item.liquidity_usd))}` : ""}{customerSafeMessage(item.reason) ? ` · ${customerSafeMessage(item.reason)}` : ""}</small></div>
                         <div className="memecoin-watchlist-quote">{Number.isFinite(price) && price > 0 && <strong>${price < 0.01 ? price.toFixed(8) : price.toFixed(5)}</strong>}{Number.isFinite(change) && <small className={change >= 0 ? "up" : "down"}>{change >= 0 ? "+" : ""}{change.toFixed(2)}%</small>}</div>
                       </div>;
