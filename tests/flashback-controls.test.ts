@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  flashbackDirectionAvailabilityMessage,
   getFlashbackStartAvailability,
+  isDirectionFlashbackVersion,
   parseFlashbackEntryAmount,
   shouldOpenDirectionOnFlashbackEntry,
   shouldPollFlashbackStatus,
@@ -53,6 +55,40 @@ test("one active Direction contract leaves no new Direction slot", () => {
       { state: "ready_to_reveal", product_version: "market-direction-v1" },
     ]),
     { sealed: false, direction: false },
+  );
+});
+
+test("one active customer Direction v2 contract leaves no new Direction slot", () => {
+  assert.deepEqual(
+    getFlashbackStartAvailability([
+      { state: "sealed", product_version: "market-direction-customer-v2" },
+    ]),
+    { sealed: false, direction: false },
+  );
+  assert.equal(shouldOpenDirectionOnFlashbackEntry(true, [
+    { state: "sealed", product_version: "market-direction-customer-v2" },
+  ], true), false);
+});
+
+test("customer Direction v2 is recognized as a Direction contract version", () => {
+  assert.equal(isDirectionFlashbackVersion("market-direction-v1"), true);
+  assert.equal(isDirectionFlashbackVersion("market-direction-customer-v2"), true);
+  assert.equal(isDirectionFlashbackVersion("sealed-return-v2"), false);
+});
+
+test("Flashback does not call the catalog empty while dashboard details are loading", () => {
+  assert.equal(
+    flashbackDirectionAvailabilityMessage(false, false, false),
+    "Checking Flashback Direction availability…",
+  );
+  assert.equal(
+    flashbackDirectionAvailabilityMessage(true, false, false),
+    "Flashback Direction is temporarily unavailable. Try again shortly.",
+  );
+  assert.equal(flashbackDirectionAvailabilityMessage(true, false, true), null);
+  assert.equal(
+    flashbackDirectionAvailabilityMessage(true, true, true),
+    "A Flashback Direction contract is already active. It must settle before another can start.",
   );
 });
 

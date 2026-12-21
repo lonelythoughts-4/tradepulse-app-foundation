@@ -13,7 +13,9 @@ import { flashbackSettlementPresentation } from "../../lib/financial-flow-reconc
 import { customerNotice, customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
 import { mergeSyntheticTicks, reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
 import {
+  flashbackDirectionAvailabilityMessage,
   getFlashbackStartAvailability,
+  isDirectionFlashbackVersion,
   parseFlashbackEntryAmount,
   shouldOpenDirectionOnFlashbackEntry,
   shouldPollFlashbackStatus,
@@ -340,8 +342,7 @@ export function BotsWorkspace({
   flashbackOnly?: boolean;
   onLeaveFlashback?: () => void;
 }) {
-  const initialFlashbackSessions = (data.flashback_sessions || (data.flashback ? [data.flashback] : []))
-    .filter((session) => session.product_version === "market-direction-v1");
+  const initialFlashbackSessions = data.flashback_sessions || (data.flashback ? [data.flashback] : []);
   const openDirectionOnEntry = shouldOpenDirectionOnFlashbackEntry(
     initialView === "flashback",
     initialFlashbackSessions,
@@ -434,7 +435,7 @@ export function BotsWorkspace({
   const runningStrategies = displayBots.filter((bot) => bot.state === "running");
   const latestFlashback = data.flashback || null;
   const flashbackSessions = (data.flashback_sessions || (latestFlashback ? [latestFlashback] : []))
-    .filter((session) => session.product_version === "market-direction-v1" || session.product_version === "market-direction-customer-v2");
+    .filter((session) => isDirectionFlashbackVersion(session.product_version));
   const activeFlashbacks = flashbackSessions.filter((session) => session.state === "sealed" || session.state === "ready_to_reveal");
   const recentFlashbackSessions = flashbackSessions
     .filter((session) => session.state === "revealed")
@@ -468,33 +469,48 @@ export function BotsWorkspace({
   const flashbackSlotAvailability = getFlashbackStartAvailability(activeFlashbacks);
   const canStartSealedReturn = flashbackSlotAvailability.sealed;
   const canStartDirection = flashbackSlotAvailability.direction && directionMarkets.length > 0;
-  const canStartAnyFlashback = canStartSealedReturn || canStartDirection;
-  const hasActiveSealedReturn = activeFlashbacks.some((session) => session.product_version !== "market-direction-v1");
-  const hasActiveDirection = activeFlashbacks.some((session) => session.product_version === "market-direction-v1");
-  const flashbackStartBlockedMessage = activeFlashbacks.length >= 2
-    ? "Both Flashback contract slots are occupied. Wait for one contract to settle before starting another."
-    : hasActiveSealedReturn && !directionMarkets.length
-      ? "A Sealed Return is already active, and no Direction markets are currently enabled."
-      : !directionMarkets.length
-        ? "No Direction markets are currently enabled. Try again when an administrator publishes one."
-        : "No Flashback contract type is available to start right now.";
+  const canStartAnyFlashback = canStartDirection;
+  const hasActiveDirection = activeFlashbacks.some((session) => isDirectionFlashbackVersion(session.product_version));
+  const flashbackStartBlockedMessage = flashbackDirectionAvailabilityMessage(
+    hasLoadedDashboard,
+    hasActiveDirection,
+    directionMarkets.length > 0,
+  ) || "Flashback Direction is temporarily unavailable. Try again shortly.";
   const flashbackTypeAvailable = flashbackType === "sealed"
     ? canStartSealedReturn
     : flashbackType === "direction" && canStartDirection;
-  const flashbackTypeUnavailableMessage = flashbackType === "direction"
-    ? !directionMarkets.length
-      ? "No Direction markets are currently enabled. Choose another contract type or try again later."
-      : hasActiveDirection
-        ? "A Direction contract is already active. It must settle before another can start."
-        : flashbackStartBlockedMessage
-    : hasActiveSealedReturn
-      ? "A Sealed Return contract is already active. It must settle before another can start."
-      : flashbackStartBlockedMessage;
+  const flashbackTypeUnavailableMessage = flashbackDirectionAvailabilityMessage(
+    hasLoadedDashboard,
+    hasActiveDirection,
+    directionMarkets.length > 0,
+  ) || flashbackStartBlockedMessage;
   const flashbackInCreationFlow = flashbackNewSession || flashbackType !== null || !flashback;
-  const directionContract = flashback?.product_version === "market-direction-v1" || flashback?.product_version === "market-direction-customer-v2";
+  const directionContract = isDirectionFlashbackVersion(flashback?.product_version);
   const customerWebSettlement = flashback?.product_version === "market-direction-customer-v2";
   const liveDirectionReference = directionContract && !customerWebSettlement ? flashback?.live_reference : undefined;
   const directionMultiplier = (amount: number) => Number(flashbackDirection?.schedule?.find((item) => item.up_to_usd === null || amount <= Number(item.up_to_usd))?.multiplier || 0);
+  const directionEntryAmount = Number(flashback?.allocation_usd || 0);
+  const directionTerms = flashback?.payout_table && !Array.isArray(flashback.payout_table)
+    ? flashback.payout_table as Record<string, unknown>
+    : undefined;
+  const directionMultiplierFromTerms = Number(directionTerms?.multiplier || 0);
+  const directionMultiplierFromResult = Number(flashback?.payout_multiplier || 0);
+  const directionPayoutMultiplier = directionMultiplierFromTerms > 0
+    ? directionMultiplierFromTerms
+    : flashback?.close_reason === "correct" && directionMultiplierFromResult > 0
+      ? directionMultiplierFromResult
+      : directionMultiplier(directionEntryAmount);
+  const directionReturnAmount = (() => {
+    const reason = String(flashback?.close_reason || "");
+    if (reason === "correct" && directionPayoutMultiplier > 0) {
+      return Math.round((directionEntryAmount * directionPayoutMultiplier + Number.EPSILON) * 100) / 100;
+    }
+    if (reason === "tie_refund" || reason === "reference_unavailable_refund") return directionEntryAmount;
+    if (reason === "incorrect") return 0;
+    if (flashback?.return_usd !== undefined) return Number(flashback.return_usd || 0);
+    return directionEntryAmount + Number(flashback?.user_net_usd || 0);
+  })();
+  const directionNetChange = directionReturnAmount - directionEntryAmount;
   const flashbackReturnTable = (amount: number) => {
     const band = flashbackRules?.bands?.find((item) => item.up_to_usd === null || amount <= Number(item.up_to_usd));
     return band?.table || flashbackRules?.payout_tables?.[String(amount)] || [];
@@ -1150,7 +1166,7 @@ export function BotsWorkspace({
           <div className="segment-control flashback-session-selector" role="radiogroup" aria-label="Flashback contract" onKeyDown={handleBotChoiceKeyDown}>
             {flashbackSessionChoices.map((session) => {
               const isSelected = session.id === flashback?.id;
-              const kind = session.product_version === "market-direction-v1" || session.product_version === "market-direction-customer-v2" ? "Direction" : "Sealed Return";
+              const kind = isDirectionFlashbackVersion(session.product_version) ? "Direction" : "Flashback";
               const status = session.state === "ready_to_reveal"
                 ? "Finalising"
                 : session.state === "sealed"
@@ -1163,7 +1179,7 @@ export function BotsWorkspace({
         <GradientPanel className="compound-panel">
           <h2>Active Direction</h2>
           <p>One Flashback Direction can be active. It settles automatically on a 30-second contract clock.</p>
-          <div className="fact-block">{activeFlashbacks.length ? activeFlashbacks.map((session) => <span key={session.id}><b>DIRECTION · {session.market}/USD · {String(session.direction || "").toUpperCase()}</b><b>{session.state === "sealed" ? `${Math.max(0, Math.ceil(((session.expires_at || 0) * 1000 - (flashbackNow + flashbackClockOffset)) / 1000))}s LEFT` : "SETTLING AUTOMATICALLY"}</b></span>) : <span><b>NO ACTIVE DIRECTION</b><b>READY</b></span>}</div>
+          <div className="fact-block">{activeFlashbacks.length ? activeFlashbacks.map((session) => <span key={session.id}><b>DIRECTION · {session.market}/USD · {String(session.direction || "").toUpperCase()}</b><b>{session.state === "sealed" ? `${Math.max(0, Math.ceil(((session.expires_at || 0) * 1000 - (flashbackNow + flashbackClockOffset)) / 1000))}s LEFT` : "SETTLING AUTOMATICALLY"}</b></span>) : hasLoadedDashboard ? <span><b>NO ACTIVE DIRECTION</b><b>READY</b></span> : <span><b>CHECKING ACTIVE CONTRACTS</b><b>LOADING</b></span>}</div>
           {!flashbackInCreationFlow && activeFlashbacks.length > 0 && canStartAnyFlashback && <button type="button" className="small-action" onClick={beginNewFlashbackSession}>Choose another contract <Plus /></button>}
         </GradientPanel>
         {flashbackInCreationFlow && <>
@@ -1252,8 +1268,8 @@ export function BotsWorkspace({
         </>}
         {flashback?.state === "revealed" && !flashbackInCreationFlow && <>
           {directionContract ? <>
-            <div className="detail-stats"><GradientPanel><span>MARKET / CALL</span><strong>{flashback.market}/USD · {String(flashback.direction || "").toUpperCase()}</strong></GradientPanel><GradientPanel><span>RETURNED</span><strong>{money(Number(flashback.return_usd || 0))}</strong></GradientPanel><GradientPanel><span>NET CHANGE</span><strong className={Number(flashback.user_net_usd || 0) >= 0 ? "up" : "down"}>{money(Number(flashback.user_net_usd || 0))}</strong></GradientPanel></div>
-            <GradientPanel className="compound-panel flashback-reveal"><h2>Flashback Direction settled</h2><div className="fact-block"><span>ENTRY PRICE <b>{Number(flashback.entry_price || 0).toFixed(8)}</b></span><span>SETTLEMENT PRICE <b>{Number(flashback.exit_price || 0).toFixed(8)}</b></span><span>OUTCOME <b>{flashback.close_reason === "tie_refund" ? "TIE · ENTRY RETURNED" : flashback.close_reason === "reference_unavailable_refund" ? "REFERENCE UNAVAILABLE · ENTRY RETURNED" : Number(flashback.user_net_usd || 0) > 0 ? "CORRECT" : "INCORRECT"}</b></span><span>RETURN <b>{Number(flashback.payout_multiplier || 0).toFixed(2)}×</b></span><span>REFERENCE <b>{flashback.exit_source || "KRAKEN"}</b></span><span>FEE <b>$0.00</b></span></div><button className="small-action" onClick={beginNewFlashbackSession}>Choose another contract <Plus /></button></GradientPanel>
+            <div className="detail-stats"><GradientPanel><span>MARKET / CALL</span><strong>{flashback.market}/USD · {String(flashback.direction || "").toUpperCase()}</strong></GradientPanel><GradientPanel><span>RETURNED</span><strong>{money(directionReturnAmount)}</strong></GradientPanel><GradientPanel><span>NET CHANGE</span><strong className={directionNetChange >= 0 ? "up" : "down"}>{money(directionNetChange)}</strong></GradientPanel></div>
+            <GradientPanel className="compound-panel flashback-reveal"><h2>Flashback Direction settled</h2><div className="fact-block"><span>ENTRY AMOUNT <b>{money(directionEntryAmount)}</b></span><span>ENTRY PRICE <b>{Number(flashback.entry_price || 0).toFixed(8)}</b></span><span>SETTLEMENT PRICE <b>{Number(flashback.exit_price || 0).toFixed(8)}</b></span><span>OUTCOME <b>{flashback.close_reason === "tie_refund" ? "TIE · ENTRY RETURNED" : flashback.close_reason === "reference_unavailable_refund" ? "REFERENCE UNAVAILABLE · ENTRY RETURNED" : directionNetChange > 0 ? "CORRECT" : "INCORRECT"}</b></span><span>RETURN <b>{directionPayoutMultiplier.toFixed(2)}×</b></span><span>REFERENCE <b>{flashback.exit_source || "KRAKEN"}</b></span><span>FEE <b>$0.00</b></span></div><button className="small-action" onClick={beginNewFlashbackSession}>Choose another contract <Plus /></button></GradientPanel>
           </> : sealedReturn ? <>
             <div className="detail-stats">
               <GradientPanel><span>OUTCOME</span><strong>{sealedEntropyRefund ? flashbackSettlement.outcome : Number(flashback.payout_multiplier || 0) === 0 ? "FULL LOSS" : `${Number(flashback.payout_multiplier || 0).toFixed(2)}×`}</strong></GradientPanel>
