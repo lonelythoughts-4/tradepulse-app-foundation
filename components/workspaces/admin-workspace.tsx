@@ -748,6 +748,8 @@ export function AdminWorkspace({
   const canSendBroadcast = Boolean(broadcast.trim()) && !broadcastPending && (!broadcastNeedsTarget || validBroadcastTarget) && (broadcastScope !== "all" || broadcastConfirmed);
   const isAdminActionPending = (key: string) => Boolean(pendingAdminActions[key]);
   const liveDeskEnabled = admin.settings.find((setting) => setting.key === "live_desk_enabled")?.value !== "false";
+  const flashbackDirectionRoute = admin.settings.find((setting) => setting.key === "flashback_direction_settlement_version")?.value === "v2" ? "v2" : "v1";
+  const nextFlashbackDirectionRoute = flashbackDirectionRoute === "v1" ? "v2" : "v1";
   const validDepositBonus = /^(?:0|[1-9]\d?)(?:\.\d{1,2})?|100(?:\.0{1,2})?$/.test(depositBonusDraft.trim());
   const parsedDailyRollTarget = Number(dailyRollTargetDraft);
   const validDailyRollTarget = Number.isFinite(parsedDailyRollTarget)
@@ -2681,6 +2683,32 @@ export function AdminWorkspace({
               {isAdminActionPending("feature:live_desk_enabled")
                 ? liveDeskEnabled ? "Hiding Live Desk…" : "Showing Live Desk…"
                 : liveDeskEnabled ? "Hide Live Desk tab" : "Show Live Desk tab"}
+            </button>
+          </div>
+        </GradientPanel>
+        <GradientPanel className="admin-table">
+          <span className="eyebrow">NEW CUSTOMER CONTRACTS</span>
+          <h2>Flashback Direction route</h2>
+          <p>Choose which settlement route new web and Telegram Direction contracts use. Open contracts keep their saved route and terms. Auto-user contracts always stay on V1.</p>
+          <div className="admin-row">
+            <div>
+              <strong>Current route</strong>
+              <small className="mono">{flashbackDirectionRoute.toUpperCase()} · {flashbackDirectionRoute === "v1" ? "KRAKEN MARKET SETTLEMENT" : "COMMITTED CUSTOMER SETTLEMENT"}</small>
+            </div>
+            <button
+              className="small-action"
+              disabled={isAdminActionPending("feature:flashback-direction-route")}
+              aria-busy={isAdminActionPending("feature:flashback-direction-route")}
+              onClick={() => void post(
+                "/v1/admin/settings",
+                { key: "flashback_direction_settlement_version", value: nextFlashbackDirectionRoute },
+                `New Flashback Direction contracts now use ${nextFlashbackDirectionRoute.toUpperCase()}.`,
+                "feature:flashback-direction-route",
+              )}
+            >
+              {isAdminActionPending("feature:flashback-direction-route")
+                ? "Changing route…"
+                : `Switch new contracts to ${nextFlashbackDirectionRoute.toUpperCase()}`}
             </button>
           </div>
         </GradientPanel>
