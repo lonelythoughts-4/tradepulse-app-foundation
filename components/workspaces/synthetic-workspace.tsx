@@ -290,8 +290,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
         throw new TypeError("Synthetic snapshot did not match the selected market.");
       }
       const positionsNeedPreserving = response.positions_available === false
-        || response.positions_stale === true
-        || account.synthetic?.positions_available === false;
+        || response.positions_stale === true;
       const current = (store.getState().resources.syntheticSnapshots as SyntheticSnapshots | null)?.[resourceKey];
       return positionsNeedPreserving && current?.market === market
         ? { ...response, positions: current.positions }
@@ -309,7 +308,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
     if (next.market !== marketRef.current) return;
     setSnapshotCheckedKey(resourceKey);
     setSnapshotRefreshFailed(false);
-    update((current) => (next.positions_available === false || next.positions_stale === true || account.synthetic?.positions_available === false) && current?.market === market
+    update((current) => (next.positions_available === false || next.positions_stale === true) && current?.market === market
       ? { ...next, positions: current.positions }
       : next);
   }, 5000, true, `synthetic:${environment}:${market}`, (error) => logDeskFailure("synthetic.snapshot", error), "Synthetic");
@@ -479,7 +478,6 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
     || (snapshotResolved && (
       snapshot.positions_available === false
       || snapshot.positions_stale === true
-      || account.synthetic?.positions_available === false
     ))
   );
   const capacityPending = !snapshotResolved && !snapshotRefreshFailed;

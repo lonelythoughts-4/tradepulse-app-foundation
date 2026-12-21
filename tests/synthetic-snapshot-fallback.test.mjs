@@ -27,9 +27,10 @@ test("a delayed account snapshot keeps verified values, records read failures, a
   assert.match(source, /const snapshot = storedSnapshot\?\.market === market \? storedSnapshot : fallbackSnapshot;/);
   assert.match(source, /if \(marketRef\.current === market\) \{\s+setSnapshotRefreshFailed\(true\);/);
   assert.match(source, /snapshot\.positions_available === false/);
-  assert.match(source, /positionsNeedPreserving = response\.positions_available === false[\s\S]*?response\.positions_stale === true/);
+  assert.match(source, /positionsNeedPreserving = response\.positions_available === false\s*\|\| response\.positions_stale === true/);
   assert.match(source, /syntheticSnapshotKey\(account\.user\.id, environment, market\)/);
   assert.match(source, /next\.positions_available === false \|\| next\.positions_stale === true/);
+  assert.doesNotMatch(source, /account\.synthetic\?\.positions_available/);
   assert.match(source, /const positionsPending = hasSyntheticAllocation &&/);
   assert.match(source, /const positionsUnavailable = hasSyntheticAllocation &&/);
   assert.match(source, /confirmed \? <p className="synthetic-empty-state"/);
