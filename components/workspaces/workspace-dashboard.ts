@@ -121,7 +121,7 @@ export type WorkspaceDashboard = {
     metrics?: { capacity_usd?: number; reserved_capacity_usd?: number; remaining_capacity_usd?: number; enabled?: boolean; paused?: boolean; close_only?: boolean };
     market_labels?: Record<string, string>;
     pnl_summary?: ProductPnlSummaryData | null;
-    recent_settlements?: Array<{ id?: string; bot_id?: number; symbol?: string; direction?: string; realized_pnl?: number; close_reason?: string; closed_at?: number }>;
+    recent_settlements?: Array<{ id?: string; bot_id?: number; symbol?: string; direction?: string; realized_pnl?: number; close_reason?: string; closed_at?: number }> | null;
   };
   synthetic?: {
     execution_mode?: "MANUAL" | "AUTO";
