@@ -36,8 +36,7 @@ test("Help recovery cases use the shared projection across tab remounts", () => 
 
 test("cold failures remain unresolved until the first confirmed data arrives", () => {
   assert.match(poller, /if \(value === undefined\)[\s\S]*?previous\.hasResolved \? "ready" : "idle"/);
-  assert.match(poller, /isInitialLoading: isPolling[\s\S]*?&& !cachedState\.hasResolved/);
-  assert.doesNotMatch(poller, /isInitialLoading:[\s\S]{0,180}cachedState\.status === "loading"/);
+  assert.match(poller, /isInitialLoading: isPolling\s+&& pollImmediately\s+&& !cachedState\.hasResolved,/);
   assert.match(poller, /merge\?: ResourcePollMerge<T>/);
   assert.match(poller, /const next = mergeRef\.current && previous\.hasResolved/);
   assert.match(poller, /status === "loading"/);
