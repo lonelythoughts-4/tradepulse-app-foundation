@@ -398,7 +398,7 @@ export function BotsWorkspace({
   const [memecoinCatalog, setMemecoinCatalog] = useState<Array<{ symbol: string; market_id?: string; name?: string; chain_label?: string; logo_url?: string }>>([]);
   const [memecoinSnapshot, setMemecoinSnapshot] = useState<{ symbol?: string; bot_id?: number | null; environment?: string; partial?: boolean; points?: MarketPoint[]; candles?: MarketCandle[]; latest?: { source?: string }; positions?: Array<{ id: string; symbol: string; direction: string; status: string; margin_usd: number; entry_price: number; mark_price?: number; unrealized_pnl?: number; realized_pnl?: number; close_reason?: string; stop_loss_price?: number; take_profit_price?: number; execution_type?: "automatic" | "manual"; idempotency_key?: string }> }>({});
   const [arbitrageSnapshot, setArbitrageSnapshot] = useState<ArbitrageSnapshot | null>(null);
-  const [arbitrageSnapshotUnavailable, setArbitrageSnapshotUnavailable] = useState(false);
+  const [arbitrageSnapshotUnavailableBotId, setArbitrageSnapshotUnavailableBotId] = useState<string | null>(null);
   const [arbitrageClock, setArbitrageClock] = useState(() => Date.now());
   const [syntheticMarket, setSyntheticMarket] = useState<(typeof SYNTHETIC_MARKETS)[number]>("SYN-25");
   const [syntheticChart, setSyntheticChart] = useState<SyntheticChartState>({
@@ -584,7 +584,7 @@ export function BotsWorkspace({
     },
     (snapshot) => {
       setArbitrageSnapshot(snapshot || null);
-      setArbitrageSnapshotUnavailable(false);
+      setArbitrageSnapshotUnavailableBotId(null);
       if (snapshot) onActionResult("/v1/arbitrage/snapshot", {}, { ...snapshot });
     },
     15_000,
@@ -592,7 +592,7 @@ export function BotsWorkspace({
     `arbitrage:${selected?.id || ""}`,
     (error) => {
       logDeskFailure("bots.arbitrage-snapshot", error);
-      setArbitrageSnapshotUnavailable(true);
+      setArbitrageSnapshotUnavailableBotId(String(selected?.id || ""));
     },
     pollingWorkspace,
     true,
@@ -704,7 +704,9 @@ export function BotsWorkspace({
         const responseMatchesSelection =
           String(snapshot.bot_id) === String(selected?.id) && snapshot.environment === data.environment;
         const canApplyOwnerData = sameOwnerScope || responseMatchesSelection;
-        const positions = Array.isArray(snapshot.positions) ? snapshot.positions : current.positions;
+        const positions = Array.isArray(snapshot.positions)
+          ? snapshot.positions
+          : sameOwnerScope ? current.positions : [];
         return {
           ...current,
           bot_id: snapshot.bot_id,
@@ -740,6 +742,14 @@ export function BotsWorkspace({
       };
     },
   );
+  const currentMemecoinBotSnapshot =
+    String(memecoinSnapshot.bot_id ?? "") === String(selected?.id ?? "")
+    && memecoinSnapshot.environment === data.environment
+    ? memecoinSnapshot
+    : {};
+  const currentMemecoinMarketSnapshot = currentMemecoinBotSnapshot.symbol === memecoinMarket
+    ? currentMemecoinBotSnapshot
+    : {};
   const memecoinIntelligenceResource = useResourcePoller<MemecoinIntelligence>(
     async (_token, signal) => {
       const response = await request(
@@ -1574,7 +1584,7 @@ export function BotsWorkspace({
       const arbitrageAgents = currentArbitrageSnapshot?.agents || [];
       const arbitrageHasFreshQuote = arbitrageMarkets.some((market) => market.fresh === true);
       const arbitrageHasUsableQuote = arbitrageMarkets.some((market) => market.usable === true);
-      const arbitrageStatus = arbitrageSnapshotUnavailable
+      const arbitrageStatus = arbitrageSnapshotUnavailableBotId === String(selected.id)
         ? "Updating market feed"
         : !currentArbitrageSnapshot
           ? "Connecting"
@@ -1621,10 +1631,10 @@ export function BotsWorkspace({
                 <button type="button" role="radio" aria-checked={memecoinMarket === symbol} tabIndex={memecoinMarket === symbol ? 0 : -1} className={memecoinMarket === symbol ? "active" : ""} key={symbol} aria-label={memecoinMarketLabel(symbol)} onClick={() => setMemecoinMarket(symbol)}><span className="memecoin-choice-label"><MemecoinMark symbol={symbol} />{memecoinMarketLabel(symbol)}</span></button>
               ))}
             </div>
-            <MarketChart points={memecoinSnapshot.points || []} ohlcCandles={memecoinSnapshot.candles} market={`${memecoinMarketLabel(memecoinMarket)} / USDT`} sourceLabel={memecoinSnapshot.latest?.source === "kraken" || memecoinSnapshot.latest?.source === "kraken_rest" ? "Kraken 1-minute" : "1-minute"} />
-            {(memecoinSnapshot.positions || []).length > 0 && (
+            <MarketChart points={currentMemecoinMarketSnapshot.points || []} ohlcCandles={currentMemecoinMarketSnapshot.candles} market={`${memecoinMarketLabel(memecoinMarket)} / USDT`} sourceLabel={currentMemecoinMarketSnapshot.latest?.source === "kraken" || currentMemecoinMarketSnapshot.latest?.source === "kraken_rest" ? "Kraken 1-minute" : "1-minute"} />
+            {(currentMemecoinBotSnapshot.positions || []).length > 0 && (
               <div className="support-ticket-list">
-                {(memecoinSnapshot.positions || []).slice(0, 5).map((position) => {
+                {(currentMemecoinBotSnapshot.positions || []).slice(0, 5).map((position) => {
                   const identity = memecoinPositionIdentity(position.symbol);
                   const entryType = position.execution_type === "automatic" || String(position.idempotency_key || "").startsWith("strategy:")
                     ? "automatic"

@@ -17,6 +17,8 @@ type SelectorSubscription<T> = {
   value: T;
 };
 
+const MAX_PRESERVED_HISTORY_ROWS = 200;
+
 export interface DeskStore {
   applyResource(resource: string, value: unknown, revision?: number): boolean;
   getState(): DeskState;
@@ -43,6 +45,12 @@ function historyRowKey(row: unknown, index: number): string {
   if (value.activity_id !== undefined && value.activity_id !== null && String(value.activity_id)) {
     return `activity:${String(value.activity_id)}`;
   }
+  if (value.source_event_key !== undefined && value.source_event_key !== null && String(value.source_event_key)) {
+    return `source-event:${String(value.source_event_key)}`;
+  }
+  if (value.event_key !== undefined && value.event_key !== null && String(value.event_key)) {
+    return `event:${String(value.event_key)}`;
+  }
   if (value.id !== undefined && value.id !== null) return `id:${String(value.id)}`;
   return [value.kind, value.asset, value.created_at, value.status, index].join(":");
 }
@@ -50,7 +58,21 @@ function historyRowKey(row: unknown, index: number): string {
 function isConfirmedHistoryRow(row: unknown): boolean {
   if (!row || typeof row !== "object") return false;
   const value = row as Record<string, unknown>;
-  return Boolean(value.closed_at) || ["closed", "settled", "completed"].includes(String(value.status ?? "").toLowerCase());
+  const state = String(value.status ?? value.state ?? "").toLowerCase();
+  return Boolean(value.closed_at || value.settled_at || value.revealed_at)
+    || ["closed", "settled", "completed", "revealed", "credited", "no_loss", "ineligible"].includes(state);
+}
+
+function historyTimestamp(row: unknown): number {
+  if (!row || typeof row !== "object") return 0;
+  const value = row as Record<string, unknown>;
+  for (const key of ["settled_at", "revealed_at", "credited_at", "closed_at", "created_at", "updated_at"]) {
+    const raw = value[key];
+    if (raw === undefined || raw === null || raw === "") continue;
+    const timestamp = Number(raw);
+    if (Number.isFinite(timestamp)) return timestamp;
+  }
+  return 0;
 }
 
 function mergeHistoryRow(current: unknown, incoming: unknown): unknown {
@@ -74,12 +96,22 @@ function mergeHistory(current: unknown, incoming: unknown): unknown {
     rows.set(key, rows.has(key) ? mergeHistoryRow(rows.get(key), row) : row);
   });
   return Array.from(rows.values())
-    .sort((left, right) => {
-      const leftTime = typeof left === "object" && left ? Number((left as Record<string, unknown>).closed_at ?? (left as Record<string, unknown>).created_at ?? 0) : 0;
-      const rightTime = typeof right === "object" && right ? Number((right as Record<string, unknown>).closed_at ?? (right as Record<string, unknown>).created_at ?? 0) : 0;
-      return rightTime - leftTime;
-    })
-    .slice(0, 32);
+    .sort((left, right) => historyTimestamp(right) - historyTimestamp(left))
+    .slice(0, MAX_PRESERVED_HISTORY_ROWS);
+}
+
+function mergeMarketLabels(current: unknown, incoming: unknown): Record<string, string> | undefined {
+  const result: Record<string, string> = {};
+  for (const source of [current, incoming]) {
+    if (!source || typeof source !== "object" || Array.isArray(source)) continue;
+    for (const [rawKey, rawLabel] of Object.entries(source)) {
+      const key = rawKey.trim();
+      const label = typeof rawLabel === "string" ? rawLabel.trim() : "";
+      if (!key || !label || ["unknown", "unknown launch", "market name pending"].includes(label.toLowerCase())) continue;
+      result[key] = label;
+    }
+  }
+  return Object.keys(result).length ? result : undefined;
 }
 
 function mergeActivityLedger(current: unknown, incoming: unknown): unknown {
@@ -152,8 +184,10 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
         && typeof (incomingPnl as Record<string, unknown>).all_time_usd === "number"
         && Number.isFinite((incomingPnl as Record<string, unknown>).all_time_usd),
       );
+      const marketLabels = mergeMarketLabels(previousRecord.market_labels, nextRecord.market_labels);
       merged[section] = {
         ...nextRecord,
+        ...(marketLabels ? { market_labels: marketLabels } : {}),
         pnl_summary: incomingPnlResolved
           ? incomingPnl
           : previousRecord.pnl_summary ?? incomingPnl ?? null,
@@ -168,6 +202,32 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
     merged.ledger = mergeActivityLedger(previous.ledger, next.ledger);
   } else if (Array.isArray(previous.ledger)) {
     merged.ledger = previous.ledger;
+  }
+  if (Array.isArray(previous.engine) || Array.isArray(next.engine)) {
+    merged.engine = mergeHistory(previous.engine, next.engine);
+  }
+  if (Array.isArray(previous.flashback_sessions) || Array.isArray(next.flashback_sessions)) {
+    merged.flashback_sessions = mergeHistory(previous.flashback_sessions, next.flashback_sessions);
+  }
+  const previousProtection = previous.protection;
+  const nextProtection = next.protection;
+  if (previousProtection && !nextProtection) {
+    merged.protection = previousProtection;
+  } else if (
+    previousProtection && nextProtection
+    && typeof previousProtection === "object"
+    && typeof nextProtection === "object"
+  ) {
+    const previousRows = (previousProtection as Record<string, unknown>).settlements;
+    const nextRows = (nextProtection as Record<string, unknown>).settlements;
+    if (Array.isArray(previousRows) && previousRows.length > 0 && Array.isArray(nextRows) && nextRows.length === 0) {
+      merged.protection = previousProtection;
+    } else {
+      merged.protection = {
+        ...(nextProtection as Record<string, unknown>),
+        settlements: mergeHistory(previousRows, nextRows),
+      };
+    }
   }
   if (
     Array.isArray(previous.recovery_cases)

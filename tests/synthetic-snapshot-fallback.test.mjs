@@ -132,9 +132,21 @@ test("a partial Memecoin refresh merges cached owner-scoped positions", () => {
     botsSource.indexOf("useResourcePoller(\n    async (_token, signal) => request(\n      `/v1/memecoin/snapshot"),
     botsSource.indexOf("Boolean(selected && selected.product === \"memecoin\")"),
   );
-  assert.match(snapshotPoller, /Array\.isArray\(snapshot\.positions\) \? snapshot\.positions : current\.positions/);
+  assert.match(snapshotPoller, /Array\.isArray\(snapshot\.positions\)[\s\S]*?sameOwnerScope \? current\.positions : \[\]/);
   assert.match(snapshotPoller, /sameOwnerScope \|\| responseMatchesSelection/);
   assert.match(snapshotPoller, /snapshot\.environment === data\.environment/);
+  assert.match(source, /const currentMemecoinBotSnapshot =[\s\S]*?memecoinSnapshot\.bot_id[\s\S]*?memecoinSnapshot\.environment === data\.environment/);
+  assert.match(source, /const currentMemecoinMarketSnapshot = currentMemecoinBotSnapshot\.symbol === memecoinMarket/);
+  assert.match(source, /currentMemecoinMarketSnapshot\.points/);
+  assert.match(source, /currentMemecoinBotSnapshot\.positions/);
+  assert.doesNotMatch(source, /\(memecoinSnapshot\.positions \|\| \[\]\)/);
+});
+
+test("an Arbitrage refresh failure stays scoped to the bot that failed", () => {
+  assert.match(botsSource, /arbitrageSnapshotUnavailableBotId, setArbitrageSnapshotUnavailableBotId/);
+  assert.match(botsSource, /setArbitrageSnapshotUnavailableBotId\(String\(selected\?\.id \|\| ""\)\)/);
+  assert.match(botsSource, /arbitrageSnapshotUnavailableBotId === String\(selected\.id\)/);
+  assert.doesNotMatch(botsSource, /arbitrageSnapshotUnavailable\s*\?/);
 });
 
 test("a one-tick chart keeps the current price visible across the plot", () => {

@@ -370,6 +370,80 @@ test("an empty same-scope Help refresh retains confirmed recovery cases", () => 
   );
 });
 
+test("empty same-scope Bots, Flashback, Protection, and market-label refreshes retain history", () => {
+  const protection = {
+    coverage_rate: 0.75,
+    protected_loss_usd: 12.5,
+    credits_issued_usd: 9.375,
+    settlements: [{ source_event_key: "protection:position-1", status: "credited", credit_usd: 9.375, created_at: 25 }],
+  };
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        engine: [{ event_key: "memecoin-close:position-1", status: "settled", created_at: 25, fee_usd: 0.4 }],
+        flashback_sessions: [{ id: "flashback-1", state: "revealed", settled_at: 25, user_net_usd: 2.5 }],
+        memecoin: { market_labels: { "solana:mint-1": "Verified Market" } },
+        protection,
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    engine: [],
+    flashback_sessions: [],
+    memecoin: { market_labels: { DOGE: "Dogecoin" } },
+    protection: { coverage_rate: 0.75, protected_loss_usd: 0, credits_issued_usd: 0, settlements: [] },
+  }, 1), true);
+
+  const dashboard = store.getState().resources.dashboard as any;
+  assert.deepEqual(dashboard.engine, [{ event_key: "memecoin-close:position-1", status: "settled", created_at: 25, fee_usd: 0.4 }]);
+  assert.deepEqual(dashboard.flashback_sessions, [{ id: "flashback-1", state: "revealed", settled_at: 25, user_net_usd: 2.5 }]);
+  assert.equal(dashboard.memecoin.market_labels["solana:mint-1"], "Verified Market");
+  assert.equal(dashboard.memecoin.market_labels.DOGE, "Dogecoin");
+  assert.deepEqual(dashboard.protection, protection);
+});
+
+test("history merging keeps all 50 Protection rows and does not downgrade a settled status", () => {
+  const settlements = Array.from({ length: 50 }, (_, index) => ({
+    source_event_key: `protection:${index}`,
+    status: index === 0 ? "credited" : "no_loss",
+    credit_usd: index === 0 ? 9.375 : 0,
+    created_at: 100 - index,
+  }));
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        protection: { coverage_rate: 0.75, protected_loss_usd: 12.5, credits_issued_usd: 9.375, settlements },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    protection: {
+      coverage_rate: 0.75,
+      protected_loss_usd: 12.5,
+      credits_issued_usd: 9.375,
+      settlements: [
+        { ...settlements[0], status: "pending", credit_usd: 0 },
+        ...settlements.slice(1),
+      ],
+    },
+  }, 1), true);
+
+  const rows = (store.getState().resources.dashboard as any).protection.settlements;
+  assert.equal(rows.length, 50);
+  assert.equal(rows[0].status, "credited");
+  assert.equal(rows[0].credit_usd, 9.375);
+});
+
 test("an empty activity list is accepted after a completed initial read", () => {
   const store = createDeskStore({
     resources: {
@@ -425,6 +499,10 @@ test("history preservation is scoped to the signed-in account", () => {
         environment: "mainnet",
         user: { id: 41 },
         synthetic: { recent_settlements: [{ id: "account-a", status: "closed", closed_at: 20 }] },
+        engine: [{ event_key: "account-a-engine", status: "settled", created_at: 20 }],
+        flashback_sessions: [{ id: "account-a-flashback", state: "revealed", settled_at: 20 }],
+        memecoin: { market_labels: { "solana:mint-a": "Account A Market" } },
+        protection: { settlements: [{ source_event_key: "account-a-protection", credit_usd: 2 }] },
       },
     },
   });
@@ -433,7 +511,19 @@ test("history preservation is scoped to the signed-in account", () => {
     environment: "mainnet",
     user: { id: 42 },
     synthetic: {},
+    engine: [],
+    flashback_sessions: [],
+    memecoin: { market_labels: {} },
+    protection: { settlements: [] },
   }, 1), true);
 
-  assert.deepEqual((store.getState().resources.dashboard as any).synthetic, {});
+  assert.deepEqual(store.getState().resources.dashboard, {
+    environment: "mainnet",
+    user: { id: 42 },
+    synthetic: {},
+    engine: [],
+    flashback_sessions: [],
+    memecoin: { market_labels: {} },
+    protection: { settlements: [] },
+  });
 });
