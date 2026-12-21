@@ -434,7 +434,7 @@ export function BotsWorkspace({
   const runningStrategies = displayBots.filter((bot) => bot.state === "running");
   const latestFlashback = data.flashback || null;
   const flashbackSessions = (data.flashback_sessions || (latestFlashback ? [latestFlashback] : []))
-    .filter((session) => session.product_version === "market-direction-v1");
+    .filter((session) => session.product_version === "market-direction-v1" || session.product_version === "market-direction-customer-v2");
   const activeFlashbacks = flashbackSessions.filter((session) => session.state === "sealed" || session.state === "ready_to_reveal");
   const recentFlashbackSessions = flashbackSessions
     .filter((session) => session.state === "revealed")
@@ -491,8 +491,9 @@ export function BotsWorkspace({
       ? "A Sealed Return contract is already active. It must settle before another can start."
       : flashbackStartBlockedMessage;
   const flashbackInCreationFlow = flashbackNewSession || flashbackType !== null || !flashback;
-  const directionContract = flashback?.product_version === "market-direction-v1";
-  const liveDirectionReference = directionContract ? flashback?.live_reference : undefined;
+  const directionContract = flashback?.product_version === "market-direction-v1" || flashback?.product_version === "market-direction-customer-v2";
+  const customerWebSettlement = flashback?.product_version === "market-direction-customer-v2";
+  const liveDirectionReference = directionContract && !customerWebSettlement ? flashback?.live_reference : undefined;
   const directionMultiplier = (amount: number) => Number(flashbackDirection?.schedule?.find((item) => item.up_to_usd === null || amount <= Number(item.up_to_usd))?.multiplier || 0);
   const flashbackReturnTable = (amount: number) => {
     const band = flashbackRules?.bands?.find((item) => item.up_to_usd === null || amount <= Number(item.up_to_usd));
@@ -1149,7 +1150,7 @@ export function BotsWorkspace({
           <div className="segment-control flashback-session-selector" role="radiogroup" aria-label="Flashback contract" onKeyDown={handleBotChoiceKeyDown}>
             {flashbackSessionChoices.map((session) => {
               const isSelected = session.id === flashback?.id;
-              const kind = session.product_version === "market-direction-v1" ? "Direction" : "Sealed Return";
+              const kind = session.product_version === "market-direction-v1" || session.product_version === "market-direction-customer-v2" ? "Direction" : "Sealed Return";
               const status = session.state === "ready_to_reveal"
                 ? "Finalising"
                 : session.state === "sealed"
@@ -1299,6 +1300,7 @@ export function BotsWorkspace({
             </button>)}
           </div>
         </GradientPanel>}
+        {(customerWebSettlement || (flashbackInCreationFlow && flashbackType === "direction")) && <GradientPanel className="compound-panel"><h2>Flashback settlement</h2><p>The entry price and settlement price comes from Kraken.</p></GradientPanel>}
         {flashbackReview && <AccessibleDialog label={flashbackType === "direction" ? "Review Flashback Direction" : "Review Flashback"} onClose={() => setFlashbackReview(false)} dismissible={!isActionPending(flashbackType === "direction" ? "flashback:direction:start" : "flashback:start")}>
           <h2>{flashbackType === "direction" ? "Confirm Flashback Direction?" : "Start a sealed Flashback?"}</h2>
           {flashbackType === "direction" ? <><p>TradeMemo will lock {money(flashbackAmountNumber)} on {flashbackDirectionMarket}/USD · {String(flashbackDirectionChoice || "").toUpperCase()} for 30 seconds. A correct direction returns {money(flashbackAmountNumber * currentDirectionMultiplier)} ({currentDirectionMultiplier.toFixed(2)}×); an incorrect direction loses the full entry. An exact tie returns the full entry. Settlement uses the Kraken USD midpoint. There is no performance fee.</p><div className="fact-block"><span>AVAILABLE AFTER <b>{money(Math.max(0, data.wallet.available - flashbackAmountNumber))}</b></span><span>AMOUNT AT RISK <b>{money(flashbackAmountNumber)}</b></span><span>SETTLEMENT <b>AUTOMATIC</b></span></div></> : <><p>TradeMemo will lock {money(flashbackAmountNumber)} for {Number(flashbackRules?.duration_seconds || 30)} seconds and commit the published return table before the result is sealed. Your entire entry is at risk; the highest total return is {money(flashbackAmountNumber * Number(flashbackRules?.max_return_multiplier || 3))}. There is no performance fee.</p><div className="fact-block"><span>AVAILABLE AFTER <b>{money(Math.max(0, data.wallet.available - flashbackAmountNumber))}</b></span><span>AMOUNT AT RISK <b>{money(flashbackAmountNumber)}</b></span><span>RESULT <b>SEALED</b></span></div></>}
