@@ -311,7 +311,7 @@ test("shows realized product P&L only when the source supplies a verified amount
   assert.doesNotMatch(bots, /pnl_summary\?\.all_time_usd[^\n]*"Unavailable"|pnl_summary\?\.all_time_usd[^\n]*"Checking"/);
   assert.match(bots, /isResolvedArbitrageDaily\(arbitrageDaily\)/);
   assert.doesNotMatch(bots, /settled_net_pnl_usd \|\| 0/);
-  assert.match(bots, /snapshot\.daily\.settled_net_pnl_usd !== "number"/);
+  assert.match(bots, /typeof value\.settled_net_pnl_usd === "number"[\s\S]{0,90}Number\.isFinite\(value\.settled_net_pnl_usd\)/);
 });
 
 test("tab summaries keep checking until their detail reads resolve", async () => {
