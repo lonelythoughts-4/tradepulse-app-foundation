@@ -34,10 +34,15 @@ test("Help recovery cases use the shared projection across tab remounts", () => 
   assert.match(shell, /onRecoveryCasesChange=\{\(recovery_cases\) => updateDashboard/);
 });
 
-test("initial no-update refreshes preserve last-good data without staying in loading", () => {
+test("cold failures remain unresolved until the first confirmed data arrives", () => {
   assert.match(poller, /if \(value === undefined\)[\s\S]*?previous\.hasResolved \? "ready" : "idle"/);
+  assert.match(poller, /isInitialLoading: isPolling[\s\S]*?&& !cachedState\.hasResolved/);
+  assert.doesNotMatch(poller, /isInitialLoading:[\s\S]{0,180}cachedState\.status === "loading"/);
+  assert.match(poller, /merge\?: ResourcePollMerge<T>/);
+  assert.match(poller, /const next = mergeRef\.current && previous\.hasResolved/);
   assert.match(poller, /status === "loading"/);
-  assert.doesNotMatch(poller, /pollerRef|refresh: async/);
+  assert.match(poller, /const refresh = useMemo\(\(\) => async \(\) => \{\s*await pollerRef\.current\?\.tick\(\);/);
+  assert.match(poller, /if \(pollerRef\.current === poller\) pollerRef\.current = null/);
 });
 
 test("Wallet and Dashboard share the same account projection cache", () => {

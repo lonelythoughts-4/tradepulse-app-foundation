@@ -278,7 +278,7 @@ test("activity detail titles retain the market-specific presentation", async () 
   assert.doesNotMatch(dialog, /activityLabel\(entry\.kind/);
 });
 
-test("shows realized product P&L on dashboard bot cards and retains workspace detail", async () => {
+test("shows realized product P&L only when the source supplies a verified amount", async () => {
   const shell = await readFile(
     new URL("../components/tradepulse-shell.tsx", import.meta.url),
     "utf8",
@@ -287,14 +287,30 @@ test("shows realized product P&L on dashboard bot cards and retains workspace de
     new URL("../components/workspaces/bots-workspace.tsx", import.meta.url),
     "utf8",
   );
+  const sharedUi = await readFile(
+    new URL("../components/workspaces/shared-ui.tsx", import.meta.url),
+    "utf8",
+  );
 
   assert.match(shell, /bot\.product === "memecoin"\s+\?\s+data\.memecoin\?\.pnl_summary\?\.last_24h_usd/);
   assert.match(shell, /bot\.pnlLabel \|\| "24H NET P&L"/);
+  assert.match(shell, /factual && pnlValue !== null/);
   assert.doesNotMatch(shell, /24H NET P&amp;L/);
+  assert.doesNotMatch(shell, /Equity rebalance|Risk threshold reached|USDC · Wallet/);
+  assert.match(shell, /const items: ActivityItem\[\] = Array\.isArray\(ledger\)/);
+  assert.doesNotMatch(shell, /Checking recent activity/);
+  assert.match(shell, /loaded && Array\.isArray\(ledger\)/);
   assert.match(
     bots,
-    /ProductPnlSummary product="Memecoin" summary=\{data\.memecoin\?\.pnl_summary\} hasResolved=\{hasLoadedDashboard\}/,
+    /ProductPnlSummary product="Memecoin" summary=\{data\.memecoin\?\.pnl_summary\}/,
   );
+  assert.match(sharedUi, /if \([\s\S]*?!summary[\s\S]*?return null;/);
+  assert.doesNotMatch(sharedUi, /Unavailable|Checking/);
+  assert.match(bots, /typeof memecoinSettledNet === "number"[\s\S]{0,180}SETTLED NET/);
+  assert.doesNotMatch(bots, /pnl_summary\?\.all_time_usd[^\n]*"Unavailable"|pnl_summary\?\.all_time_usd[^\n]*"Checking"/);
+  assert.match(bots, /isResolvedArbitrageDaily\(arbitrageDaily\)/);
+  assert.doesNotMatch(bots, /settled_net_pnl_usd \|\| 0/);
+  assert.match(bots, /snapshot\.daily\.settled_net_pnl_usd !== "number"/);
 });
 
 test("tab summaries keep checking until their detail reads resolve", async () => {
@@ -324,7 +340,7 @@ test("tab summaries keep checking until their detail reads resolve", async () =>
   assert.match(account, /Checking saved destinations/);
   assert.match(desk, /hasLoadedData \? \([\s\S]{0,300}No active alerts/);
   assert.match(desk, /Checking active alerts/);
-  assert.match(sharedUi, /hasResolved \? "Unavailable" : "Checking"/);
+  assert.doesNotMatch(sharedUi, /hasResolved \? "Unavailable" : "Checking"/);
 });
 
 test("dashboard position summaries retain values from stale position reads", async () => {

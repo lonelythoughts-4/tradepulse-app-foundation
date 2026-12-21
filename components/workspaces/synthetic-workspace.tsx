@@ -6,7 +6,7 @@ import { DeskLocalized } from "../desk-language";
 import { useDeskSelector, type DeskStore } from "../../lib/desk-store";
 import type { ActionKey, DeskState } from "../../lib/desk-types";
 import type { LiveDashboard } from "../tradepulse-shell";
-import { reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
+import { mergeSyntheticTicks, reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
 import { contractReasonLabel, contractTypeLabel, normaliseManualContractType } from "../../lib/synthetic-contract-terms";
 import { liveNetPnlLabel } from "../../lib/synthetic-position-pnl";
 import { syntheticMarketFromSearch, SYNTHETIC_MARKETS, type SyntheticMarket } from "../../lib/synthetic-market";
@@ -326,7 +326,21 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
     }) ? current : next);
   }, 2000, true, `synthetic-signals:${environment}:${market}`, (error) => logDeskFailure("synthetic.signals", error), "Synthetic");
   useResourcePoller<Record<string, unknown>>(async (_token, signal) => {
-    return await request("/v1/synthetic/stream?market=" + market, { signal }, environment);
+    const stream = await request("/v1/synthetic/stream?market=" + market, { signal }, environment) as Record<string, unknown>;
+    const latest = stream.latest as Snapshot["latest"] | null | undefined;
+    const price = Number(latest?.reference ?? latest?.price);
+    if (
+      stream.market !== market
+      || !Array.isArray(stream.ticks)
+      || !latest
+      || (latest.market && latest.market !== market)
+      || !Number.isFinite(price)
+      || price <= 0
+      || !Number.isInteger(Number(latest.sequence))
+    ) {
+      throw new TypeError("Synthetic quote response did not match the selected market.");
+    }
+    return stream;
   }, (stream) => {
     if (market !== marketRef.current) return;
     const latest = stream.latest as Snapshot["latest"];
@@ -342,7 +356,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
       [resourceKey]: {
         market,
         latest,
-        ticks: Array.isArray(stream.ticks) ? stream.ticks : [],
+        ticks: Array.isArray(stream.ticks) ? stream.ticks as Snapshot["ticks"] : [],
         history_available: typeof stream.history_available === "boolean" ? stream.history_available : undefined,
         history_stale: stream.history_stale === true,
         received_at: Date.now(),
@@ -352,7 +366,44 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
   }, 1000, true, `synthetic-quotes:${environment}:${market}`, (error) => {
     logDeskFailure("synthetic.quotes", error);
     setQuoteError(true);
-  }, "Synthetic");
+  }, "Synthetic", true, (previous, incoming) => {
+    const toTicks = (value: unknown): Array<{ market: string; sequence: number; price: number; timestamp?: number }> =>
+      Array.isArray(value) ? value.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const tick = item as Record<string, unknown>;
+        const price = Number(tick.reference ?? tick.price);
+        const sequence = Number(tick.sequence);
+        const tickMarket = String(tick.market || market);
+        if (tickMarket !== market || !Number.isInteger(sequence) || !Number.isFinite(price) || price <= 0) return [];
+        const rawTime = tick.timestamp ?? tick.created_at;
+        return [{ market, sequence, price, ...(Number.isFinite(Number(rawTime)) ? { timestamp: Number(rawTime) } : {}) }];
+      }) : [];
+    const latest = incoming.latest as Snapshot["latest"] | null | undefined;
+    const mergedTicks = mergeSyntheticTicks(
+      toTicks(previous?.ticks),
+      [...toTicks(incoming.ticks), ...toTicks(latest ? [latest] : [])],
+      market,
+    );
+    return {
+      ...previous,
+      ...incoming,
+      market,
+      ticks: mergedTicks.map((tick) => ({
+        market: tick.market,
+        sequence: tick.sequence,
+        price: tick.price,
+        reference: tick.price,
+        timestamp: tick.timestamp,
+      })),
+      latest: latest ?? previous?.latest,
+      history_available: typeof incoming.history_available === "boolean"
+        ? incoming.history_available
+        : previous?.history_available,
+      history_stale: typeof incoming.history_stale === "boolean"
+        ? incoming.history_stale
+        : previous?.history_stale,
+    };
+  });
   const inFlightActionKeysRef = useRef(new Set<ActionKey>());
   const actionKey = (path: string, payload: Record<string, unknown>) => {
     const position = path.match(/^\/v1\/synthetic\/positions\/([^/]+)\/close$/); const bot = path.match(/^\/v1\/bots\/(\d+)\/actions$/);
@@ -486,7 +537,7 @@ export function SyntheticWorkspace({ account, environment, hasLoadedDashboard, m
     </div>
     <div id="synthetic-market-snapshot" aria-label={market + " market snapshot"}>
       <MemoizedSyntheticMarketData account={account} environment={environment} executionLabel={executionLabel} market={market} marketChart={MarketChart} snapshot={snapshot} store={store} syntheticAutoOn={syntheticAutoOn} />
-      <ProductPnlSummary product="Synthetic" summary={account.synthetic?.pnl_summary} hasResolved={hasLoadedDashboard} />
+      <ProductPnlSummary product="Synthetic" summary={account.synthetic?.pnl_summary} />
       {environment === "mainnet" ? <>
         <section className="synthetic-auto-panel" aria-labelledby="synthetic-auto-title">
           <div className="synthetic-auto-heading">

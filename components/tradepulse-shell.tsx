@@ -1115,11 +1115,9 @@ function MiniSparkline({ negative = false }: { negative?: boolean }) {
 }
 function BotCard({
   bot,
-  dataLoaded,
   onOpen,
 }: {
   bot: Bot;
-  dataLoaded: boolean;
   onOpen?: () => void;
 }) {
   const factual = bot.truth;
@@ -1129,7 +1127,7 @@ function BotCard({
     ? bot.pnl24h
     : null;
   const pnlLabel = pnlValue === null
-    ? dataLoaded ? "Unavailable" : "Checking"
+    ? null
     : `${pnlValue > 0 ? "+" : pnlValue < 0 ? "−" : ""}${money(Math.abs(pnlValue))}`;
   const pnlTone = pnlValue === null ? "" : pnlValue > 0 ? "up" : pnlValue < 0 ? "down" : "";
   return (
@@ -1177,7 +1175,7 @@ function BotCard({
               </span>
             </div>
           )}
-          {factual && (
+          {factual && pnlValue !== null && (
             <div className="bot-equity">
               <span>{bot.pnlLabel || "24H NET P&L"}</span>
               <strong className={pnlTone}>{pnlLabel}</strong>
@@ -1246,37 +1244,29 @@ function Activity({
     statusLabel: string;
     entry?: VisualDeskModel["ledger"][number];
   };
-  const items: ActivityItem[] = ledger
-    ? ledger.length
-      ? ledger
-          .slice(0, 3)
-          .map((entry) => {
-            const amount = entry.amount_usd;
-            const balanceChanged = !isNonFinancialActivity(entry.kind);
-            const presentation = describeActivity(entry);
-            return {
-              key: String(entry.activity_id ?? entry.id ?? `${entry.kind}-${entry.created_at}`),
-              title: presentation.title,
-              sub: presentation.summary,
-              amount: balanceChanged ? amount : null,
-              time: entry.trade_detail ? "View settlement" : "View event",
-              status: activityTone(entry.kind, entry.status, amount),
-              statusLabel: presentation.status,
-              entry,
-            };
-          })
-      : loaded
-        ? [
-          { key: "empty", title: "No activity yet", sub: "Verified account events will appear here.", amount: 0, time: "—", status: "complete", statusLabel: "" },
-          ]
-        : [
-            { key: "loading", title: "Checking recent activity…", sub: "", amount: null, time: "", status: "", statusLabel: "" },
-          ]
-    : [
-        { key: "memecoin", title: "Memecoin bot", sub: "Equity rebalance", amount: 84.2, time: "2m", status: "complete", statusLabel: "Complete" },
-        { key: "synthetic", title: "Synthetic bot", sub: "Risk threshold reached", amount: -42.8, time: "18m", status: "review", statusLabel: "Review" },
-        { key: "deposit", title: "Deposit received", sub: "USDC · Wallet", amount: 1250, time: "1h", status: "complete", statusLabel: "Credited" },
-      ];
+  const items: ActivityItem[] = Array.isArray(ledger) && ledger.length
+    ? ledger
+        .slice(0, 3)
+        .map((entry) => {
+          const amount = entry.amount_usd;
+          const balanceChanged = !isNonFinancialActivity(entry.kind);
+          const presentation = describeActivity(entry);
+          return {
+            key: String(entry.activity_id ?? entry.id ?? `${entry.kind}-${entry.created_at}`),
+            title: presentation.title,
+            sub: presentation.summary,
+            amount: balanceChanged ? amount : null,
+            time: entry.trade_detail ? "View settlement" : "View event",
+            status: activityTone(entry.kind, entry.status, amount),
+            statusLabel: presentation.status,
+            entry,
+          };
+        })
+    : loaded && Array.isArray(ledger)
+      ? [
+        { key: "empty", title: "No activity yet", sub: "Verified account events will appear here.", amount: 0, time: "—", status: "complete", statusLabel: "" },
+      ]
+      : [];
   return (
     <DeskLocalized>
     <GradientPanel className="activity-card reveal-card">
@@ -2760,6 +2750,7 @@ export function Dashboard({
   bots,
   model,
   dataLoaded = true,
+  activityResolved,
   onManage,
   onViewActivity,
   onOpenBot,
@@ -2767,6 +2758,7 @@ export function Dashboard({
   bots: Bot[];
   model?: VisualDeskModel;
   dataLoaded?: boolean;
+  activityResolved?: boolean;
   onManage?: () => void;
   onViewActivity?: () => void;
   onOpenBot?: (bot: Bot) => void;
@@ -2825,7 +2817,6 @@ export function Dashboard({
               <BotCard
                 key={bot.name}
                 bot={bot}
-                dataLoaded={dataLoaded}
                 onOpen={() => {
                   if (onOpenBot) onOpenBot(bot);
                   else onManage?.();
@@ -2835,7 +2826,7 @@ export function Dashboard({
           </div>
         )}
       </section>
-      <Activity ledger={model?.ledger} loaded={dataLoaded} onViewAll={onViewActivity} />
+      <Activity ledger={model?.ledger} loaded={dataLoaded && activityResolved === true} onViewAll={onViewActivity} />
       <div className="sync-time">
         ACCOUNT SNAPSHOT · LIVE DATA
       </div>
@@ -4733,6 +4724,7 @@ export type LiveDashboard = {
     onboarding?: { step: number; terms_accepted_at?: number | null; channel: { enabled: boolean; configured: boolean; url: string; verified: boolean; verified_at?: number | null } };
   };
   environment: string;
+  activity_resolved?: boolean;
   min_bot_investment_usd?: number;
   features?: {
     live_desk_enabled?: boolean;
@@ -4847,7 +4839,7 @@ export type LiveDashboard = {
     metrics?: { capacity_usd?: number; reserved_capacity_usd?: number; remaining_capacity_usd?: number; enabled?: boolean; paused?: boolean; close_only?: boolean };
     market_labels?: Record<string, string>;
     pnl_summary?: { last_24h_usd: number; all_time_usd: number } | null;
-    recent_settlements?: Array<{ id?: string; bot_id?: number; symbol?: string; direction?: string; realized_pnl?: number; close_reason?: string; closed_at?: number }>;
+    recent_settlements?: Array<{ id?: string; bot_id?: number; symbol?: string; direction?: string; realized_pnl?: number; close_reason?: string; closed_at?: number }> | null;
   };
   synthetic?: {
     execution_mode?: "MANUAL" | "AUTO";
@@ -6901,6 +6893,9 @@ function preserveDashboardDetails(current: LiveDashboard | null, incoming: LiveD
 
   return {
     ...incoming,
+    activity_resolved: current.activity_resolved === true
+      ? true
+      : incoming.activity_resolved ?? current.activity_resolved,
     deposits: current.deposits,
     withdrawals: current.withdrawals,
     ledger: current.ledger,
@@ -7658,7 +7653,12 @@ function LiveTradePulse() {
               ...current,
               wallet: live.wallet || current.wallet,
               bots: Array.isArray(live.bots) ? live.bots : current.bots,
-              ledger: Array.isArray(live.ledger) ? live.ledger : current.ledger,
+              ledger: Array.isArray(live.ledger) && (live.ledger.length > 0 || live.activity_resolved === true)
+                ? live.ledger
+                : current.ledger,
+              activity_resolved: current.activity_resolved === true
+                ? true
+                : live.activity_resolved ?? current.activity_resolved,
               memecoin: nextMemecoin,
             };
           });
@@ -8502,6 +8502,7 @@ function LiveTradePulse() {
               onPollError={() => setNotice("")}
               bots={visualBots}
               model={visualModel}
+              activityResolved={data?.activity_resolved}
               onManage={() => {
                 openBotFleet();
               }}

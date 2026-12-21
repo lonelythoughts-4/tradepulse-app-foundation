@@ -31,12 +31,15 @@ export type ResourcePollState<T> = {
   hasResolved: boolean;
   isInitialLoading: boolean;
   isRefreshing: boolean;
+  refresh: () => Promise<void>;
   setData: (value: T) => void;
   status: "idle" | "loading" | "ready" | "error";
   updatedAt?: number;
 };
 
-type CachedResourceState<T> = Omit<ResourcePollState<T>, "isInitialLoading" | "isRefreshing" | "setData">;
+export type ResourcePollMerge<T> = (previous: T | undefined, incoming: T) => T;
+
+type CachedResourceState<T> = Omit<ResourcePollState<T>, "isInitialLoading" | "isRefreshing" | "refresh" | "setData">;
 
 const EMPTY_RESOURCE_STATE: CachedResourceState<never> = Object.freeze({
   hasResolved: false,
@@ -219,10 +222,13 @@ export function useResourcePoller<T>(
   onError: (error: unknown) => void,
   workspace: string,
   pollImmediately = true,
+  merge?: ResourcePollMerge<T>,
 ): ResourcePollState<T> {
   const pollRef = useRef(poll);
   const applyRef = useRef(apply);
   const onErrorRef = useRef(onError);
+  const mergeRef = useRef(merge);
+  const pollerRef = useRef<ResourcePoller<T> | null>(null);
   const pollingState = useWorkspacePollingState(workspace);
   const scopedResourceKey = resourceCacheKey(pollingState.cacheScope, resourceKey);
   const subscribe = useMemo(() => (listener: () => void) => subscribeResource(scopedResourceKey, listener), [scopedResourceKey]);
@@ -235,10 +241,14 @@ export function useResourcePoller<T>(
       updatedAt: Date.now(),
     });
   }, [scopedResourceKey]);
+  const refresh = useMemo(() => async () => {
+    await pollerRef.current?.tick();
+  }, []);
   const cachedState = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   pollRef.current = poll;
   applyRef.current = apply;
   onErrorRef.current = onError;
+  mergeRef.current = merge;
 
   useClientLayoutEffect(() => {
     if (!isWorkspacePollingAllowed(
@@ -255,9 +265,13 @@ export function useResourcePoller<T>(
     let failureNotified = false;
     const poller = createResourcePoller<T>({
       apply: (value) => {
-        applyRef.current(value);
+        const previous = readResourceState<T>(scopedResourceKey);
+        const next = mergeRef.current && previous.hasResolved
+          ? mergeRef.current(previous.data, value)
+          : value;
+        applyRef.current(next);
         publishResourceState(scopedResourceKey, {
-          data: value,
+          data: next,
           hasResolved: true,
           status: "ready",
           updatedAt: Date.now(),
@@ -289,11 +303,13 @@ export function useResourcePoller<T>(
         return value;
       },
     });
+    pollerRef.current = poller;
     if (pollImmediately) void poller.tick();
     const timer = intervalMs > 0
       ? window.setInterval(() => void poller.tick(), intervalMs)
       : null;
     return () => {
+      if (pollerRef.current === poller) pollerRef.current = null;
       void poller.setVisible(false);
       if (timer !== null) window.clearInterval(timer);
     };
@@ -319,10 +335,9 @@ export function useResourcePoller<T>(
     ...cachedState,
     isInitialLoading: isPolling
       && pollImmediately
-      && !cachedState.hasResolved
-      && cachedState.status === "loading"
-      && cachedState.error === undefined,
+      && !cachedState.hasResolved,
     isRefreshing: cachedState.hasResolved && cachedState.status === "loading",
+    refresh,
     setData,
   };
 }

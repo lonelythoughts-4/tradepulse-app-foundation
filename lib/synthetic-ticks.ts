@@ -34,6 +34,16 @@ export function reconcileSyntheticTicks(ticks: SyntheticTick[], market?: string,
   return options?.withStatus ? { ticks: reconciled, requiresResync } : reconciled;
 }
 
+export function mergeSyntheticTicks(
+  previous: SyntheticTick[] | undefined,
+  incoming: SyntheticTick[] | undefined,
+  market: string,
+  limit = 80,
+): SyntheticTick[] {
+  const boundedLimit = Number.isSafeInteger(limit) && limit > 0 ? limit : 80;
+  return reconcileSyntheticTicks([...(previous || []), ...(incoming || [])], market).slice(-boundedLimit);
+}
+
 export type SyntheticCandle = {
   open: number;
   close: number;

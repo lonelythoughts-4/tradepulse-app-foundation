@@ -11,7 +11,7 @@ import { CUSTOMER_BOT_SLOT_LIMIT } from "../../lib/bot-limits";
 import { formatCustomerState } from "../../lib/activity-presentation";
 import { flashbackSettlementPresentation } from "../../lib/financial-flow-reconciliation";
 import { customerNotice, customerSafeMessage, DeskApiError, logDeskFailure } from "../../lib/desk-api";
-import { reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
+import { mergeSyntheticTicks, reconcileSyntheticTicks } from "../../lib/synthetic-ticks";
 import {
   getFlashbackStartAvailability,
   parseFlashbackEntryAmount,
@@ -41,6 +41,7 @@ type SyntheticStreamSnapshot = {
 };
 type SyntheticChartState = {
   environment: "mainnet" | "testnet" | null;
+  market: string | null;
   points: MarketPoint[];
   historyDelayed: boolean;
   historyUnavailable: boolean;
@@ -147,6 +148,23 @@ type ArbitrageSnapshot = {
     execution_status?: string;
   };
 };
+type ResolvedArbitrageDaily = NonNullable<ArbitrageSnapshot["daily"]> & {
+  settled_cycles: number;
+  settled_net_pnl_usd: number;
+  execution_status: "running" | "complete" | "recovery_waiting_for_quote";
+};
+
+function isResolvedArbitrageDaily(value?: ArbitrageSnapshot["daily"]): value is ResolvedArbitrageDaily {
+  return Boolean(
+    value
+    && Number.isSafeInteger(value.settled_cycles)
+    && Number(value.settled_cycles) >= 0
+    && typeof value.settled_net_pnl_usd === "number"
+    && Number.isFinite(value.settled_net_pnl_usd)
+    && ["running", "complete", "recovery_waiting_for_quote"].includes(String(value.execution_status))
+    && (value.execution_status !== "recovery_waiting_for_quote" || Number.isSafeInteger(value.pending_cycles)),
+  );
+}
 
 type MemecoinIntelligence = {
   health?: { status?: string; assets?: number; latest_tick_at?: number | null; trench_eligible?: number; trench_pending?: number };
@@ -385,6 +403,7 @@ export function BotsWorkspace({
   const [syntheticMarket, setSyntheticMarket] = useState<(typeof SYNTHETIC_MARKETS)[number]>("SYN-25");
   const [syntheticChart, setSyntheticChart] = useState<SyntheticChartState>({
     environment: null,
+    market: null,
     points: [],
     historyDelayed: false,
     historyUnavailable: false,
@@ -404,6 +423,7 @@ export function BotsWorkspace({
     }));
   const selected =
     displayBots.find((bot) => bot.id === selectedId) || displayBots[0];
+  const memecoinSettledNet = data.memecoin?.pnl_summary?.all_time_usd;
   useEffect(() => {
     if (view !== "detail" || selected?.product !== "arbitrage") return;
     const tick = () => setArbitrageClock(Date.now());
@@ -545,10 +565,23 @@ export function BotsWorkspace({
     pollingWorkspace,
   );
   const arbitrageResource = useResourcePoller<ArbitrageSnapshot>(
-    async (_token, signal) => request(
-      `/v1/arbitrage/snapshot?bot_id=${encodeURIComponent(selected?.id || "")}`,
-      { signal },
-    ),
+    async (_token, signal) => {
+      const snapshot = await request(
+        `/v1/arbitrage/snapshot?bot_id=${encodeURIComponent(selected?.id || "")}`,
+        { signal },
+      ) as ArbitrageSnapshot;
+      if (
+        String(snapshot?.bot?.id ?? "") !== String(selected?.id ?? "")
+        || !Array.isArray(snapshot.markets)
+        || !Array.isArray(snapshot.positions)
+        || !Array.isArray(snapshot.agents)
+        || !isResolvedArbitrageDaily(snapshot.daily)
+        || !Number.isFinite(Number(snapshot.updated_at))
+      ) {
+        throw new TypeError("Arbitrage snapshot did not match the selected bot.");
+      }
+      return snapshot;
+    },
     (snapshot) => {
       setArbitrageSnapshot(snapshot || null);
       setArbitrageSnapshotUnavailable(false);
@@ -562,6 +595,15 @@ export function BotsWorkspace({
       setArbitrageSnapshotUnavailable(true);
     },
     pollingWorkspace,
+    true,
+    (previous, incoming) => {
+      if (
+        String(previous?.bot?.id ?? "") !== String(incoming.bot?.id ?? "")
+        || !previous?.positions?.length
+        || incoming.positions?.length
+      ) return incoming;
+      return { ...incoming, positions: previous.positions };
+    },
   );
   useEffect(() => {
     setCompoundOverrides((current) => {
@@ -580,7 +622,7 @@ export function BotsWorkspace({
   useResourcePoller(
     async (_token, signal) => {
       const response = await request("/v1/memecoin/catalog", { signal });
-      if (!Array.isArray(response.assets)) {
+      if (!Array.isArray(response.assets) || response.assets.length === 0) {
         throw new TypeError("Memecoin catalogue response was incomplete.");
       }
       return response;
@@ -680,6 +722,23 @@ export function BotsWorkspace({
     `memecoin:${selected?.id || ""}:${memecoinMarket}`,
     (error) => logDeskFailure("bots.memecoin-snapshot", error),
     "Bots",
+    true,
+    (previous, incoming) => {
+      const sameMarket = previous?.symbol === incoming.symbol;
+      const sameOwnerScope = String(previous?.bot_id ?? "") === String(incoming.bot_id ?? "")
+        && previous?.environment === incoming.environment;
+      if (!sameMarket || !sameOwnerScope) return incoming;
+      return {
+        ...previous,
+        ...incoming,
+        points: incoming.points?.length ? incoming.points : previous.points ?? [],
+        candles: incoming.candles?.length ? incoming.candles : previous.candles ?? [],
+        latest: incoming.latest ?? previous.latest,
+        positions: incoming.partial
+          ? incoming.positions ?? previous.positions
+          : incoming.positions,
+      };
+    },
   );
   const memecoinIntelligenceResource = useResourcePoller<MemecoinIntelligence>(
     async (_token, signal) => {
@@ -727,11 +786,29 @@ export function BotsWorkspace({
       if (!syntheticChartEnvironment) {
         return undefined;
       }
-      return await request(
+      const snapshot = await request(
         `/v1/synthetic/stream?market=${syntheticMarket}`,
         { signal },
         syntheticChartEnvironment,
+      ) as SyntheticStreamSnapshot;
+      const incomingTicks = Array.isArray(snapshot?.ticks) ? snapshot.ticks : [];
+      const hasValidLatest = Boolean(
+        snapshot?.latest
+        && (!snapshot.latest.market || snapshot.latest.market === syntheticMarket)
+        && Number.isInteger(Number(snapshot.latest.sequence))
+        && Number.isFinite(Number(snapshot.latest.reference ?? snapshot.latest.price))
+        && Number(snapshot.latest.reference ?? snapshot.latest.price) > 0,
       );
+      const hasValidHistory = incomingTicks.some((tick) =>
+        (!tick.market || tick.market === syntheticMarket)
+        && Number.isInteger(Number(tick.sequence))
+        && Number.isFinite(Number(tick.reference ?? tick.price))
+        && Number(tick.reference ?? tick.price) > 0,
+      );
+      if (snapshot?.market !== syntheticMarket || (!hasValidLatest && !hasValidHistory)) {
+        throw new TypeError("Synthetic stream did not match the selected market.");
+      }
+      return snapshot;
     },
     (snapshot) => {
       if (snapshot?.market && snapshot.market !== syntheticMarket) return;
@@ -756,6 +833,7 @@ export function BotsWorkspace({
       })), syntheticMarket).slice(-80);
       setSyntheticChart({
         environment: syntheticChartEnvironment,
+        market: syntheticMarket,
         points,
         historyDelayed: snapshot?.history_stale === true,
         historyUnavailable: snapshot?.history_available === false,
@@ -769,15 +847,53 @@ export function BotsWorkspace({
       logDeskFailure("bots.synthetic-stream", error);
       setSyntheticChart((current) => ({
         environment: syntheticChartEnvironment,
-        points: current.environment === syntheticChartEnvironment ? current.points : [],
-        historyDelayed: current.environment === syntheticChartEnvironment ? current.historyDelayed : false,
-        historyUnavailable: current.environment === syntheticChartEnvironment ? current.historyUnavailable : false,
+        market: syntheticMarket,
+        points: current.environment === syntheticChartEnvironment && current.market === syntheticMarket ? current.points : [],
+        historyDelayed: current.environment === syntheticChartEnvironment && current.market === syntheticMarket ? current.historyDelayed : false,
+        historyUnavailable: current.environment === syntheticChartEnvironment && current.market === syntheticMarket ? current.historyUnavailable : false,
         feedError: true,
       }));
     },
     pollingWorkspace,
+    true,
+    (previous, incoming) => {
+      if (incoming.market !== syntheticMarket) return incoming;
+      const toTicks = (values: SyntheticStreamTick[] | undefined) => (values || []).flatMap((tick) => {
+        const market = String(tick.market || syntheticMarket);
+        const sequence = Number(tick.sequence);
+        const price = Number(tick.reference ?? tick.price);
+        if (market !== syntheticMarket || !Number.isInteger(sequence) || !Number.isFinite(price) || price <= 0) return [];
+        const timestamp = Number(tick.timestamp ?? tick.created_at);
+        return [{ market, sequence, price, ...(Number.isFinite(timestamp) ? { timestamp } : {}) }];
+      });
+      const ticks = mergeSyntheticTicks(
+        toTicks(previous?.ticks),
+        [...toTicks(incoming.ticks), ...toTicks(incoming.latest ? [incoming.latest] : [])],
+        syntheticMarket,
+      ).map((tick) => ({
+        market: tick.market,
+        sequence: tick.sequence,
+        price: tick.price,
+        reference: tick.price,
+        timestamp: tick.timestamp,
+      }));
+      return {
+        ...previous,
+        ...incoming,
+        market: syntheticMarket,
+        ticks,
+        latest: incoming.latest ?? previous?.latest,
+        history_available: typeof incoming.history_available === "boolean"
+          ? incoming.history_available
+          : previous?.history_available,
+        history_stale: typeof incoming.history_stale === "boolean"
+          ? incoming.history_stale
+          : previous?.history_stale,
+      };
+    },
   );
-  const chartMatchesEnvironment = syntheticChart.environment === syntheticChartEnvironment;
+  const chartMatchesEnvironment = syntheticChart.environment === syntheticChartEnvironment
+    && syntheticChart.market === syntheticMarket;
   const syntheticChartPoints = chartMatchesEnvironment ? syntheticChart.points : [];
   const syntheticChartFeedError = chartMatchesEnvironment && syntheticChart.feedError;
   const syntheticChartHistoryDelayed = chartMatchesEnvironment && syntheticChart.historyDelayed;
@@ -1421,7 +1537,8 @@ export function BotsWorkspace({
       const availableBalance = Number.isFinite(data.wallet.available) ? Math.max(0, data.wallet.available) : 0;
       const configuredMinimum = Number(data.min_bot_investment_usd);
       const minimumTopUp = Number.isFinite(configuredMinimum) && configuredMinimum > 0 ? configuredMinimum : 20;
-      const currentArbitrageSnapshot = arbitrageSnapshot?.bot?.id === selected.id ? arbitrageSnapshot : null;
+      const currentArbitrageSnapshot = String(arbitrageSnapshot?.bot?.id ?? "") === String(selected.id) ? arbitrageSnapshot : null;
+      const arbitrageDaily = currentArbitrageSnapshot?.daily;
       const arbitrageMarkets = currentArbitrageSnapshot?.markets || [];
       const arbitrageVenueNames = [...new Set(arbitrageMarkets.map((market) => market.dex_venue).filter((venue): venue is string => Boolean(venue)))];
       const arbitragePositions = currentArbitrageSnapshot?.positions || [];
@@ -1537,7 +1654,7 @@ export function BotsWorkspace({
             </GradientPanel>
           )}
           {selected.product === "memecoin" && (
-            <ProductPnlSummary product="Memecoin" summary={data.memecoin?.pnl_summary} hasResolved={hasLoadedDashboard} />
+            <ProductPnlSummary product="Memecoin" summary={data.memecoin?.pnl_summary} />
           )}
           {selected.product === "memecoin" && (
             <GradientPanel className="compound-panel memecoin-intelligence-panel">
@@ -1553,7 +1670,7 @@ export function BotsWorkspace({
                     <GradientPanel><span>LAST QUOTE</span><strong>{memecoinIntelligence.health?.latest_tick_at ? new Date(Number(memecoinIntelligence.health.latest_tick_at) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Awaiting"}</strong></GradientPanel>
                     <GradientPanel><span>TRENCH ELIGIBLE</span><strong>{Number(memecoinIntelligence.health?.trench_eligible || memecoinIntelligence.trench_eligible?.length || 0)}</strong></GradientPanel>
                     <GradientPanel><span>TRENCH PENDING</span><strong>{Number(memecoinIntelligence.health?.trench_pending || memecoinIntelligence.trench_pending?.length || 0)}</strong></GradientPanel>
-                    <GradientPanel><span>SETTLED NET</span><strong>{typeof data.memecoin?.pnl_summary?.all_time_usd === "number" && Number.isFinite(data.memecoin?.pnl_summary?.all_time_usd) ? money(Number(data.memecoin?.pnl_summary?.all_time_usd)) : "Unavailable"}</strong></GradientPanel>
+                    {typeof memecoinSettledNet === "number" && Number.isFinite(memecoinSettledNet) && <GradientPanel><span>SETTLED NET</span><strong>{money(memecoinSettledNet)}</strong></GradientPanel>}
                   </div>
                   <div className="support-ticket-list">
                     <div className="activity-row"><div className="activity-info"><strong>Trench watchlist</strong><small>Eligible markets are shown by approved product name; pending rows are not entry instructions.</small></div></div>
@@ -1621,6 +1738,7 @@ export function BotsWorkspace({
                       setSyntheticMarket(market);
                       setSyntheticChart((current) => ({
                         ...current,
+                        market,
                         points: [],
                         historyDelayed: false,
                         historyUnavailable: false,
@@ -1731,13 +1849,13 @@ export function BotsWorkspace({
                   <p>All active bots settle this opportunity at the same scheduled time. Net results update the TradeMemo wallet and this bot's capital through the selected profit-handling setting.</p>
                 </section>
               )}
-              <div className="fact-block">
-                <span>CYCLES <b>{Number(currentArbitrageSnapshot?.daily?.settled_cycles || 0)}</b></span>
-                <span>TODAY&apos;S SETTLED P&amp;L <b>{Number(currentArbitrageSnapshot?.daily?.settled_net_pnl_usd || 0) >= 0 ? "+" : "−"}{money(Math.abs(Number(currentArbitrageSnapshot?.daily?.settled_net_pnl_usd || 0)))}</b></span>
-                <span>EXECUTION STATUS <b>{currentArbitrageSnapshot?.daily?.execution_status === "recovery_waiting_for_quote"
-                  ? `RECOVERY · ${Number(currentArbitrageSnapshot?.daily?.pending_cycles || 0)} SLOT${Number(currentArbitrageSnapshot?.daily?.pending_cycles || 0) === 1 ? "" : "S"} PENDING`
-                  : currentArbitrageSnapshot?.daily?.execution_status === "complete" ? "COMPLETE" : "RUNNING"}</b></span>
-              </div>
+              {isResolvedArbitrageDaily(arbitrageDaily) && <div className="fact-block">
+                <span>CYCLES <b>{arbitrageDaily.settled_cycles}</b></span>
+                <span>TODAY&apos;S SETTLED P&amp;L <b>{arbitrageDaily.settled_net_pnl_usd >= 0 ? "+" : "−"}{money(Math.abs(arbitrageDaily.settled_net_pnl_usd))}</b></span>
+                <span>EXECUTION STATUS <b>{arbitrageDaily.execution_status === "recovery_waiting_for_quote"
+                  ? `RECOVERY · ${Number(arbitrageDaily.pending_cycles || 0)} SLOT${Number(arbitrageDaily.pending_cycles || 0) === 1 ? "" : "S"} PENDING`
+                  : arbitrageDaily.execution_status === "complete" ? "COMPLETE" : "RUNNING"}</b></span>
+              </div>}
               <div className="support-ticket-list">
                 {arbitragePositions.length ? arbitragePositions.slice(0, 8).map((position, index) => {
                   const pnl = position.receipt_net_result_usd == null

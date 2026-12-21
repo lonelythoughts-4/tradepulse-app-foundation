@@ -182,6 +182,36 @@ test("product P&L history does not cross account or environment scopes", () => {
   assert.deepEqual((store.getState().resources.dashboard as any).synthetic, { pnl_summary: null });
 });
 
+test("dashboard history does not cross a role scope change", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41, is_admin: true },
+        ledger: [{ activity_id: "admin-scope-row", amount_usd: 41 }],
+        memecoin: {
+          pnl_summary: { last_24h_usd: 5, all_time_usd: 41 },
+          recent_settlements: [{ id: "admin-scope-settlement", status: "closed", closed_at: 20 }],
+        },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41, is_admin: false },
+    ledger: [],
+    memecoin: { pnl_summary: null, recent_settlements: [] },
+  }, 1), true);
+
+  assert.deepEqual(store.getState().resources.dashboard, {
+    environment: "mainnet",
+    user: { id: 41, is_admin: false },
+    ledger: [],
+    memecoin: { pnl_summary: null, recent_settlements: [] },
+  });
+});
+
 test("an authoritative ledger response replaces legacy activity rows", () => {
   const store = createDeskStore({
     resources: {
@@ -248,6 +278,97 @@ test("a fast activity refresh cannot downgrade an existing canonical detail", ()
       trade_detail: { position: { symbol: "SYN-25" } },
     }],
   );
+});
+
+test("an unresolved empty activity refresh keeps confirmed rows and resolution", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        activity_resolved: true,
+        ledger: [{ activity_id: "settle:position-11:pnl", kind: "trading_profit", created_at: 20 }],
+        memecoin: {
+          recent_settlements: [{ id: "memecoin-11", status: "closed", closed_at: 20 }],
+        },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    activity_resolved: false,
+    ledger: [],
+    memecoin: { recent_settlements: null },
+  }, 1), true);
+
+  const dashboard = store.getState().resources.dashboard as any;
+  assert.equal(dashboard.activity_resolved, true);
+  assert.deepEqual(
+    dashboard.ledger,
+    [{ activity_id: "settle:position-11:pnl", kind: "trading_profit", created_at: 20 }],
+  );
+  assert.deepEqual(
+    dashboard.memecoin.recent_settlements,
+    [{ id: "memecoin-11", status: "closed", closed_at: 20 }],
+  );
+});
+
+test("an empty same-scope settlement refresh retains confirmed product history", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        synthetic: {
+          recent_settlements: [{ id: "synthetic-history-1", status: "closed", closed_at: 20, realized_pnl: 4.25 }],
+        },
+        memecoin: {
+          recent_settlements: [{ id: "memecoin-history-1", status: "closed", closed_at: 21, realized_pnl: -1.5 }],
+        },
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    synthetic: { recent_settlements: [] },
+    memecoin: { recent_settlements: [] },
+  }, 1), true);
+
+  const dashboard = store.getState().resources.dashboard as any;
+  assert.deepEqual(dashboard.synthetic.recent_settlements, [
+    { id: "synthetic-history-1", status: "closed", closed_at: 20, realized_pnl: 4.25 },
+  ]);
+  assert.deepEqual(dashboard.memecoin.recent_settlements, [
+    { id: "memecoin-history-1", status: "closed", closed_at: 21, realized_pnl: -1.5 },
+  ]);
+});
+
+test("an empty activity list is accepted after a completed initial read", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        activity_resolved: false,
+        ledger: [],
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    activity_resolved: true,
+    ledger: [],
+  }, 1), true);
+
+  const dashboard = store.getState().resources.dashboard as any;
+  assert.equal(dashboard.activity_resolved, true);
+  assert.deepEqual(dashboard.ledger, []);
 });
 
 test("a partial dashboard response cannot erase the other product section", () => {

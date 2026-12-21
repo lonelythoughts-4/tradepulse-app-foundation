@@ -72,31 +72,32 @@ export type ProductPnlSummaryData = {
 export function ProductPnlSummary({
   product,
   summary,
-  hasResolved = true,
 }: {
   product: "Memecoin" | "Synthetic";
   summary?: ProductPnlSummaryData | null;
-  hasResolved?: boolean;
 }) {
+  if (
+    !summary
+    || typeof summary.last_24h_usd !== "number"
+    || !Number.isFinite(summary.last_24h_usd)
+    || typeof summary.all_time_usd !== "number"
+    || !Number.isFinite(summary.all_time_usd)
+  ) return null;
   const values = [
-    { label: "24-HOUR REALIZED NET P&L", value: summary?.last_24h_usd },
-    { label: "ALL-TIME REALIZED NET P&L", value: summary?.all_time_usd },
+    { label: "24-HOUR REALIZED NET P&L", value: summary.last_24h_usd },
+    { label: "ALL-TIME REALIZED NET P&L", value: summary.all_time_usd },
   ];
   return (
     <section className="product-pnl-summary" aria-label={`${product} P&L`}>
       <h3>{product} P&L</h3>
       <dl>
         {values.map(({ label, value }) => {
-          const amount = typeof value === "number" && Number.isFinite(value)
-            ? value
-            : null;
-          const display = amount !== null
-            ? `${amount > 0 ? "+" : ""}${money(amount)}`
-            : hasResolved ? "Unavailable" : "Checking";
+          const amount = value;
+          const display = `${amount > 0 ? "+" : ""}${money(amount)}`;
           return (
             <div key={label}>
               <dt>{label}</dt>
-              <dd className={amount === null ? undefined : amount > 0 ? "up" : amount < 0 ? "down" : undefined}>
+              <dd className={amount > 0 ? "up" : amount < 0 ? "down" : undefined}>
                 {display}
               </dd>
             </div>

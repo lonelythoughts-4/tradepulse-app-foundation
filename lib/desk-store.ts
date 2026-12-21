@@ -66,6 +66,7 @@ function mergeHistoryRow(current: unknown, incoming: unknown): unknown {
 function mergeHistory(current: unknown, incoming: unknown): unknown {
   if (!Array.isArray(current)) return incoming;
   if (!Array.isArray(incoming)) return current;
+  if (incoming.length === 0 && current.length > 0) return current;
   const rows = new Map<string, unknown>();
   current.forEach((row, index) => rows.set(historyRowKey(row, index), row));
   incoming.forEach((row, index) => {
@@ -84,6 +85,7 @@ function mergeHistory(current: unknown, incoming: unknown): unknown {
 function mergeActivityLedger(current: unknown, incoming: unknown): unknown {
   if (!Array.isArray(incoming)) return current;
   if (!Array.isArray(current)) return incoming;
+  if (incoming.length === 0 && current.length > 0) return current;
   const previous = new Map<string, unknown>();
   current.forEach((row, index) => previous.set(historyRowKey(row, index), row));
   return incoming.map((row, index) => {
@@ -113,7 +115,19 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
     && "id" in nextUser
     && String((previousUser as Record<string, unknown>).id) !== String((nextUser as Record<string, unknown>).id)
   ) return incoming;
+  if (
+    previousUser && nextUser
+    && typeof previousUser === "object"
+    && typeof nextUser === "object"
+    && "is_admin" in previousUser
+    && "is_admin" in nextUser
+    && Boolean((previousUser as Record<string, unknown>).is_admin)
+      !== Boolean((nextUser as Record<string, unknown>).is_admin)
+  ) return incoming;
   const merged = { ...next };
+  merged.activity_resolved = previous.activity_resolved === true
+    ? true
+    : next.activity_resolved ?? previous.activity_resolved;
   for (const section of ["synthetic", "memecoin"]) {
     const previousSection = previous[section];
     const nextSection = next[section];

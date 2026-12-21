@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { makeSyntheticCandles, reconcileSyntheticTicks } from "../lib/synthetic-ticks.ts";
+import { makeSyntheticCandles, mergeSyntheticTicks, reconcileSyntheticTicks } from "../lib/synthetic-ticks.ts";
 
 test("retains same-timestamp ticks when their market and sequence differ", () => {
   const ticks = reconcileSyntheticTicks([
@@ -34,6 +34,38 @@ test("flags a missing sequence for resynchronization without dropping valid tick
 
   assert.equal(result.requiresResync, true);
   assert.deepEqual(result.ticks.map((tick) => tick.sequence), [20, 22]);
+});
+
+test("keeps confirmed same-market ticks across an empty refresh and appends the next live tick", () => {
+  const first = mergeSyntheticTicks(undefined, [
+    { market: "SYN-25", sequence: 10, price: 101, timestamp: 1_000 },
+    { market: "SYN-25", sequence: 11, price: 102, timestamp: 2_000 },
+  ], "SYN-25");
+  const emptyRefresh = mergeSyntheticTicks(first, [], "SYN-25");
+  const next = mergeSyntheticTicks(emptyRefresh, [
+    { market: "SYN-25", sequence: 12, price: 103, timestamp: 3_000 },
+  ], "SYN-25");
+
+  assert.deepEqual(emptyRefresh.map((tick) => tick.sequence), [10, 11]);
+  assert.deepEqual(next.map((tick) => tick.sequence), [10, 11, 12]);
+});
+
+test("bounds retained Synthetic chart ticks and keeps market histories isolated", () => {
+  const previous = Array.from({ length: 85 }, (_, index) => ({
+    market: "SYN-50",
+    sequence: index + 1,
+    price: 100 + index,
+    timestamp: index + 1,
+  }));
+  const merged = mergeSyntheticTicks(previous, [
+    { market: "SYN-25", sequence: 86, price: 200, timestamp: 86 },
+    { market: "SYN-50", sequence: 86, price: 185, timestamp: 86 },
+  ], "SYN-50");
+
+  assert.equal(merged.length, 80);
+  assert.equal(merged[0]?.sequence, 7);
+  assert.equal(merged.at(-1)?.sequence, 86);
+  assert.ok(merged.every((tick) => tick.market === "SYN-50"));
 });
 
 test("builds OHLC in sequence order even when same-second samples overlap", () => {
