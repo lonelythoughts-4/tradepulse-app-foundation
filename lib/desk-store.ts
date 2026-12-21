@@ -125,9 +125,14 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
       !== Boolean((nextUser as Record<string, unknown>).is_admin)
   ) return incoming;
   const merged = { ...next };
-  merged.activity_resolved = previous.activity_resolved === true
+  const activityResolved = previous.activity_resolved === true
     ? true
-    : next.activity_resolved ?? previous.activity_resolved;
+    : typeof next.activity_resolved === "boolean"
+      ? next.activity_resolved
+      : typeof previous.activity_resolved === "boolean"
+        ? previous.activity_resolved
+        : undefined;
+  if (activityResolved !== undefined) merged.activity_resolved = activityResolved;
   for (const section of ["synthetic", "memecoin"]) {
     const previousSection = previous[section];
     const nextSection = next[section];

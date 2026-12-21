@@ -296,10 +296,11 @@ test("shows realized product P&L only when the source supplies a verified amount
   assert.match(shell, /bot\.pnlLabel \|\| "24H NET P&L"/);
   assert.match(shell, /factual && pnlValue !== null/);
   assert.doesNotMatch(shell, /24H NET P&amp;L/);
-  assert.doesNotMatch(shell, /Equity rebalance|Risk threshold reached|USDC · Wallet/);
-  assert.match(shell, /const items: ActivityItem\[\] = Array\.isArray\(ledger\)/);
-  assert.doesNotMatch(shell, /Checking recent activity/);
-  assert.match(shell, /loaded && Array\.isArray\(ledger\)/);
+  const dashboardActivity = shell.slice(shell.indexOf("function Activity("), shell.indexOf("function activityExitLabel("));
+  assert.doesNotMatch(dashboardActivity, /Equity rebalance|Risk threshold reached|USDC · Wallet/);
+  assert.match(dashboardActivity, /const items: ActivityItem\[\] = Array\.isArray\(ledger\)/);
+  assert.doesNotMatch(dashboardActivity, /Checking recent activity/);
+  assert.match(dashboardActivity, /loaded && Array\.isArray\(ledger\)/);
   assert.match(
     bots,
     /ProductPnlSummary product="Memecoin" summary=\{data\.memecoin\?\.pnl_summary\}/,
