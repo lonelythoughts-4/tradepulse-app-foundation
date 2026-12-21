@@ -135,11 +135,11 @@ test("a partial Memecoin refresh merges cached owner-scoped positions", () => {
   assert.match(snapshotPoller, /Array\.isArray\(snapshot\.positions\)[\s\S]*?sameOwnerScope \? current\.positions : \[\]/);
   assert.match(snapshotPoller, /sameOwnerScope \|\| responseMatchesSelection/);
   assert.match(snapshotPoller, /snapshot\.environment === data\.environment/);
-  assert.match(source, /const currentMemecoinBotSnapshot =[\s\S]*?memecoinSnapshot\.bot_id[\s\S]*?memecoinSnapshot\.environment === data\.environment/);
-  assert.match(source, /const currentMemecoinMarketSnapshot = currentMemecoinBotSnapshot\.symbol === memecoinMarket/);
-  assert.match(source, /currentMemecoinMarketSnapshot\.points/);
-  assert.match(source, /currentMemecoinBotSnapshot\.positions/);
-  assert.doesNotMatch(source, /\(memecoinSnapshot\.positions \|\| \[\]\)/);
+  assert.match(botsSource, /const currentMemecoinBotSnapshot =[\s\S]*?memecoinSnapshot\.bot_id[\s\S]*?memecoinSnapshot\.environment === data\.environment/);
+  assert.match(botsSource, /const currentMemecoinMarketSnapshot = currentMemecoinBotSnapshot\.symbol === memecoinMarket/);
+  assert.match(botsSource, /currentMemecoinMarketSnapshot\.points/);
+  assert.match(botsSource, /currentMemecoinBotSnapshot\.positions/);
+  assert.doesNotMatch(botsSource, /\(memecoinSnapshot\.positions \|\| \[\]\)/);
 });
 
 test("an Arbitrage refresh failure stays scoped to the bot that failed", () => {

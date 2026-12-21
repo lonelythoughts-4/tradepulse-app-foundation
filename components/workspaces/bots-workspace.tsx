@@ -1818,7 +1818,7 @@ export function BotsWorkspace({
                       <small>Observed gross {Number.isFinite(gross) ? `${gross >= 0 ? "+" : ""}${gross.toFixed(4)}%` : "—"} · Venue fees {arbitrageMoney(Number(market.kraken_fee_estimate_usd || 0) + Number(market.dex_fee_estimate_usd || 0) + Number(market.hedge_estimate_usd || 0))} · MEV guard {arbitrageMoney(Number(market.mev_guard_estimate_usd || 0))} · Slippage {arbitrageMoney(Number(market.slippage_estimate_usd || 0))} · Gas {arbitrageMoney(Number(market.gas_estimate_usd || 0))} · Observed net {Number.isFinite(net) ? `${net >= 0 ? "+" : ""}${net.toFixed(4)}%` : "—"}{Number.isFinite(costs) ? ` · Total ${arbitrageMoney(costs)}` : ""}</small>
                     </div>
                   </div>;
-                }) : <p>{arbitrageSnapshotUnavailable ? "Updating market feed." : "Waiting for fresh Kraken and DEX quotes."}</p>}
+                }) : <p>{arbitrageSnapshotUnavailableBotId === String(selected.id) ? "Updating market feed." : "Waiting for fresh Kraken and DEX quotes."}</p>}
               </div>
               {activeArbitragePosition && activeLifecycle && (
                 <section className="arbitrage-cycle-live" aria-labelledby="arbitrage-cycle-live-title">
