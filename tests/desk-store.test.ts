@@ -347,6 +347,29 @@ test("an empty same-scope settlement refresh retains confirmed product history",
   ]);
 });
 
+test("an empty same-scope Help refresh retains confirmed recovery cases", () => {
+  const store = createDeskStore({
+    resources: {
+      dashboard: {
+        environment: "mainnet",
+        user: { id: 41 },
+        recovery_cases: [{ id: "recovery-1", status: "under_review", updated_at: 20 }],
+      },
+    },
+  });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    recovery_cases: [],
+  }, 1), true);
+
+  assert.deepEqual(
+    (store.getState().resources.dashboard as any).recovery_cases,
+    [{ id: "recovery-1", status: "under_review", updated_at: 20 }],
+  );
+});
+
 test("an empty activity list is accepted after a completed initial read", () => {
   const store = createDeskStore({
     resources: {

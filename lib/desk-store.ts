@@ -169,6 +169,14 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
   } else if (Array.isArray(previous.ledger)) {
     merged.ledger = previous.ledger;
   }
+  if (
+    Array.isArray(previous.recovery_cases)
+    && previous.recovery_cases.length > 0
+    && Array.isArray(next.recovery_cases)
+    && next.recovery_cases.length === 0
+  ) {
+    merged.recovery_cases = previous.recovery_cases;
+  }
   return merged;
 }
 
