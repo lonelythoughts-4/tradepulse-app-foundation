@@ -1345,7 +1345,8 @@ export function BotsWorkspace({
   if (view === "research" && data.user.is_admin && !flashbackOnly)
     return (
       <DeskLocalized>
-        <TradingResearchWorkspace feature={researchFeature} onFeatureChange={setResearchFeature} onBack={() => setView("fleet")} />
+        <TradingResearchWorkspace feature={researchFeature} onFeatureChange={setResearchFeature} onBack={() => setView("fleet")}
+          request={request} environment={requestEnvironment} />
       </DeskLocalized>
     );
   if (view === "create")

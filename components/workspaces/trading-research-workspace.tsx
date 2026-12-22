@@ -6,6 +6,7 @@ import { useResourcePoller } from "./use-resource-poller";
 import styles from "./trading-research.module.css";
 import { quotePaperBook } from "../../lib/paper-market-execution";
 import { planPaperCopy } from "../../lib/paper-copy-planning";
+import { PaperAdminPanel, paperUnits, usePaperAdmin, type PaperAdmin, type PaperRequest } from "./paper-admin-panel";
 
 type Feature = "copy" | "prediction";
 type Market = { id: string; question: string; outcomes: Array<{ name: string; price: number; assetId: string | null }> };
@@ -19,12 +20,12 @@ function decimalUnits(value: string): bigint | null {
   return BigInt(whole) * BigInt(1_000_000) + BigInt(fraction.padEnd(6, "0"));
 }
 
-function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; onBack: () => void }) {
+function PaperBookPreview({ selection, onBack, paper }: { selection: SelectedOutcome; onBack: () => void; paper: PaperAdmin }) {
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [amount, setAmount] = useState("25");
   const [cash, setCash] = useState("100");
   const [shares, setShares] = useState("0");
-  const [slippage, setSlippage] = useState("100");
+  const [slippage, setSlippage] = useState(String(paper.game?.slippageBps ?? 100));
   const book = useResourcePoller<Book>(
     async (_token, signal) => {
       const response = await fetch(`/api/market-research/book?asset=${selection.assetId}`, { signal, cache: "no-store" });
@@ -43,9 +44,11 @@ function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; o
       ? [{ price, shares: quantity }] : [];
   }).sort((a, b) => a.price === b.price ? 0 : (a.price < b.price ? -1 : 1) * (side === "BUY" ? 1 : -1)) || [];
   const requested = decimalUnits(amount);
-  const cashUnits = decimalUnits(cash);
-  const shareUnits = decimalUnits(shares);
+  const cashUnits = paper.game ? BigInt(paper.game.cash) : decimalUnits(cash);
+  const held = paper.snapshot.data?.selected?.positions.find((position) => position.assetId === selection.assetId && position.status === "OPEN");
+  const shareUnits = paper.game ? BigInt(held?.shares || "0") : decimalUnits(shares);
   const minimum = decimalUnits(book.data?.minimum || "");
+  const effectiveSlippage = paper.game ? String(paper.game.slippageBps) : slippage;
   const validBps = (value: string) => /^\d{1,5}$/.test(value) && Number(value) <= 10000;
   const timestamp = Number(book.data?.timestamp);
   const fresh = Number.isFinite(timestamp) && timestamp > 0 && Date.now() - timestamp >= 0 && Date.now() - timestamp < 30_000;
@@ -54,10 +57,10 @@ function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; o
   const feeKnown = feeRate !== null && feeRate <= BigInt(1_000_000) && typeof exponent === "number"
     && Number.isInteger(exponent) && exponent >= 1 && exponent <= 10;
   const quote = fresh && book.data?.acceptingOrders && levels[0] && requested !== null && cashUnits !== null && shareUnits !== null
-    && minimum !== null && validBps(slippage) && feeKnown
+    && minimum !== null && validBps(effectiveSlippage) && feeKnown
     ? quotePaperBook({
         side, levels, requested, availableCash: cashUnits, availableShares: shareUnits,
-        referencePrice: levels[0].price, slippageBps: BigInt(slippage), feeBps: BigInt(0),
+        referencePrice: levels[0].price, slippageBps: BigInt(effectiveSlippage), feeBps: BigInt(0),
         feeCurve: { rate: feeRate, exponent },
         gas: BigInt(0), minShares: minimum, scaleToFunds: true,
       }) : null;
@@ -74,12 +77,15 @@ function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; o
       </div>
       {[
         { label: side === "BUY" ? "Order budget (USD, before fees)" : "Shares to sell", value: amount, change: setAmount },
-        { label: "Available cash (USD)", value: cash, change: setCash },
-        { label: "Shares held", value: shares, change: setShares },
-        { label: "Maximum slippage (basis points)", value: slippage, change: setSlippage },
+        ...(!paper.game ? [
+          { label: "Available cash (USD)", value: cash, change: setCash },
+          { label: "Shares held", value: shares, change: setShares },
+        ] : []),
+        { label: "Maximum slippage (basis points)", value: effectiveSlippage, change: setSlippage },
       ].map(({ label, value, change }) => (
         <label key={label}><span>{label}</span><div className="amount-input">
-          <input inputMode="decimal" value={value} onChange={(event) => change(event.target.value.replace(/[^0-9.]/g, ""))} />
+          <input inputMode="decimal" value={value} disabled={Boolean(paper.game && label.startsWith("Maximum slippage"))}
+            onChange={(event) => change(event.target.value.replace(/[^0-9.]/g, ""))} />
         </div></label>
       ))}
       {book.hasResolved && book.data?.available === false ? <p>No order book exists for this outcome.</p>
@@ -93,7 +99,13 @@ function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; o
         <p>Estimated fee {money(display(quote.fee))} · Cash change {money(display(quote.cashDelta))}</p>
         {quote.unfilled > BigInt(0) && <p>Unfilled {side === "BUY" ? money(display(quote.unfilled)) : `${display(quote.unfilled).toFixed(6)} shares`}</p>}
       </div>}
-      <small>Preview uses the current book and market fee schedule. No order is placed.</small>
+      {paper.game && <button type="button" className="primary-action"
+        disabled={!quote || quote.shares === BigInt(0) || !paperUnits(amount) || paper.pending[`order:${selection.assetId}:${side}`]}
+        onClick={() => void paper.act(`order:${selection.assetId}:${side}`, {
+          action: "order", gameId: paper.gameId, assetId: selection.assetId, side, amount: paperUnits(amount),
+        })}>Place paper {side.toLowerCase()}</button>}
+      {paper.messages[`order:${selection.assetId}:${side}`] && <small role="status">{paper.messages[`order:${selection.assetId}:${side}`]}</small>}
+      <small>Preview uses the current book and market fee schedule. Paper orders use session balances.</small>
     </GradientPanel>
   );
 }
@@ -102,11 +114,16 @@ export function TradingResearchWorkspace({
   feature,
   onFeatureChange,
   onBack,
+  request,
+  environment,
 }: {
   feature: Feature;
   onFeatureChange: (feature: Feature) => void;
   onBack: () => void;
+  request: PaperRequest;
+  environment?: "mainnet" | "testnet";
 }) {
+  const paper = usePaperAdmin(request, environment);
   const [mode, setMode] = useState<"proportional" | "fixed">("proportional");
   const [balance, setBalance] = useState("1000");
   const [portfolio, setPortfolio] = useState("100000");
@@ -175,6 +192,7 @@ export function TradingResearchWorkspace({
           <span><strong>Prediction Markets</strong><small>Polymarket markets</small></span><ChevronRight />
         </button>
       </div>
+      <PaperAdminPanel paper={paper} feature={feature} />
       {feature === "copy" ? (
         <GradientPanel className={`bot-card ${styles.panel}`}>
           <h2>Copy sizing</h2>
@@ -198,7 +216,7 @@ export function TradingResearchWorkspace({
           <small>No order is placed by this calculator.</small>
         </GradientPanel>
       ) : selected ? (
-        <PaperBookPreview key={selected.assetId} selection={selected} onBack={() => setSelected(null)} />
+        <PaperBookPreview key={`${selected.assetId}:${paper.gameId}`} selection={selected} paper={paper} onBack={() => setSelected(null)} />
       ) : (
         <GradientPanel className={`bot-card ${styles.panel}`}>
           <h2>Polymarket</h2>
