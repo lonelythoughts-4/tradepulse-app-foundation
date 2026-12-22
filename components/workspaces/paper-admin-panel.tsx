@@ -16,7 +16,8 @@ type Snapshot = {
     id: string;
     positions: Array<{ id: string; assetId: string; shares: string; cost: string; realized: string; status: string;
       markValue?: string | null; exitValue?: string | null; valuationStatus?: string }>;
-    orders: Array<{ id: string; assetId: string; side: string; amount: string; filled: string; state: string; expiresAt: number | null }>;
+    orders: Array<{ id: string; assetId: string; side: string; amount: string; filled: string; state: string; expiresAt: number | null;
+      readyAt?: number; blocksRemaining?: number }>;
     events: Array<{ id: string; kind: string; cashDelta: string; createdAt: number; receipt: Record<string, unknown> }>;
     transitions?: Array<{ orderId: string; revision: number; state: string; reason: string | null; createdAt: number }>;
     portfolio?: { markValue: string | null; exitValue: string | null };
@@ -185,6 +186,7 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
   const [cap, setCap] = useState("100");
   const [mode, setMode] = useState("MANUAL");
   const [delay, setDelay] = useState("1000");
+  const [delayBlocks, setDelayBlocks] = useState("0");
   const [windowMs, setWindowMs] = useState("10000");
   const [copyFeedback, setCopyFeedback] = useState("");
   const [assetFeedback, setAssetFeedback] = useState<Record<string, string>>({});
@@ -271,10 +273,11 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
           <option value="MANUAL">Manual</option><option value="AUTO">Automatic</option>
         </select></label>
         <label><span>Delay (ms)</span><input value={delay} onChange={(event) => setDelay(event.target.value)} /></label>
+        <label><span>Delay (blocks)</span><input inputMode="numeric" value={delayBlocks} onChange={(event) => setDelayBlocks(event.target.value)} /></label>
         <label><span>Manual window (ms)</span><input value={windowMs} onChange={(event) => setWindowMs(event.target.value)} /></label>
-        <button type="button" className="small-action" disabled={!wallet.trim() || !fixedUnits || !capUnits || numeric(delay) < 0 || numeric(windowMs) < 0 || paper.pending.subscribe}
+        <button type="button" className="small-action" disabled={!wallet.trim() || !fixedUnits || !capUnits || numeric(delay) < 0 || numeric(delayBlocks) < 0 || numeric(delayBlocks) > 10000 || numeric(windowMs) < 0 || paper.pending.subscribe}
           onClick={() => void paper.act("subscribe", { action: "subscribe", gameId: paper.gameId, chain, wallet: wallet.trim(),
-            sizing, fixedUsd: fixedUnits, maxUsd: capUnits, mode, delayMs: numeric(delay), windowMs: numeric(windowMs) })}>Save copy settings</button>
+            sizing, fixedUsd: fixedUnits, maxUsd: capUnits, mode, delayMs: numeric(delay), delayBlocks: numeric(delayBlocks), windowMs: numeric(windowMs) })}>Save copy settings</button>
         {feedback("subscribe")}
         {selected?.subscriptions.map((sub) => <p key={sub.chain + sub.wallet}>{sub.chain} · {sub.wallet} · {sub.sizing} · {sub.mode}</p>)}
       </details>}
@@ -300,9 +303,9 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
           </div>}
           <button type="button" className="small-action" onClick={() => { setChain(trader.chain); setWallet(trader.wallet); }}>Select trader</button>
         </div>)}
-        <button type="button" className="small-action" disabled={paper.pending.assign || !fixedUnits || !capUnits || numeric(delay) < 0 || numeric(windowMs) < 0}
+        <button type="button" className="small-action" disabled={paper.pending.assign || !fixedUnits || !capUnits || numeric(delay) < 0 || numeric(delayBlocks) < 0 || numeric(delayBlocks) > 10000 || numeric(windowMs) < 0}
           onClick={() => void paper.act("assign", { action: "auto-assign", gameId: paper.gameId, chain, sizing, fixedUsd: fixedUnits,
-            maxUsd: capUnits, mode, delayMs: numeric(delay), windowMs: numeric(windowMs) })}>Assign top five on selected chain</button>
+            maxUsd: capUnits, mode, delayMs: numeric(delay), delayBlocks: numeric(delayBlocks), windowMs: numeric(windowMs) })}>Assign top five on selected chain</button>
         {feedback("assign")}
         <label><input type="checkbox" checked={highConviction} onChange={(e) => setHighConviction(e.target.checked)} /> High conviction</label>
         <label><span>Average bet multiplier</span><input value={multiplier} onChange={(e) => setMultiplier(e.target.value)} /></label>
@@ -338,8 +341,8 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
         </div>)}
         {selected.orders.map((order) => <div key={order.id}>
           <strong>{order.side} · {order.state.replace(/_/g, " ")}</strong>
-          {order.state === "AWAITING_COPY" && <button type="button" className="small-action" disabled={paper.pending[order.id]}
-            onClick={() => void paper.act(order.id, { action: "copy", gameId: paper.gameId, orderId: order.id })}>Copy order{order.expiresAt ? ` · ${Math.max(0, Math.ceil((order.expiresAt - now) / 1000))}s` : ""}</button>}
+          {order.state === "AWAITING_COPY" && <button type="button" className="small-action" disabled={paper.pending[order.id] || (order.readyAt ?? 0) > now || (order.blocksRemaining ?? 0) > 0}
+            onClick={() => void paper.act(order.id, { action: "copy", gameId: paper.gameId, orderId: order.id })}>Copy order{order.blocksRemaining ? ` · ${order.blocksRemaining} blocks` : order.expiresAt ? ` · ${Math.max(0, Math.ceil((order.expiresAt - now) / 1000))}s` : ""}</button>}
           {feedback(order.id)}
         </div>)}
       </details>}
