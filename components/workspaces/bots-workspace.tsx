@@ -980,6 +980,9 @@ export function BotsWorkspace({
       if (hasAuthoritativeResult) {
         onActionResult(path, payload, response);
       }
+      if (path === "/v1/flashback/direction/start" && response.session?.id) {
+        setSelectedFlashbackId(String(response.session.id));
+      }
       // The immediate mutation result is used first, so this control never
       // waits behind a screen-wide reload.
       if (waitForDurableResult || !hasAuthoritativeResult) {
@@ -1116,7 +1119,6 @@ export function BotsWorkspace({
       setFlashbackReview(false);
       setFlashbackNewSession(false);
       setFlashbackType(null);
-      setSelectedFlashbackId(null);
       setFlashbackNow(Date.now());
     }
   };
@@ -1127,7 +1129,6 @@ export function BotsWorkspace({
       setFlashbackReview(false);
       setFlashbackNewSession(false);
       setFlashbackType(null);
-      setSelectedFlashbackId(null);
       setFlashbackNow(Date.now());
     }
   };
@@ -1160,7 +1161,7 @@ export function BotsWorkspace({
             </span>
           </div>
         </GradientPanel>
-        {flashbackSessionChoices.length > 1 && <GradientPanel className="compound-panel">
+        {!flashbackInCreationFlow && flashbackSessionChoices.length > 1 && <GradientPanel className="compound-panel">
           <h2>Choose a contract</h2>
           <p>Each contract has its own entry, settlement clock, and result. Select one to view its exact outcome.</p>
           <div className="segment-control flashback-session-selector" role="radiogroup" aria-label="Flashback contract" onKeyDown={handleBotChoiceKeyDown}>
@@ -1192,9 +1193,8 @@ export function BotsWorkspace({
             </button>
           </GradientPanel>}
           {!flashbackType && !canStartAnyFlashback && <GradientPanel className="compound-panel" role="status">{flashbackStartBlockedMessage}</GradientPanel>}
-          {flashbackType && !flashbackTypeAvailable && <GradientPanel className="compound-panel" role="alert">
+        {flashbackType && !flashbackTypeAvailable && <GradientPanel className="compound-panel" role="alert">
             <p>{flashbackTypeUnavailableMessage}</p>
-            <button className="ghost-action" onClick={() => { setFlashbackType(null); setFlashbackDirectionChoice(null); }}>Choose another type</button>
           </GradientPanel>}
           {flashbackType === "sealed" && canStartSealedReturn && <>
             <GradientPanel className="compound-panel">
@@ -1236,7 +1236,7 @@ export function BotsWorkspace({
               </div>
               {flashbackDirectionMarket && flashbackDirectionChoice && <div className="fact-block"><span>WINDOW <b>{Number(flashbackDirection?.duration_seconds || 30)} SECONDS</b></span><span>CORRECT RETURN <b>{currentDirectionMultiplier.toFixed(2)}×</b></span><span>SETTLEMENT <b>KRAKEN USD MIDPOINT</b></span><span>TIE <b>FULL ENTRY RETURNED</b></span></div>}
             </GradientPanel>
-            {flashbackDirectionMarket && flashbackDirectionChoice && <GradientPanel className="compound-panel"><p>Your market and direction are fixed at confirmation. The entry cannot be changed or ended early. There is no performance fee.</p>{currentDirectionMultiplier <= 0 && <p className="security-feedback" role="alert">No published Direction return is available for this entry amount.</p>}<button className="primary-action" disabled={!canConfirmFlashback} onClick={() => { setReviewError(""); setFlashbackReview(true); }}>Review Flashback Direction <ChevronRight /></button><button className="ghost-action" onClick={() => { setFlashbackType(null); setFlashbackDirectionChoice(null); }}>Choose another type</button></GradientPanel>}
+            {flashbackDirectionMarket && flashbackDirectionChoice && <GradientPanel className="compound-panel"><p>Your market and direction are fixed at confirmation. The entry cannot be changed or ended early. There is no performance fee.</p>{currentDirectionMultiplier <= 0 && <p className="security-feedback" role="alert">No published Direction return is available for this entry amount.</p>}<button className="primary-action" disabled={!canConfirmFlashback} onClick={() => { setReviewError(""); setFlashbackReview(true); }}>Review Flashback Direction <ChevronRight /></button></GradientPanel>}
           </>}
         </>}
         {flashback?.state === "sealed" && directionContract && !flashbackInCreationFlow && <>
