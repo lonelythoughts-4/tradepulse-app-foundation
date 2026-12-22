@@ -365,7 +365,10 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
           const receipt = selected.events.find((event) => event.id === receiptId)?.receipt;
           const link = transactionLink(receipt?.sourceChain, receipt?.sourceTransaction);
           return <>{link && <p><a href={link} target="_blank" rel="noreferrer">View source transaction</a></p>}
-            {typeof receipt?.latencyMs === "number" && <p>Execution latency · {receipt.latencyMs} ms</p>}</>;
+            {typeof receipt?.latencyMs === "number" && <p>Execution latency · {receipt.latencyMs} ms</p>}
+            {typeof receipt?.slippageBps === "number" && <p>Slippage · {receipt.slippageBps} bps</p>}
+            {typeof receipt?.fee === "number" && <p>Trading fee · {display(String(receipt.fee))}</p>}
+            {typeof receipt?.gas === "number" && <p>Network fee · {display(String(receipt.gas))}</p>}</>;
         })()}
         <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify(
           selected.events.find((event) => event.id === receiptId)?.receipt, null, 2)}</pre>
