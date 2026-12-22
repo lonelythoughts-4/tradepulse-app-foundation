@@ -55,3 +55,15 @@ test("resolution uses the supplied payout ratio and terminal transitions cannot 
   assert.throws(() => transitionPaperOrder("SETTLED", "ROUTING"));
   assert.throws(() => paperResolutionPayout(n(1), n(1000001)));
 });
+
+test("market fee curves charge by share price and round to five decimals", () => {
+  const result = quotePaperBook({
+    ...base, levels: [{ price: n(500000), shares: n(100000000) }],
+    requested: n(50000000), availableCash: n(60000000), referencePrice: n(500000),
+    feeBps: n(0), feeCurve: { rate: n(50000), exponent: 1 }, gas: n(0),
+  });
+  assert.equal(result.status, "FILLED");
+  assert.equal(result.fee, n(1250000));
+  assert.equal(result.cashDelta, n(-51250000));
+  assert.throws(() => quotePaperBook({ ...base, feeCurve: { rate: n(1), exponent: 0 } }));
+});

@@ -36,6 +36,7 @@ export function quotePaperBook(input: {
   referencePrice: bigint;
   slippageBps: bigint;
   feeBps: bigint;
+  feeCurve?: { rate: bigint; exponent: number };
   gas: bigint;
   minShares: bigint;
   scaleToFunds: boolean;
@@ -46,6 +47,9 @@ export function quotePaperBook(input: {
     || feeBps < ZERO || feeBps > BPS || gas < ZERO || minShares < ZERO) {
     throw new RangeError("Invalid paper quote inputs");
   }
+  if (input.feeCurve && (input.feeCurve.rate < ZERO || input.feeCurve.rate > SCALE
+    || !Number.isInteger(input.feeCurve.exponent) || input.feeCurve.exponent < 1 || input.feeCurve.exponent > 10))
+    throw new RangeError("Invalid fee curve");
   const empty = (status: PaperQuote["status"]): PaperQuote => ({
     status, fills: [], shares: ZERO, notional: ZERO, fee: ZERO, gas: ZERO, cashDelta: ZERO, unfilled: requested,
   });
@@ -55,7 +59,14 @@ export function quotePaperBook(input: {
   if (!levels.length) return empty(side === "SELL" ? "NO_BIDS_AVAILABLE" : "REJECTED_SLIPPAGE_EXCEEDED");
   if (side === "SELL" && requested > availableShares && !input.scaleToFunds)
     return empty("REJECTED_INSUFFICIENT_FUNDS");
-  const feeFor = (amount: bigint) => ceilDivide(amount * feeBps, BPS);
+  let feeNumerator = ZERO;
+  const curve = input.feeCurve;
+  const curveDenominator = curve ? SCALE * (SCALE * SCALE) ** BigInt(curve.exponent) : ONE;
+  const curvePart = (price: bigint, quantity: bigint) => curve
+    ? quantity * curve.rate * (price * (SCALE - price)) ** BigInt(curve.exponent) : ZERO;
+  const feeFor = (amount: bigint, price = ZERO, quantity = ZERO) => curve
+    ? (feeNumerator + curvePart(price, quantity) + curveDenominator * BigInt(5)) / (curveDenominator * BigInt(10)) * BigInt(10)
+    : ceilDivide(amount * feeBps, BPS);
   const fills: PaperFill[] = [];
   let shares = ZERO;
   let notional = ZERO;
@@ -79,19 +90,20 @@ export function quotePaperBook(input: {
       while (low < high) {
         const middle = (low + high + ONE) / BigInt(2);
         const total = notional + ceilDivide(middle * level.price, SCALE);
-        if (total <= requested && total + feeFor(total) + gas <= availableCash) low = middle;
+        if (total <= requested && total + feeFor(total, level.price, middle) + gas <= availableCash) low = middle;
         else high = middle - ONE;
       }
       quantity = low;
       cost = ceilDivide(quantity * level.price, SCALE);
       if (quantity < level.shares && notional + cost < requested
-        && notional + cost + feeFor(notional + cost) + gas >= availableCash - ONE) hitFunds = true;
+        && notional + cost + feeFor(notional + cost, level.price, quantity) + gas >= availableCash - ONE) hitFunds = true;
     } else {
       quantity = level.shares < remaining ? level.shares : remaining;
       cost = quantity * level.price / SCALE;
     }
     if (quantity === ZERO || cost === ZERO) continue;
     fills.push({ price: level.price, shares: quantity, notional: cost });
+    feeNumerator += curvePart(level.price, quantity);
     shares += quantity;
     notional += cost;
   }

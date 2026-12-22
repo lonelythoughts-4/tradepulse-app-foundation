@@ -10,7 +10,8 @@ import { planPaperCopy } from "../../lib/paper-copy-planning";
 type Feature = "copy" | "prediction";
 type Market = { id: string; question: string; outcomes: Array<{ name: string; price: number; assetId: string | null }> };
 type SelectedOutcome = { assetId: string; name: string; question: string };
-type Book = { asset: string; timestamp: string; minimum: string; bids: Array<{ price: string; size: string }>; asks: Array<{ price: string; size: string }> };
+type Book = { asset: string; available: boolean; acceptingOrders?: boolean; feeRate?: string; feeExponent?: number | null;
+  timestamp?: string; minimum?: string; bids?: Array<{ price: string; size: string }>; asks?: Array<{ price: string; size: string }> };
 
 function decimalUnits(value: string): bigint | null {
   if (!/^\d{1,12}(\.\d{1,6})?$/.test(value)) return null;
@@ -24,13 +25,12 @@ function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; o
   const [cash, setCash] = useState("100");
   const [shares, setShares] = useState("0");
   const [slippage, setSlippage] = useState("100");
-  const [fee, setFee] = useState("");
   const book = useResourcePoller<Book>(
     async (_token, signal) => {
       const response = await fetch(`/api/market-research/book?asset=${selection.assetId}`, { signal, cache: "no-store" });
       if (!response.ok) throw new Error("Book request failed");
       const result = await response.json() as Book;
-      if (result.asset !== selection.assetId || !Array.isArray(result.bids) || !Array.isArray(result.asks))
+      if (result.asset !== selection.assetId || (result.available && (!Array.isArray(result.bids) || !Array.isArray(result.asks))))
         throw new Error("Invalid book");
       return result;
     },
@@ -49,11 +49,16 @@ function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; o
   const validBps = (value: string) => /^\d{1,5}$/.test(value) && Number(value) <= 10000;
   const timestamp = Number(book.data?.timestamp);
   const fresh = Number.isFinite(timestamp) && timestamp > 0 && Date.now() - timestamp >= 0 && Date.now() - timestamp < 30_000;
-  const quote = fresh && levels[0] && requested !== null && cashUnits !== null && shareUnits !== null
-    && minimum !== null && validBps(slippage) && validBps(fee)
+  const feeRate = decimalUnits(book.data?.feeRate || "");
+  const exponent = book.data?.feeExponent;
+  const feeKnown = feeRate !== null && feeRate <= BigInt(1_000_000) && typeof exponent === "number"
+    && Number.isInteger(exponent) && exponent >= 1 && exponent <= 10;
+  const quote = fresh && book.data?.acceptingOrders && levels[0] && requested !== null && cashUnits !== null && shareUnits !== null
+    && minimum !== null && validBps(slippage) && feeKnown
     ? quotePaperBook({
         side, levels, requested, availableCash: cashUnits, availableShares: shareUnits,
-        referencePrice: levels[0].price, slippageBps: BigInt(slippage), feeBps: BigInt(fee),
+        referencePrice: levels[0].price, slippageBps: BigInt(slippage), feeBps: BigInt(0),
+        feeCurve: { rate: feeRate, exponent },
         gas: BigInt(0), minShares: minimum, scaleToFunds: true,
       }) : null;
   const display = (value: bigint) => Number(value) / 1_000_000;
@@ -72,20 +77,23 @@ function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; o
         { label: "Available cash (USD)", value: cash, change: setCash },
         { label: "Shares held", value: shares, change: setShares },
         { label: "Maximum slippage (basis points)", value: slippage, change: setSlippage },
-        { label: "Estimated fee (basis points)", value: fee, change: setFee },
       ].map(({ label, value, change }) => (
         <label key={label}><span>{label}</span><div className="amount-input">
           <input inputMode="decimal" value={value} onChange={(event) => change(event.target.value.replace(/[^0-9.]/g, ""))} />
         </div></label>
       ))}
-      {!fresh ? <p>Waiting for a current order book.</p> : !levels.length ? <p>{side === "SELL" ? "No bids available." : "No asks available."}</p> : null}
+      {book.hasResolved && book.data?.available === false ? <p>No order book exists for this outcome.</p>
+        : !fresh ? <p>Waiting for a current order book.</p>
+        : !book.data?.acceptingOrders ? <p>Market trading is paused.</p>
+        : !feeKnown ? <p>Market fee schedule unavailable.</p>
+        : !levels.length ? <p>{side === "SELL" ? "No bids available." : "No asks available."}</p> : null}
       {quote && <div role="status">
         <strong>{quote.status.replace(/_/g, " ")}</strong>
         <p>{display(quote.shares).toFixed(6)} shares · {money(display(quote.notional))} before fees</p>
         <p>Estimated fee {money(display(quote.fee))} · Cash change {money(display(quote.cashDelta))}</p>
         {quote.unfilled > BigInt(0) && <p>Unfilled {side === "BUY" ? money(display(quote.unfilled)) : `${display(quote.unfilled).toFixed(6)} shares`}</p>}
       </div>}
-      <small>Preview uses the current book and your fee estimate. No order is placed.</small>
+      <small>Preview uses the current book and market fee schedule. No order is placed.</small>
     </GradientPanel>
   );
 }
