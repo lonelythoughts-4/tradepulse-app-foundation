@@ -284,6 +284,20 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
           <p>Win rate {(Number(trader.profile.win_rate) * 100).toFixed(1)}% · 30D PnL {display(String(Number(trader.profile.realized_pnl_30d) * 1000000))}</p>
           <p>Average bet {money(Number(trader.profile.avg_bet_size_usd))} · {Array.isArray(trader.profile.preferred_categories)
             ? trader.profile.preferred_categories.join(", ") : ""}</p>
+          <p>Median bet {money(Number(trader.profile.median_bet_size_usd))} · Profit factor {trader.profile.profit_factor == null
+            ? "No realized losses" : Number(trader.profile.profit_factor).toFixed(2)}</p>
+          {trader.profile.avg_hold_duration_seconds != null && <p>Average hold {Math.round(Number(trader.profile.avg_hold_duration_seconds))}s</p>}
+          {trader.chain !== "POLYMARKET" && Array.isArray(trader.profile.preferred_tokens) && <div>
+            Preferred tokens · {trader.profile.preferred_tokens.length} <details><summary>Token details</summary>
+              {trader.profile.preferred_tokens.map((token) => <div key={String(token)}><code>{String(token)}</code>
+                <button type="button" className="small-action" onClick={() => {
+                  void navigator.clipboard.writeText(String(token)).then(
+                    () => setAssetFeedback((value) => ({ ...value, [String(token)]: "Copied" })),
+                    () => setAssetFeedback((value) => ({ ...value, [String(token)]: "Copy unavailable" })),
+                  );
+                }}>Copy token ID</button> <small role="status">{assetFeedback[String(token)]}</small></div>)}
+            </details>
+          </div>}
           <button type="button" className="small-action" onClick={() => { setChain(trader.chain); setWallet(trader.wallet); }}>Select trader</button>
         </div>)}
         <button type="button" className="small-action" disabled={paper.pending.assign || !fixedUnits || !capUnits || numeric(delay) < 0 || numeric(windowMs) < 0}
