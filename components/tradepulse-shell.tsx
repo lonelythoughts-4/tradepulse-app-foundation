@@ -4881,6 +4881,9 @@ export type LiveDashboard = {
   };
   flashback_direction?: {
     version?: number;
+    product_version?: string;
+    min_entry_usd?: number;
+    max_entry_usd?: number;
     duration_seconds?: number;
     markets?: Array<{ symbol: string; pair?: string }>;
     schedule?: Array<{ up_to_usd: number | null; multiplier: number }>;

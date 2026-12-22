@@ -368,6 +368,7 @@ export function BotsWorkspace({
   const [topUpFeedback, setTopUpFeedback] = useState<BotTopUpFeedback | null>(null);
   const [closeReview, setCloseReview] = useState(false);
   const [flashbackAmount, setFlashbackAmount] = useState("20");
+  const flashbackDefaultAmountRef = useRef("20");
   const [flashbackReview, setFlashbackReview] = useState(false);
   const [flashbackNewSession, setFlashbackNewSession] = useState(false);
   const [selectedFlashbackId, setSelectedFlashbackId] = useState<string | null>(null);
@@ -452,8 +453,15 @@ export function BotsWorkspace({
   const flashbackRules = data.flashback_rules;
   const flashbackDirection = data.flashback_direction;
   const directionMarkets = flashbackDirection?.markets || [];
-  const flashbackMinEntry = Number(flashbackRules?.min_entry_usd || 20);
+  const directionV2 = flashbackDirection?.product_version === "market-direction-customer-v2";
+  const flashbackMinEntry = Number((directionV2 ? flashbackDirection?.min_entry_usd : flashbackRules?.min_entry_usd) || 20);
   const flashbackMaxEntry = Number(flashbackRules?.max_entry_usd || 1000);
+  useEffect(() => {
+    const next = directionV2 ? String(flashbackMinEntry) : "20";
+    const previous = flashbackDefaultAmountRef.current;
+    flashbackDefaultAmountRef.current = next;
+    setFlashbackAmount((amount) => amount === previous ? next : amount);
+  }, [directionV2, flashbackMinEntry]);
   const flashbackAmountValue = parseFlashbackEntryAmount(flashbackAmount);
   const flashbackAmountNumber = flashbackAmountValue ?? 0;
   const flashbackAmountIssue = flashbackAmountValue === null
@@ -1105,7 +1113,7 @@ export function BotsWorkspace({
     : 0;
   const flashbackTimeLabel = `${Math.floor(flashbackRemaining / 60)}:${String(flashbackRemaining % 60).padStart(2, "0")}`;
   const beginNewFlashbackSession = () => {
-    setFlashbackAmount("20");
+    setFlashbackAmount(directionV2 ? String(flashbackMinEntry) : "20");
     setFlashbackType("direction");
     setFlashbackDirectionMarket("");
     setFlashbackDirectionChoice(null);
