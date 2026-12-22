@@ -15,7 +15,7 @@ export async function GET() {
       if (!row || typeof row.question !== "string" || !row.id) return [];
       let outcomes: unknown = row.outcomes;
       let prices: unknown = row.outcomePrices;
-      let assets: unknown = row.positionIds || row.clobTokenIds;
+      let assets: unknown = row.version === "v2" ? row.positionIds : row.version === "v1" ? row.clobTokenIds : null;
       try {
         if (typeof outcomes === "string") outcomes = JSON.parse(outcomes);
         if (typeof prices === "string") prices = JSON.parse(prices);
