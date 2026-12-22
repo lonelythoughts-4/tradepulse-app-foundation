@@ -1,0 +1,40 @@
+.entries {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+}
+
+.panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.panel input {
+  min-width: 0;
+  font: inherit;
+  letter-spacing: normal;
+}
+
+.panel input:focus-visible {
+  outline: 2px solid #aeb7ff;
+  outline-offset: 4px;
+}
+
+.panel :global(.product-card) {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .entries {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

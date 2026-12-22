@@ -22,6 +22,8 @@ import {
 } from "../../lib/flashback-controls";
 import type { WorkspaceDashboard } from "./workspace-dashboard";
 import { useResourcePoller } from "./use-resource-poller";
+import { TradingResearchWorkspace } from "./trading-research-workspace";
+import researchStyles from "./trading-research.module.css";
 import { MarketChart, formatMarketPrice, type MarketCandle, type MarketPoint } from "./market-chart";
 import { SyntheticSettlementList, SYNTHETIC_MARKETS } from "./synthetic-workspace";
 import { ChevronRight, GradientPanel, PaymentMark, Plus, ProductPnlSummary, StateIcon, StateSwapIcon, X, Zap, money } from "./shared-ui";
@@ -348,10 +350,11 @@ export function BotsWorkspace({
     initialFlashbackSessions,
     Boolean(data.flashback_direction?.markets?.length),
   );
-  const [view, setView] = useState<"fleet" | "create" | "detail" | "flashback">(
+  const [view, setView] = useState<"fleet" | "create" | "detail" | "flashback" | "research">(
     initialBotId ? "detail" : initialView,
   );
   const [product, setProduct] = useState<"memecoin" | "synthetic" | "arbitrage">("memecoin");
+  const [researchFeature, setResearchFeature] = useState<"copy" | "prediction">("copy");
   const [amount, setAmount] = useState("20");
   const [review, setReview] = useState(false);
   const [syntheticRiskAcknowledged, setSyntheticRiskAcknowledged] = useState(false);
@@ -1339,6 +1342,12 @@ export function BotsWorkspace({
       </div>
       </DeskLocalized>
     );
+  if (view === "research" && data.user.is_admin && !flashbackOnly)
+    return (
+      <DeskLocalized>
+        <TradingResearchWorkspace feature={researchFeature} onFeatureChange={setResearchFeature} onBack={() => setView("fleet")} />
+      </DeskLocalized>
+    );
   if (view === "create")
     return (
       <DeskLocalized>
@@ -2166,6 +2175,16 @@ export function BotsWorkspace({
           </button>
         </div>
       </div>
+      {data.user.is_admin && !flashbackOnly && (
+        <div className={researchStyles.entries}>
+          <button className="product-card" type="button" onClick={() => { setResearchFeature("copy"); setView("research"); }}>
+            <span><strong>Copy Trading</strong><small>Position sizing</small></span><ChevronRight />
+          </button>
+          <button className="product-card" type="button" onClick={() => { setResearchFeature("prediction"); setView("research"); }}>
+            <span><strong>Prediction Markets</strong><small>Polymarket markets</small></span><ChevronRight />
+          </button>
+        </div>
+      )}
       {displayBots.length ? (
         <div className="fleet-bot-grid">
           {displayBots.map((bot) => {
