@@ -10,7 +10,7 @@ import { PaperAdminPanel, paperUnits, usePaperAdmin, type PaperAdmin, type Paper
 
 type Feature = "copy" | "prediction";
 type Market = { id: string; question: string; outcomes: Array<{ name: string; price: number; assetId: string | null }> };
-type SelectedOutcome = { assetId: string; name: string; question: string };
+type SelectedOutcome = { assetId: string; name: string; question: string; initialSide?: "BUY" | "SELL" };
 type Book = { asset: string; available: boolean; acceptingOrders?: boolean; feeRate?: string; feeExponent?: number | null;
   timestamp?: string; minimum?: string; bids?: Array<{ price: string; size: string }>; asks?: Array<{ price: string; size: string }> };
 
@@ -21,7 +21,7 @@ function decimalUnits(value: string): bigint | null {
 }
 
 function PaperBookPreview({ selection, onBack, paper }: { selection: SelectedOutcome; onBack: () => void; paper: PaperAdmin }) {
-  const [side, setSide] = useState<"BUY" | "SELL">("BUY");
+  const [side, setSide] = useState<"BUY" | "SELL">(selection.initialSide || "BUY");
   const [amount, setAmount] = useState("25");
   const [cash, setCash] = useState("100");
   const [shares, setShares] = useState("0");
@@ -45,7 +45,8 @@ function PaperBookPreview({ selection, onBack, paper }: { selection: SelectedOut
   }).sort((a, b) => a.price === b.price ? 0 : (a.price < b.price ? -1 : 1) * (side === "BUY" ? 1 : -1)) || [];
   const requested = decimalUnits(amount);
   const cashUnits = paper.game ? BigInt(paper.game.cash) : decimalUnits(cash);
-  const held = paper.snapshot.data?.selected?.positions.find((position) => position.assetId === selection.assetId && position.status === "OPEN");
+  const selectedSession = paper.snapshot.data?.selected?.id === paper.gameId ? paper.snapshot.data.selected : null;
+  const held = selectedSession?.positions.find((position) => position.assetId === selection.assetId && position.status === "OPEN");
   const shareUnits = paper.game ? BigInt(held?.shares || "0") : decimalUnits(shares);
   const minimum = decimalUnits(book.data?.minimum || "");
   const effectiveSlippage = paper.game ? String(paper.game.slippageBps) : slippage;
@@ -192,7 +193,10 @@ export function TradingResearchWorkspace({
           <span><strong>Prediction Markets</strong><small>Polymarket markets</small></span><ChevronRight />
         </button>
       </div>
-      <PaperAdminPanel paper={paper} feature={feature} />
+      <PaperAdminPanel paper={paper} feature={feature} onPositionSelect={(assetId) => {
+        setSelected({ assetId, name: "Prediction position", question: "Review the current bids before selling.", initialSide: "SELL" });
+        onFeatureChange("prediction");
+      }} />
       {feature === "copy" ? (
         <GradientPanel className={`bot-card ${styles.panel}`}>
           <h2>Copy sizing</h2>
