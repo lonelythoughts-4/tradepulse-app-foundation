@@ -5,6 +5,7 @@ import { ChevronRight, GradientPanel, StateIcon, money } from "./shared-ui";
 import { useResourcePoller } from "./use-resource-poller";
 import styles from "./trading-research.module.css";
 import { quotePaperBook } from "../../lib/paper-market-execution";
+import { planPaperCopy } from "../../lib/paper-copy-planning";
 
 type Feature = "copy" | "prediction";
 type Market = { id: string; question: string; outcomes: Array<{ name: string; price: number; assetId: string | null }> };
@@ -121,12 +122,21 @@ export function TradingResearchWorkspace({
     () => {},
     "Bots",
   );
-  const values = [balance, portfolio, trade, fixed, cap].map(Number);
-  const relevantValues = mode === "fixed" ? [balance, fixed, cap] : [balance, portfolio, trade, cap];
-  const valid = relevantValues.every((value) => value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0)
-    && (mode === "fixed" || (values[1] > 0 && values[2] <= values[1]));
-  const requested = mode === "fixed" ? values[3] : values[0] * values[2] / values[1];
-  const sized = valid ? Math.min(requested, values[0], values[4]) : 0;
+  const balanceUnits = decimalUnits(balance);
+  const portfolioUnits = mode === "fixed" ? BigInt(1) : decimalUnits(portfolio);
+  const tradeUnits = mode === "fixed" ? BigInt(0) : decimalUnits(trade);
+  const fixedUnits = mode === "fixed" ? decimalUnits(fixed) : BigInt(0);
+  const capUnits = decimalUnits(cap);
+  const valid = balanceUnits !== null && portfolioUnits !== null && portfolioUnits > BigInt(0)
+    && tradeUnits !== null && tradeUnits <= portfolioUnits && fixedUnits !== null && capUnits !== null;
+  const plan = valid ? planPaperCopy({
+    policy: { sizing: mode === "fixed" ? "FIXED" : "PROPORTIONAL", fixedUsd: fixedUnits,
+      maxUsd: capUnits, mode: "AUTO", delayMs: 0, manualWindowMs: 0 },
+    source: { id: "calculator", assetId: "calculator", side: "BUY", usdValue: tradeUnits,
+      portfolioUsd: portfolioUnits, shares: BigInt(0), sourceSharesBefore: BigInt(0), detectedAt: 0 },
+    availableCash: balanceUnits, heldShares: BigInt(0), minimumUsd: BigInt(0), minimumShares: BigInt(0),
+  }) : null;
+  const sized = plan && plan.status === "DELAYED" ? Number(plan.amount) / 1_000_000 : 0;
   const fields = [
     { label: "Available balance (USD)", value: balance, change: setBalance },
     ...(mode === "proportional"
@@ -174,7 +184,9 @@ export function TradingResearchWorkspace({
               </div>
             </label>
           ))}
-          <p role="status">{valid ? `Order size before fees · ${money(sized)}` : "Enter valid amounts to calculate the order size."}</p>
+          <p role="status">{!valid ? "Enter valid amounts to calculate the order size."
+            : plan?.status === "REJECTED_INSUFFICIENT_FUNDS" ? "Order exceeds available cash."
+            : `Order size before fees · ${money(sized)}`}</p>
           <small>No order is placed by this calculator.</small>
         </GradientPanel>
       ) : selected ? (
