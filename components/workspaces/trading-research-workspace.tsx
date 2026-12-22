@@ -4,9 +4,90 @@ import { useState } from "react";
 import { ChevronRight, GradientPanel, StateIcon, money } from "./shared-ui";
 import { useResourcePoller } from "./use-resource-poller";
 import styles from "./trading-research.module.css";
+import { quotePaperBook } from "../../lib/paper-market-execution";
 
 type Feature = "copy" | "prediction";
-type Market = { id: string; question: string; outcomes: Array<{ name: string; price: number }> };
+type Market = { id: string; question: string; outcomes: Array<{ name: string; price: number; assetId: string | null }> };
+type SelectedOutcome = { assetId: string; name: string; question: string };
+type Book = { asset: string; timestamp: string; minimum: string; bids: Array<{ price: string; size: string }>; asks: Array<{ price: string; size: string }> };
+
+function decimalUnits(value: string): bigint | null {
+  if (!/^\d{1,12}(\.\d{1,6})?$/.test(value)) return null;
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole) * BigInt(1_000_000) + BigInt(fraction.padEnd(6, "0"));
+}
+
+function PaperBookPreview({ selection, onBack }: { selection: SelectedOutcome; onBack: () => void }) {
+  const [side, setSide] = useState<"BUY" | "SELL">("BUY");
+  const [amount, setAmount] = useState("25");
+  const [cash, setCash] = useState("100");
+  const [shares, setShares] = useState("0");
+  const [slippage, setSlippage] = useState("100");
+  const [fee, setFee] = useState("");
+  const book = useResourcePoller<Book>(
+    async (_token, signal) => {
+      const response = await fetch(`/api/market-research/book?asset=${selection.assetId}`, { signal, cache: "no-store" });
+      if (!response.ok) throw new Error("Book request failed");
+      const result = await response.json() as Book;
+      if (result.asset !== selection.assetId || !Array.isArray(result.bids) || !Array.isArray(result.asks))
+        throw new Error("Invalid book");
+      return result;
+    },
+    () => {}, 5_000, true, `trading-research:book:${selection.assetId}`, () => {}, "Bots",
+  );
+  const levels = (side === "BUY" ? book.data?.asks : book.data?.bids)?.flatMap((level) => {
+    const price = decimalUnits(level.price);
+    const quantity = decimalUnits(level.size);
+    return price !== null && quantity !== null && price > BigInt(0) && price <= BigInt(1_000_000)
+      ? [{ price, shares: quantity }] : [];
+  }).sort((a, b) => a.price === b.price ? 0 : (a.price < b.price ? -1 : 1) * (side === "BUY" ? 1 : -1)) || [];
+  const requested = decimalUnits(amount);
+  const cashUnits = decimalUnits(cash);
+  const shareUnits = decimalUnits(shares);
+  const minimum = decimalUnits(book.data?.minimum || "");
+  const validBps = (value: string) => /^\d{1,5}$/.test(value) && Number(value) <= 10000;
+  const timestamp = Number(book.data?.timestamp);
+  const fresh = Number.isFinite(timestamp) && timestamp > 0 && Date.now() - timestamp >= 0 && Date.now() - timestamp < 30_000;
+  const quote = fresh && levels[0] && requested !== null && cashUnits !== null && shareUnits !== null
+    && minimum !== null && validBps(slippage) && validBps(fee)
+    ? quotePaperBook({
+        side, levels, requested, availableCash: cashUnits, availableShares: shareUnits,
+        referencePrice: levels[0].price, slippageBps: BigInt(slippage), feeBps: BigInt(fee),
+        gas: BigInt(0), minShares: minimum, scaleToFunds: true,
+      }) : null;
+  const display = (value: bigint) => Number(value) / 1_000_000;
+  return (
+    <GradientPanel className={`bot-card ${styles.panel}`}>
+      <button type="button" className="back-action" onClick={onBack}><StateIcon name="arrow-left" /> Markets</button>
+      <h2>{selection.name} order preview</h2>
+      <p>{selection.question}</p>
+      <div className="initial-compound-options">
+        {(["BUY", "SELL"] as const).map((value) => (
+          <button type="button" key={value} aria-pressed={side === value} className={side === value ? "active" : ""} onClick={() => setSide(value)}>{value}</button>
+        ))}
+      </div>
+      {[
+        { label: side === "BUY" ? "Order budget (USD, before fees)" : "Shares to sell", value: amount, change: setAmount },
+        { label: "Available cash (USD)", value: cash, change: setCash },
+        { label: "Shares held", value: shares, change: setShares },
+        { label: "Maximum slippage (basis points)", value: slippage, change: setSlippage },
+        { label: "Estimated fee (basis points)", value: fee, change: setFee },
+      ].map(({ label, value, change }) => (
+        <label key={label}><span>{label}</span><div className="amount-input">
+          <input inputMode="decimal" value={value} onChange={(event) => change(event.target.value.replace(/[^0-9.]/g, ""))} />
+        </div></label>
+      ))}
+      {!fresh ? <p>Waiting for a current order book.</p> : !levels.length ? <p>{side === "SELL" ? "No bids available." : "No asks available."}</p> : null}
+      {quote && <div role="status">
+        <strong>{quote.status.replace(/_/g, " ")}</strong>
+        <p>{display(quote.shares).toFixed(6)} shares · {money(display(quote.notional))} before fees</p>
+        <p>Estimated fee {money(display(quote.fee))} · Cash change {money(display(quote.cashDelta))}</p>
+        {quote.unfilled > BigInt(0) && <p>Unfilled {side === "BUY" ? money(display(quote.unfilled)) : `${display(quote.unfilled).toFixed(6)} shares`}</p>}
+      </div>}
+      <small>Preview uses the current book and your fee estimate. No order is placed.</small>
+    </GradientPanel>
+  );
+}
 
 export function TradingResearchWorkspace({
   feature,
@@ -24,6 +105,7 @@ export function TradingResearchWorkspace({
   const [fixed, setFixed] = useState("50");
   const [cap, setCap] = useState("100");
   const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<SelectedOutcome | null>(null);
   const markets = useResourcePoller<{ markets: Market[] }>(
     async (_token, signal) => {
       const response = await fetch("/api/market-research/predictions", { signal, cache: "no-store" });
@@ -95,6 +177,8 @@ export function TradingResearchWorkspace({
           <p role="status">{valid ? `Order size before fees · ${money(sized)}` : "Enter valid amounts to calculate the order size."}</p>
           <small>No order is placed by this calculator.</small>
         </GradientPanel>
+      ) : selected ? (
+        <PaperBookPreview key={selected.assetId} selection={selected} onBack={() => setSelected(null)} />
       ) : (
         <GradientPanel className={`bot-card ${styles.panel}`}>
           <h2>Polymarket</h2>
@@ -106,6 +190,11 @@ export function TradingResearchWorkspace({
           {visibleMarkets.map((market) => (
             <div className="product-card" key={market.id}>
               <span><strong>{market.question}</strong><small>{market.outcomes.map((outcome) => `${outcome.name} ${(outcome.price * 100).toFixed(1)}¢`).join(" · ")}</small></span>
+              {market.outcomes.filter((outcome) => outcome.assetId).map((outcome) => (
+                <button type="button" key={outcome.assetId} className="small-action" onClick={() => setSelected({
+                  assetId: outcome.assetId!, name: outcome.name, question: market.question,
+                })}>Preview {outcome.name}</button>
+              ))}
             </div>
           ))}
         </GradientPanel>

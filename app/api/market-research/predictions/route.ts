@@ -15,9 +15,11 @@ export async function GET() {
       if (!row || typeof row.question !== "string" || !row.id) return [];
       let outcomes: unknown = row.outcomes;
       let prices: unknown = row.outcomePrices;
+      let assets: unknown = row.positionIds || row.clobTokenIds;
       try {
         if (typeof outcomes === "string") outcomes = JSON.parse(outcomes);
         if (typeof prices === "string") prices = JSON.parse(prices);
+        if (typeof assets === "string") assets = JSON.parse(assets);
       } catch {
         return [];
       }
@@ -29,8 +31,9 @@ export async function GET() {
           const raw = (prices as unknown[])[index];
           if (raw === null || raw === undefined || raw === "") return [];
           const price = Number(raw);
+          const asset = Array.isArray(assets) ? String(assets[index] || "") : "";
           return typeof name === "string" && Number.isFinite(price) && price >= 0 && price <= 1
-            ? [{ name, price }]
+            ? [{ name, price, assetId: /^\d{1,80}$/.test(asset) ? asset : null }]
             : [];
         }),
       }];
