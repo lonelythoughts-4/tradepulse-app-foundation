@@ -23,7 +23,6 @@ import {
 import type { WorkspaceDashboard } from "./workspace-dashboard";
 import { useResourcePoller } from "./use-resource-poller";
 import { TradingResearchWorkspace } from "./trading-research-workspace";
-import researchStyles from "./trading-research.module.css";
 import { MarketChart, formatMarketPrice, type MarketCandle, type MarketPoint } from "./market-chart";
 import { SyntheticSettlementList, SYNTHETIC_MARKETS } from "./synthetic-workspace";
 import { ChevronRight, GradientPanel, PaymentMark, Plus, ProductPnlSummary, StateIcon, StateSwapIcon, X, Zap, money } from "./shared-ui";
@@ -240,13 +239,14 @@ function CompoundSelectionDialog({
   percent,
   onClose,
 }: {
-  product: "memecoin" | "synthetic" | "arbitrage";
+  product: "memecoin" | "synthetic" | "arbitrage" | "copytrading" | "prediction";
   percent: number;
   onClose: () => void;
 }) {
-  const productLabel = product === "memecoin"
-    ? "Memecoin"
-    : product === "arbitrage" ? "Cross-Venue Arbitrage" : "Synthetic";
+  const productLabel = product === "memecoin" ? "Memecoin"
+    : product === "arbitrage" ? "Cross-Venue Arbitrage"
+      : product === "copytrading" ? "Crypto Copy Trading"
+        : product === "prediction" ? "Polymarket Copy Trading" : "Synthetic";
   const handling = percent === 0
     ? "Release gains"
     : percent === 50
@@ -353,7 +353,7 @@ export function BotsWorkspace({
   const [view, setView] = useState<"fleet" | "create" | "detail" | "flashback" | "research">(
     initialBotId ? "detail" : initialView,
   );
-  const [product, setProduct] = useState<"memecoin" | "synthetic" | "arbitrage">("memecoin");
+  const [product, setProduct] = useState<"memecoin" | "synthetic" | "arbitrage" | "copytrading" | "prediction">("memecoin");
   const [researchFeature, setResearchFeature] = useState<"copy" | "prediction">("copy");
   const [amount, setAmount] = useState("20");
   const [review, setReview] = useState(false);
@@ -388,7 +388,7 @@ export function BotsWorkspace({
   const [compoundFeedback, setCompoundFeedback] = useState<{
     context: "create" | "existing";
     botId?: string;
-    product: "memecoin" | "synthetic" | "arbitrage";
+    product: "memecoin" | "synthetic" | "arbitrage" | "copytrading" | "prediction";
     percent: number;
   } | null>(null);
   const pollingWorkspace = flashbackOnly ? "Flashback" : "Bots";
@@ -1109,8 +1109,10 @@ export function BotsWorkspace({
       return next;
     });
   };
-  const productLabel =
-    product === "memecoin" ? "Memecoin" : product === "synthetic" ? "Synthetic Indices" : "Cross-Venue Arbitrage";
+  const productLabel = product === "memecoin" ? "Memecoin" : product === "synthetic" ? "Synthetic Indices"
+    : product === "arbitrage" ? "Cross-Venue Arbitrage"
+      : product === "copytrading" ? "Crypto Copy Trading" : "Polymarket Copy Trading";
+  const minimumAllocation = product === "copytrading" || product === "prediction" ? 40 : 20;
   const flashbackRemaining = flashback?.state === "sealed" && flashback.expires_at
     ? Math.max(0, Math.ceil((flashback.expires_at * 1000 - (flashbackNow + flashbackClockOffset)) / 1000))
     : 0;
@@ -1393,6 +1395,10 @@ export function BotsWorkspace({
               setArbitrageDisclosureAcknowledged(false);
             }}
           />
+          {!flashbackOnly && <BotProductCard name="Crypto Copy Trading" description="Fund a Crypto Radar strategy"
+            selected={product === "copytrading"} onClick={() => { setProduct("copytrading"); setAmount("40"); setInitialCompoundPercent(0); }} />}
+          {!flashbackOnly && <BotProductCard name="Polymarket Copy Trading" description="Fund a prediction trader strategy"
+            selected={product === "prediction"} onClick={() => { setProduct("prediction"); setAmount("40"); setInitialCompoundPercent(0); }} />}
         </div>
         <div className="amount-input">
           <span>$</span>
@@ -1410,10 +1416,10 @@ export function BotsWorkspace({
           <strong>{money(data.wallet.available)}</strong>
         </div>
         <p className="minimum-hint">
-          Minimum allocation is $20.00. Your allocation cannot exceed your
+          Minimum allocation is ${minimumAllocation.toFixed(2)}. Your allocation cannot exceed your
           available balance.
         </p>
-        <fieldset className="initial-compound-choice">
+        {product !== "copytrading" && product !== "prediction" && <fieldset className="initial-compound-choice">
           <legend>Profit handling</legend>
           <p>Choose where net realized profit goes after high-water-mark fees. You can change this later.</p>
           <div className="initial-compound-options" role="radiogroup" aria-label="Initial profit handling" onKeyDown={handleBotChoiceKeyDown}>
@@ -1435,7 +1441,7 @@ export function BotsWorkspace({
               </button>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
         {compoundFeedback?.context === "create" && (
           <CompoundSelectionDialog
             product={compoundFeedback.product}
@@ -1446,7 +1452,7 @@ export function BotsWorkspace({
         <button
           className="primary-action"
           disabled={
-            Number(amount) < 20 || Number(amount) > data.wallet.available
+            Number(amount) < minimumAllocation || Number(amount) > data.wallet.available
           }
           onClick={() => { setReviewError(""); setSyntheticRiskAcknowledged(false); setMemecoinRiskAcknowledged(false); setReview(true); }}
         >
@@ -1510,7 +1516,7 @@ export function BotsWorkspace({
                     {money(Math.max(0, data.wallet.available - Number(amount)))}
                   </b>
                 </span>
-                <span>COMPOUNDING <b>{initialCompoundPercent}%</b></span>
+                {product !== "copytrading" && product !== "prediction" && <span>COMPOUNDING <b>{initialCompoundPercent}%</b></span>}
                 {product === "memecoin" && <span>AUTO EXECUTION <b>ON AFTER CREATION</b></span>}
                 {product === "memecoin" && <span>TRADING CAPACITY <b>100% OF ALLOCATION, INCLUDING TOP-UPS</b></span>}
                 {product === "memecoin" && <span>TRENCH MODE <b>ON · CORE TOKENS INCLUDED</b></span>}
@@ -1557,7 +1563,10 @@ export function BotsWorkspace({
                   if (created) {
                     setReview(false);
                     setCompoundFeedback(null);
-                    setView("fleet");
+                    if (product === "copytrading" || product === "prediction") {
+                      setResearchFeature(product === "copytrading" ? "copy" : "prediction");
+                      setView("research");
+                    } else setView("fleet");
                   }
                 }}
               >
@@ -2176,16 +2185,6 @@ export function BotsWorkspace({
           </button>
         </div>
       </div>
-      {!flashbackOnly && (
-        <div className={researchStyles.entries}>
-          <button className="product-card" type="button" onClick={() => { setResearchFeature("copy"); setView("research"); }}>
-            <span><strong>Crypto Copy Trading</strong><small>EVM and Solana DEX traders</small></span><ChevronRight />
-          </button>
-          <button className="product-card" type="button" onClick={() => { setResearchFeature("prediction"); setView("research"); }}>
-            <span><strong>Polymarket Copy Trading</strong><small>Prediction trader radar</small></span><ChevronRight />
-          </button>
-        </div>
-      )}
       {displayBots.length ? (
         <div className="fleet-bot-grid">
           {displayBots.map((bot) => {
@@ -2304,9 +2303,15 @@ export function BotsWorkspace({
                 </div>
               </div>
               <div className="fleet-bot-actions">
-                <span className="compound-chip">
-                  {isArbitrage ? `COMPOUND ${bot.compound_percent}%` : isSynthetic ? hasSettledPnl ? `${settledPnl >= 0 ? "ALL SETTLED P&L +" : "ALL SETTLED P&L −"}${money(Math.abs(settledPnl))}` : hasLoadedDashboard ? "NO SETTLED POSITIONS" : "CHECKING SETTLEMENTS" : `COMPOUND ${bot.compound_percent}%`}
-                </span>
+                {(bot.product === "copytrading" || bot.product === "prediction")
+                  ? <span className="compound-chip">FUNDED STRATEGY</span>
+                  : <span className="compound-chip">
+                    {isArbitrage ? `COMPOUND ${bot.compound_percent}%` : isSynthetic ? hasSettledPnl ? `${settledPnl >= 0 ? "ALL SETTLED P&L +" : "ALL SETTLED P&L −"}${money(Math.abs(settledPnl))}` : hasLoadedDashboard ? "NO SETTLED POSITIONS" : "CHECKING SETTLEMENTS" : `COMPOUND ${bot.compound_percent}%`}
+                  </span>}
+                {(bot.product === "copytrading" || bot.product === "prediction") && <button className="small-action" onClick={() => {
+                  setResearchFeature(bot.product === "copytrading" ? "copy" : "prediction");
+                  setView("research");
+                }}>Open Radar <ChevronRight /></button>}
                 <button
                   className="small-action"
                   onClick={() => {
