@@ -128,7 +128,7 @@ function AnimatedValue({ value, format, reduceMotion, label }: { value: number |
     const timer = window.setTimeout(() => setFlash(null), 220);
     return () => window.clearTimeout(timer);
   }, [value]);
-  return <motion.span className={flash === "up" ? styles.valueFlashUp : flash === "down" ? styles.valueFlashDown : undefined}
+  return <motion.span className={`${styles.animatedValue} ${flash === "up" ? styles.valueFlashUp : flash === "down" ? styles.valueFlashDown : ""}`}
     aria-label={label}>{displayValue === null ? "—" : format(displayValue)}</motion.span>;
 }
 

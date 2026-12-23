@@ -264,6 +264,10 @@
   line-height: 1.45;
 }
 
+.animatedValue {
+  font-variant-numeric: tabular-nums;
+}
+
 .valueFlashUp,
 .valueFlashDown {
   border-radius: 3px;
@@ -322,6 +326,7 @@
   padding: 5px 10px;
   border-radius: 9px;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .preferenceGrid {
@@ -962,6 +967,10 @@
 
 @container (max-width: 660px) {
   .allocationStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .runtimeMetrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
