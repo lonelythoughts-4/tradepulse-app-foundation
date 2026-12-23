@@ -20,6 +20,7 @@ export type DeskMessageKey =
   | "admin.environmentChanged"
   | "admin.environmentError"
   | "account.title"
+  | "account.settings"
   | "account.language"
   | "account.languageIntro"
   | "activation.continue"
@@ -56,7 +57,7 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "nav.earn": "Earn", "nav.account": "Account", "nav.protection": "Protection", "nav.liveDesk": "Live Desk",
     "nav.community": "Community", "nav.help": "Help", "nav.admin": "Admin", "nav.more": "More",
     "header.workspace": "WORKSPACE", "header.signedIn": "SIGNED IN AS", "header.controlRoom": "Open control room",
-    "header.notifications": "Open notifications", "account.title": "Account settings",
+    "header.notifications": "Open notifications", "account.title": "Account settings", "account.settings": "Settings",
     "admin.environmentChanged": "Admin workspace switched to {environment}. Other admins and users are unaffected.",
     "admin.environmentError": "Could not switch the admin workspace.",
     "account.language": "Language preference", "account.languageIntro": "Choose the language used across TradeMemo and Telegram.",
@@ -82,7 +83,7 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "nav.earn": "Доход", "nav.account": "Аккаунт", "nav.protection": "Защита", "nav.liveDesk": "Рынок",
     "nav.community": "Сообщество", "nav.help": "Помощь", "nav.admin": "Админ", "nav.more": "Ещё",
     "header.workspace": "РАБОЧЕЕ ПРОСТРАНСТВО", "header.signedIn": "ВЫ ВОШЛИ КАК", "header.controlRoom": "Открыть панель управления",
-    "header.notifications": "Открыть уведомления", "account.title": "Настройки аккаунта",
+    "header.notifications": "Открыть уведомления", "account.title": "Настройки аккаунта", "account.settings": "Настройки",
     "admin.environmentChanged": "Рабочее пространство администратора переключено на {environment}. Это не затрагивает других администраторов и пользователей.",
     "admin.environmentError": "Не удалось переключить рабочее пространство администратора.",
     "account.language": "Язык", "account.languageIntro": "Выберите язык TradeMemo и сообщений в Telegram.",
@@ -107,7 +108,7 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "nav.earn": "कमाई", "nav.account": "खाता", "nav.protection": "सुरक्षा", "nav.liveDesk": "लाइव डेस्क",
     "nav.community": "समुदाय", "nav.help": "मदद", "nav.admin": "एडमिन", "nav.more": "और",
     "header.workspace": "कार्यस्थान", "header.signedIn": "लॉगिन उपयोगकर्ता", "header.controlRoom": "कंट्रोल रूम खोलें",
-    "header.notifications": "सूचनाएँ खोलें", "account.title": "खाता सेटिंग",
+    "header.notifications": "सूचनाएँ खोलें", "account.title": "खाता सेटिंग", "account.settings": "सेटिंग",
     "admin.environmentChanged": "एडमिन कार्यस्थान {environment} पर बदला गया। अन्य एडमिन और उपयोगकर्ता प्रभावित नहीं होंगे।",
     "admin.environmentError": "एडमिन कार्यस्थान नहीं बदला जा सका।",
     "account.language": "भाषा",
@@ -133,7 +134,7 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "nav.earn": "Ganancias", "nav.account": "Cuenta", "nav.protection": "Protección", "nav.liveDesk": "Mercado",
     "nav.community": "Comunidad", "nav.help": "Ayuda", "nav.admin": "Admin", "nav.more": "Más",
     "header.workspace": "ESPACIO DE TRABAJO", "header.signedIn": "SESIÓN DE", "header.controlRoom": "Abrir control",
-    "header.notifications": "Abrir notificaciones", "account.title": "Ajustes de cuenta",
+    "header.notifications": "Abrir notificaciones", "account.title": "Ajustes de cuenta", "account.settings": "Ajustes",
     "admin.environmentChanged": "El espacio de administración cambió a {environment}. No afecta a otros administradores ni usuarios.",
     "admin.environmentError": "No se pudo cambiar el espacio de administración.",
     "account.language": "Idioma", "account.languageIntro": "Elige el idioma de TradeMemo y de los mensajes de Telegram.",
@@ -158,7 +159,7 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "nav.earn": "Guadagni", "nav.account": "Account", "nav.protection": "Protezione", "nav.liveDesk": "Mercato",
     "nav.community": "Community", "nav.help": "Aiuto", "nav.admin": "Admin", "nav.more": "Altro",
     "header.workspace": "AREA DI LAVORO", "header.signedIn": "ACCESSO COME", "header.controlRoom": "Apri controllo",
-    "header.notifications": "Apri notifiche", "account.title": "Impostazioni account",
+    "header.notifications": "Apri notifiche", "account.title": "Impostazioni account", "account.settings": "Impostazioni",
     "admin.environmentChanged": "Area amministratore passata a {environment}. Gli altri amministratori e utenti non sono coinvolti.",
     "admin.environmentError": "Impossibile cambiare l'area amministratore.",
     "account.language": "Lingua", "account.languageIntro": "Scegli la lingua di TradeMemo e dei messaggi Telegram.",
@@ -183,7 +184,7 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "nav.earn": "收益", "nav.account": "账户", "nav.protection": "保障", "nav.liveDesk": "行情",
     "nav.community": "社区", "nav.help": "帮助", "nav.admin": "管理", "nav.more": "更多",
     "header.workspace": "工作区", "header.signedIn": "当前账户", "header.controlRoom": "打开控制室",
-    "header.notifications": "打开通知", "account.title": "账户设置",
+    "header.notifications": "打开通知", "account.title": "账户设置", "account.settings": "设置",
     "admin.environmentChanged": "管理员工作区已切换至 {environment}。其他管理员和普通用户不受影响。",
     "admin.environmentError": "无法切换管理员工作区。",
     "account.language": "语言",
@@ -209,7 +210,7 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "nav.earn": "収益", "nav.account": "アカウント", "nav.protection": "保護", "nav.liveDesk": "マーケット",
     "nav.community": "コミュニティ", "nav.help": "ヘルプ", "nav.admin": "管理", "nav.more": "その他",
     "header.workspace": "ワークスペース", "header.signedIn": "ログイン中", "header.controlRoom": "管理画面を開く",
-    "header.notifications": "通知を開く", "account.title": "アカウント設定",
+    "header.notifications": "通知を開く", "account.title": "アカウント設定", "account.settings": "設定",
     "admin.environmentChanged": "管理者ワークスペースを {environment} に切り替えました。他の管理者やユーザーには影響しません。",
     "admin.environmentError": "管理者ワークスペースを切り替えられませんでした。",
     "account.language": "言語",
@@ -236,7 +237,7 @@ const catalog: Record<LanguageCode, Record<DeskMessageKey, string>> = {
     "nav.earn": "Câștiguri", "nav.account": "Cont", "nav.protection": "Protecție", "nav.liveDesk": "Piață",
     "nav.community": "Comunitate", "nav.help": "Ajutor", "nav.admin": "Admin", "nav.more": "Mai mult",
     "header.workspace": "SPAȚIU DE LUCRU", "header.signedIn": "CONECTAT CA", "header.controlRoom": "Deschide panoul",
-    "header.notifications": "Deschide notificările", "account.title": "Setările contului",
+    "header.notifications": "Deschide notificările", "account.title": "Setările contului", "account.settings": "Setări",
     "admin.environmentChanged": "Spațiul administratorului a fost schimbat la {environment}. Ceilalți administratori și utilizatorii nu sunt afectați.",
     "admin.environmentError": "Spațiul administratorului nu a putut fi schimbat.",
     "account.language": "Limbă", "account.languageIntro": "Alege limba pentru TradeMemo și mesajele Telegram.",

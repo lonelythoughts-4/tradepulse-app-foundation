@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AccessibleDialog } from "../accessible-dialog";
 import { DeskApiError } from "../../lib/desk-api";
+import { paperEventLabel } from "../../lib/paper-event-label";
 import { GradientPanel, money } from "./shared-ui";
 import { useResourcePoller } from "./use-resource-poller";
 import styles from "./trading-research.module.css";
@@ -154,8 +155,8 @@ export function usePaperAdmin(request: PaperRequest, environment?: "mainnet" | "
       requestIds.current.delete(key);
       const liquidation = Array.isArray(result.liquidations) ? result.liquidations[0] : null;
       const resultMessage = liquidation
-        ? `${result.eventName} · VWAP ${liquidation.exitVwap ? display(String(liquidation.exitVwap)) : "—"} · ${liquidation.slippageBps ?? 0} bps · PnL ${display(String(liquidation.realizedPnl || "0"))}`
-        : result.state ? String(result.state).replace(/_/g, " ") : "Saved";
+        ? `${paperEventLabel(result.eventName, "Target unlocked")} · VWAP ${liquidation.exitVwap ? display(String(liquidation.exitVwap)) : "—"} · ${liquidation.slippageBps ?? 0} bps · PnL ${display(String(liquidation.realizedPnl || "0"))}`
+        : result.state ? paperEventLabel(result.state, "Saved") : "Saved";
       setMessages((value) => ({ ...value, [key]: resultMessage }));
       if (result.gameId) setGameId(result.gameId);
       void snapshot.refresh();

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useSpring } from "motion/react";
 import { AccessibleDialog } from "../accessible-dialog";
+import { paperEventLabel } from "../../lib/paper-event-label";
 import { type PaperRequest } from "./paper-admin-panel";
 import { money } from "./shared-ui";
 import { useResourcePoller } from "./use-resource-poller";
@@ -282,7 +283,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       const detail = exit
         ? ` · VWAP ${exit.exitVwap ? fmt(String(exit.exitVwap)) : "—"} · ${Number(exit.slippageBps || 0)} bps · PnL ${fmt(String(exit.realizedPnl || "0"))}`
         : "";
-      setFeedback((value) => ({ ...value, [key]: `${String(result.eventName || "Target unlocked")}${detail}` }));
+      setFeedback((value) => ({ ...value, [key]: `${paperEventLabel(result.eventName, "Target unlocked")}${detail}` }));
     } else if ((await post("/targets/lock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`)).ok) {
       setFeedback((value) => ({ ...value, [key]: "Target active" }));
     }
@@ -590,7 +591,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
             {selected.targetEvents.slice(0, 12).map((event) => <motion.article key={event.id} layout={!reduceMotion} {...itemMotion}>
-              <div><strong>{event.kind} · {event.chain}</strong><span>{event.traderRank ? `#${event.traderRank} · ` : ""}{shorten(event.wallet)}</span><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
+              <div><strong>{paperEventLabel(event.kind, "Target updated")} · {event.chain}</strong><span>{event.traderRank ? `#${event.traderRank} · ` : ""}{shorten(event.wallet)}</span><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
           </AnimatePresence>

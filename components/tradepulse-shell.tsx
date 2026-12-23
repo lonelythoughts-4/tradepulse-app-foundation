@@ -326,9 +326,7 @@ const navItems = [
   { label: "Flashback", icon: "desk" },
   { label: "Synthetic", icon: "desk" },
   { label: "Wallet", icon: "wallet" },
-  { label: "Earn", icon: "earn" },
   { label: "Account", icon: "account" },
-  { label: "Protection", icon: "account" },
 ] as const;
 
 const navMessageKeys: Record<string, DeskMessageKey> = {
@@ -683,8 +681,6 @@ const mobilePrimaryNavItems: { label: string; icon: NavIconName }[] = [
   { label: "Wallet", icon: "wallet" },
 ];
 const mobileSecondaryNavItems: { label: string; icon: NavIconName }[] = [
-  { label: "Protection", icon: "account" },
-  { label: "Earn", icon: "earn" },
   { label: "Account", icon: "account" },
   { label: "Live Desk", icon: "desk" },
   { label: "Community", icon: "community" },
@@ -5825,6 +5821,7 @@ function MarketChart({
   );
 }
 function LiveEarnScreen({ data, hasLoadedData }: { data: LiveDashboard; hasLoadedData: boolean }) {
+  const language = useDeskLanguage();
   const [copyFeedback, setCopyFeedback] = useState<"copied" | "failed" | null>(null);
   const [copyPending, setCopyPending] = useState(false);
   const copyPendingRef = useRef(false);
@@ -5872,10 +5869,10 @@ function LiveEarnScreen({ data, hasLoadedData }: { data: LiveDashboard; hasLoade
   };
   return (
     <DeskLocalized>
-    <div className="account-screen">
+    <section className="earn-screen">
       <div className="screen-title">
         <div>
-          <h2>Referrals</h2>
+          <h2>{translateDesk(language, "nav.earn")}</h2>
         </div>
         <button
           className="share-action"
@@ -5961,7 +5958,7 @@ function LiveEarnScreen({ data, hasLoadedData }: { data: LiveDashboard; hasLoade
           </div>
         ))}
       </GradientPanel>
-    </div>
+    </section>
     </DeskLocalized>
   );
 }
@@ -7074,7 +7071,7 @@ function LiveTradePulse() {
       }
       const next = deskTabFromHash();
       if (next) {
-        setTab(next);
+        setTab(next === "Earn" ? "Account" : next);
         const params = new URLSearchParams(window.location.search);
         if (params.has("tm_tab")) {
           params.delete("tm_tab");
@@ -8264,7 +8261,9 @@ function LiveTradePulse() {
     alerts: data.alerts.length,
     ledger: data.ledger,
   };
-  const chromeActive = tab === "Desk" ? "Live Desk" : tab;
+  const chromeActive = tab === "Desk"
+    ? "Live Desk"
+    : tab === "Earn" || tab === "Protection" ? "Account" : tab;
   const selectChromeTab = (value: string) => {
     if (value === "Live Desk") {
       if (!liveDeskEnabled) {
@@ -8275,6 +8274,10 @@ function LiveTradePulse() {
     }
     if (value === "Community") {
       window.open(data.community_url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (value === "Earn") {
+      setTab("Account");
       return;
     }
     if (value === "Admin" && !data.user.is_admin) return;
@@ -8671,7 +8674,6 @@ function LiveTradePulse() {
               onNotice={setScopedNotice}
             />
           )}
-          {tab === "Earn" && <LiveEarnScreen data={data} hasLoadedData={dashboardDataReady} />}
           {tab === "Help" && (
             <HelpWorkspace
               data={data}
@@ -8681,7 +8683,7 @@ function LiveTradePulse() {
               onRecoveryCasesChange={(recovery_cases) => updateDashboard((current) => current && current.user.id === data.user.id && current.environment === data.environment ? { ...current, recovery_cases } : current)}
             />
           )}
-          {tab === "Account" && (
+          {(tab === "Account" || tab === "Earn") && (
             <AccountWorkspace
               data={data}
               hasLoadedData={dashboardDetailsReady}
@@ -8693,6 +8695,7 @@ function LiveTradePulse() {
               openNotificationsRequest={openNotificationsRequest}
               onNotificationsRequestHandled={() => setOpenNotificationsRequest(false)}
               onOpenHelp={() => setTab("Help")}
+              onOpenProtection={() => setTab("Protection")}
               onLanguageChange={changeLanguage}
               onNotificationsChange={(notifications) => updateDashboard((current) => current && current.user.id === data.user.id && current.environment === data.environment ? { ...current, notifications } : current)}
               onWhitelistChange={(whitelist) => updateDashboard((current) => current && current.user.id === data.user.id && current.environment === data.environment ? { ...current, whitelist } : current)}
@@ -8704,7 +8707,9 @@ function LiveTradePulse() {
                 telegramHandoffSessionRef.current = false;
                 updateDashboard(null);
               }}
-            />
+            >
+              <LiveEarnScreen data={data} hasLoadedData={dashboardDataReady} />
+            </AccountWorkspace>
           )}
           {tab === "Synthetic" && (
             <SyntheticWorkspace
@@ -8720,7 +8725,14 @@ function LiveTradePulse() {
               store={deskStore}
             />
           )}
-          {tab === "Protection" && <ProtectionWorkspace data={data} hasLoadedData={dashboardDataReady} />}
+          {tab === "Protection" && (
+            <div className="account-subpage">
+              <button type="button" className="back-action" onClick={() => setTab("Account")}>
+                <StateIcon name="arrow-left" /> {translateDesk(uiLanguage, "nav.account")}
+              </button>
+              <ProtectionWorkspace data={data} hasLoadedData={dashboardDataReady} />
+            </div>
+          )}
           {tab === "Admin" && admin && (
             <>
               {admin.stale && <p role="status">Showing the last verified operations data while the next refresh is checked.</p>}

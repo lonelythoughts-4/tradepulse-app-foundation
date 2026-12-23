@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibleDialog } from "../accessible-dialog";
 import { logDeskFailure } from "../../lib/desk-api";
 import { translateDesk, translateDeskPhrase, type LanguageCode } from "../../lib/desk-i18n";
@@ -62,6 +62,8 @@ export function AccountWorkspace({
   openNotificationsRequest = false,
   onNotificationsRequestHandled,
   onOpenHelp,
+  onOpenProtection,
+  children,
   onLanguageChange,
   onNotificationsChange,
   onWhitelistChange,
@@ -80,6 +82,8 @@ export function AccountWorkspace({
   openNotificationsRequest?: boolean;
   onNotificationsRequestHandled?: () => void;
   onOpenHelp?: () => void;
+  onOpenProtection?: () => void;
+  children?: ReactNode;
   onLanguageChange: (language: LanguageCode) => Promise<void>;
   onNotificationsChange?: (notifications: Record<string, boolean>) => void;
   onWhitelistChange?: (routes: AccountDashboard["whitelist"]) => void;
@@ -88,6 +92,7 @@ export function AccountWorkspace({
   onLogout: () => Promise<void>;
   isAdmin?: boolean;
 }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [modal, setModal] = useState<
     "" | "code" | "recovery" | "language" | "notifications" | "whitelist" | "reset" | "logout"
   >("");
@@ -163,6 +168,7 @@ export function AccountWorkspace({
   }, [isAdmin]);
   useEffect(() => {
     if (!openNotificationsRequest || !hasLoadedData) return;
+    setSettingsOpen(true);
     setModal("notifications");
     onNotificationsRequestHandled?.();
   }, [hasLoadedData, openNotificationsRequest, onNotificationsRequestHandled]);
@@ -247,27 +253,29 @@ export function AccountWorkspace({
   };
   return (
     <DeskLocalized>
-    <div className="account-screen">
+    <>
+    <div className={`account-screen ${settingsOpen ? "account-settings-screen" : "account-overview-screen"}`}>
       <div className="screen-title">
         <div>
-          <h2>{translateDesk(language, "account.title")}</h2>
+          {settingsOpen && (
+            <button type="button" className="back-action account-settings-back" onClick={() => setSettingsOpen(false)}>
+              <StateIcon name="arrow-left" /> {translateDesk(language, "nav.account")}
+            </button>
+          )}
+          <h2>{translateDesk(language, settingsOpen ? "account.settings" : "nav.account")}</h2>
         </div>
-        <div className="security-chip">
-          <StateIcon name="lock" /> {hasLoadedData ? securityCodeSet ? "CODE SET" : "SET CODE" : "SECURITY"}
-        </div>
+        {settingsOpen && <div className="security-chip"><StateIcon name="lock" /> {hasLoadedData ? securityCodeSet ? "CODE SET" : "SET CODE" : "SECURITY"}</div>}
       </div>
+      {!settingsOpen && (
+        <>
       <GradientPanel className="profile-card">
-        <button className="profile-avatar-button" type="button" onClick={onAvatarClick} aria-label="Review desk identity">
+        <div className="profile-avatar-display" aria-hidden="true">
           <PulseAvatar id={avatarId} initials={initials} />
-        </button>
+        </div>
         <div>
           <strong>{data.user.first_name || "Telegram user"}</strong>
           <small>{data.user.username ? `@${data.user.username} · ${data.user.tier}` : data.user.tier}</small>
         </div>
-        <button className="profile-code-status" type="button" disabled={!hasLoadedData} onClick={() => setModal("code")}>
-          {hasLoadedData ? securityCodeSet ? "Security code set" : "Set security code" : "Security code"}
-          <ChevronRight />
-        </button>
       </GradientPanel>
       {isAdmin && (
         <GradientPanel className={`account-checkin-card daily-checkin-card${dailyCheckin?.claimed ? " is-claimed" : ""}`}>
@@ -366,6 +374,28 @@ export function AccountWorkspace({
           </div>
         </GradientPanel>
       )}
+      {children}
+      <div className="account-hub-actions" role="group" aria-label={translateDesk(language, "nav.account")}>
+        <button type="button" className="account-action" onClick={onOpenProtection}>
+          <span><ShieldCheck /></span>
+          <div>
+            <strong>{translateDesk(language, "nav.protection")}</strong>
+            <small>Review strategy protection</small>
+          </div>
+          <ChevronRight />
+        </button>
+        <button type="button" className="account-action" onClick={() => setSettingsOpen(true)}>
+          <span><Settings /></span>
+          <div>
+            <strong>{translateDesk(language, "account.settings")}</strong>
+            <small>Manage identity, security, and preferences</small>
+          </div>
+          <ChevronRight />
+        </button>
+      </div>
+        </>
+      )}
+      {settingsOpen && (
       <div className="account-actions">
         <button className="account-action" onClick={onIdentityUtility || onAvatarClick}>
           <span><PulseAvatar id={avatarId} initials={initials} /></span>
@@ -472,6 +502,8 @@ export function AccountWorkspace({
           <ChevronRight />
         </button>
       </div>
+      )}
+    </div>
       {modal && (
         <AccessibleDialog
           className="account-modal"
@@ -845,7 +877,7 @@ export function AccountWorkspace({
             )}
         </AccessibleDialog>
       )}
-    </div>
+    </>
     </DeskLocalized>
   );
 }
