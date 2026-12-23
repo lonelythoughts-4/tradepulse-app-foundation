@@ -48,6 +48,7 @@ export function CrosshairsDashboard({ request, environment }: { request: PaperRe
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
+  const [receiptCopyStatus, setReceiptCopyStatus] = useState("");
   const setData = snapshot.setData;
   useEffect(() => {
     const controller = new AbortController();
@@ -150,16 +151,21 @@ export function CrosshairsDashboard({ request, environment }: { request: PaperRe
       </article>;
     })}
     <h3>Open positions</h3>
-    {open.map((position) => <p key={position.id}>{position.assetId} · Cost {fmt(position.cost)} · Mark {position.markValue == null ? "—" : fmt(position.markValue)}</p>)}
+    {open.map((position) => <p key={position.id}>{position.assetId.includes(":") ? "DEX position" : "Prediction position"}
+      · Cost {fmt(position.cost)} · Mark {position.markValue == null ? "—" : fmt(position.markValue)}</p>)}
     <h3>Automatic execution feed</h3>
     {selected.events.filter((event) => event.kind === "FILL").slice(0, 20).map((event) => <p key={event.id}>
       {new Date(event.createdAt).toLocaleTimeString()} · {String(event.receipt.side || "TRADE")} · {fmt(event.cashDelta)}
-      <button type="button" className="small-action" onClick={() => setReceipt(event.receipt)}>View receipt</button>
+      <button type="button" className="small-action" onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</button>
     </p>)}
     {selected.targetEvents.map((event) => <p key={event.id}>{new Date(event.createdAt).toLocaleTimeString()} · {event.kind} · {event.chain}
-      <button type="button" className="small-action" onClick={() => setReceipt(event.receipt)}>View receipt</button></p>)}
+      <button type="button" className="small-action" onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</button></p>)}
     {receipt && <AccessibleDialog label="Execution receipt" onClose={() => setReceipt(null)}>
-      <h2>Execution receipt</h2><pre>{JSON.stringify(receipt, null, 2)}</pre>
+      <h2>Execution receipt</h2>
+      {typeof receipt.asset_id === "string" && <p><button type="button" className="small-action" onClick={() => {
+        void navigator.clipboard.writeText(String(receipt.asset_id)).then(() => setReceiptCopyStatus("Copied"), () => setReceiptCopyStatus("Copy failed"));
+      }}>Copy asset ID</button> <small role="status">{receiptCopyStatus}</small></p>}
+      <pre>{JSON.stringify(receipt, null, 2)}</pre>
     </AccessibleDialog>}
   </div>;
 }
