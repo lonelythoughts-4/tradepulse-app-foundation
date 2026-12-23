@@ -94,7 +94,7 @@ export function AccountWorkspace({
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [modal, setModal] = useState<
-    "" | "code" | "recovery" | "language" | "notifications" | "whitelist" | "reset" | "logout"
+    "" | "reward" | "code" | "recovery" | "language" | "notifications" | "whitelist" | "reset" | "logout"
   >("");
   const [code, setCode] = useState("");
   const [currentCode, setCurrentCode] = useState("");
@@ -118,7 +118,7 @@ export function AccountWorkspace({
   const [modalFeedback, setModalFeedback] = useState<{ message: string; error: boolean } | null>(null);
   const [dailyCheckin, setDailyCheckin] = useState<DailyCheckinState | null>(null);
   const [dailyCheckinPending, setDailyCheckinPending] = useState(false);
-  const [dailyCheckinFeedback, setDailyCheckinFeedback] = useState("");
+  const [rewardNotice, setRewardNotice] = useState<DailyCheckinState["claim"]>(null);
   const modalPending = accountPending;
   useEffect(() => {
     setModalFeedback(null);
@@ -153,9 +153,6 @@ export function AccountWorkspace({
     async (_token, signal) => await request("/v1/admin/checkin", { signal, cache: "no-store" }, "mainnet") as DailyCheckinState,
     (next) => {
       setDailyCheckin(next);
-      if (next.claim?.cash_credited) {
-        setDailyCheckinFeedback(`Added ${money(next.claim.cash_usd)} in trading credit.`);
-      }
     },
     5_000,
     isAdmin,
@@ -320,7 +317,7 @@ export function AccountWorkspace({
               onClick={() => {
                 if (!dailyCheckin || dailyCheckinPending || dailyCheckin.claimed) return;
                 setDailyCheckinPending(true);
-                setDailyCheckinFeedback("");
+                setRewardNotice(null);
                 request("/v1/admin/checkin", { method: "POST", body: "{}" }, "mainnet")
                   .then((value) => {
                     const next = value as { claim?: DailyCheckinState["claim"]; already_claimed?: boolean };
@@ -334,40 +331,18 @@ export function AccountWorkspace({
                       };
                       setDailyCheckin(updated);
                       dailyCheckinResource.setData(updated);
-                      setDailyCheckinFeedback(claim.cash_credited
-                        ? `Added ${money(claim.cash_usd)} to today's trading credit.`
-                        : `${money(claim.cash_usd)} is held until your first deposit.`);
+                      setRewardNotice(claim);
+                      setModal("reward");
                     }
-                    if (next.already_claimed) setDailyCheckinFeedback("Today’s reward has already been claimed.");
+                    if (next.already_claimed) void dailyCheckinResource.refresh();
                   })
-                  .catch(() => setDailyCheckinFeedback(""))
+                  .catch(() => undefined)
                   .finally(() => setDailyCheckinPending(false));
               }}
             >
               {dailyCheckinPending ? "Revealing..." : dailyCheckin?.claimed ? "Claimed today" : "Reveal reward"}
             </button>
           </div>
-          {dailyCheckin?.claimed && dailyCheckin.claim && (
-            <div className="daily-checkin-result" role="status" aria-live="polite">
-              <img src="/icons/check-in-trophy.svg" alt="" width="48" height="48" />
-              <div>
-                <strong>{dailyCheckin.claim.cash_credited ? "Reward added" : "Reward held"}</strong>
-                <p>{dailyCheckinFeedback || (dailyCheckin.claim.cash_credited
-                  ? `Added ${money(dailyCheckin.claim.cash_usd)} to today's trading credit.`
-                  : `${money(dailyCheckin.claim.cash_usd)} is held until your first deposit.`)}</p>
-                {dailyCheckin.claim.boost_product && dailyCheckin.claim.boost_status === "applied" && (
-                  <span className="daily-checkin-boost">
-                    {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} · +{dailyCheckin.claim.boost_percent}% today
-                  </span>
-                )}
-                {dailyCheckin.claim.boost_product && dailyCheckin.claim.boost_status === "pending" && !dailyCheckin.claim.target_bot_id && (
-                  <span className="daily-checkin-boost">
-                    Fund {dailyCheckin.claim.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} before midnight UTC to apply today's boost.
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
           <div className="daily-checkin-note" aria-label="Reward rules">
             <span>Trading credit only</span>
             <span>Expires at midnight UTC</span>
@@ -507,15 +482,15 @@ export function AccountWorkspace({
       {modal && (
         <AccessibleDialog
           className="account-modal"
-          label={{ code: securityCodeSet ? "Change security code" : "Set security code", recovery: "Recover security code", language: "Language preference", notifications: "Notification preferences", whitelist: "Withdrawal whitelist", reset: "Reset desk preferences", logout: "Log out" }[modal]}
-          onClose={() => setModal("")}
+          label={{ reward: "Daily reward", code: securityCodeSet ? "Change security code" : "Set security code", recovery: "Recover security code", language: "Language preference", notifications: "Notification preferences", whitelist: "Withdrawal whitelist", reset: "Reset desk preferences", logout: "Log out" }[modal]}
+          onClose={() => { setModal(""); setRewardNotice(null); }}
           dismissible={!modalPending}
         >
             <button
               className="modal-close"
               aria-label="Close"
               disabled={modalPending}
-              onClick={() => setModal("")}
+              onClick={() => { setModal(""); setRewardNotice(null); }}
             >
               <X />
             </button>
@@ -523,6 +498,30 @@ export function AccountWorkspace({
               <p className={modalFeedback.error ? "security-feedback" : undefined} role={modalFeedback.error ? "alert" : "status"}>
                 {modalFeedback.message}
               </p>
+            )}
+            {modal === "reward" && rewardNotice && (
+              <>
+                <div className="daily-checkin-result daily-checkin-modal-result" role="status" aria-live="polite">
+                  <img src="/icons/check-in-trophy.svg" alt="" width="48" height="48" />
+                  <div>
+                    <strong>{rewardNotice.cash_credited ? "Reward added" : "Reward held"}</strong>
+                    <p>{rewardNotice.cash_credited
+                      ? `Added ${money(rewardNotice.cash_usd)} in trading credit.`
+                      : `${money(rewardNotice.cash_usd)} is held until your first deposit.`}</p>
+                    {rewardNotice.boost_product && rewardNotice.boost_status === "applied" && (
+                      <span className="daily-checkin-boost">
+                        {rewardNotice.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} · +{rewardNotice.boost_percent}% today
+                      </span>
+                    )}
+                    {rewardNotice.boost_product && rewardNotice.boost_status === "pending" && !rewardNotice.target_bot_id && (
+                      <span className="daily-checkin-boost">
+                        Fund {rewardNotice.boost_product === "memecoin" ? "Memecoin Auto" : "Synthetic"} before midnight UTC to apply today's boost.
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button className="primary-action" type="button" onClick={() => { setModal(""); setRewardNotice(null); }}>Done</button>
+              </>
             )}
             {modal === "code" && (
               <>

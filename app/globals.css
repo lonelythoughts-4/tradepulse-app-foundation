@@ -988,6 +988,8 @@ html,body{overflow-x:clip}
 .account-subpage>.back-action{align-self:flex-start;min-height:36px;padding:8px 0}
 .account-subpage .protection-workspace{width:100%}
 @media(max-width:520px){.account-hub-actions .account-action{padding:13px 12px}.account-settings-screen>.account-actions{width:100%}.earn-screen{gap:12px}.earn-screen .earn-grid{grid-template-columns:minmax(0,1fr)}.account-overview-screen .screen-title{align-items:flex-start}}
+@media(min-width:861px){.sidebar{scrollbar-width:none}.sidebar::-webkit-scrollbar{width:0;height:0}}
+.account-modal .daily-checkin-modal-result{margin:4px 0 18px;padding:0;border:0;animation:none}.account-modal .daily-checkin-modal-result>img{animation:none}
 
 /* Support threads use the product's existing panels and stay readable on a
    phone without shrinking the composer to a postcard-sized field. */
