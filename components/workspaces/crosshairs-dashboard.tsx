@@ -314,20 +314,23 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         <div><span>Available</span><strong>{fmt(selected.cash)}</strong></div>
       </div>
       <p className={styles.allocationNote}>Position sizing and capital splits are managed automatically across locked targets.</p>
-      <div className={styles.paceControls}>
-        <span className={styles.paceBadge}>Daily Pace: {selected.dailyPace?.executions24h ?? 0} / 8 Trades</span>
-        <motion.button type="button" className={styles.preferenceToggle}
-          aria-pressed={selected.marketPreferences?.autoActivePace ?? true} disabled={pending["preference:autoActivePace"]}
-          whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-          transition={{ duration: 0.18 }} onClick={() => void setPreference("autoActivePace", !(selected.marketPreferences?.autoActivePace ?? true))}>
-          Auto-Active Pace {selected.marketPreferences?.autoActivePace ?? true ? "On" : "Off"}
-        </motion.button>
-        {domain === "polymarket" && <motion.button type="button" className={styles.preferenceToggle}
-          aria-pressed={selected.marketPreferences?.closingSoon ?? true} disabled={pending["preference:closingSoon"]}
-          whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-          transition={{ duration: 0.18 }} onClick={() => void setPreference("closingSoon", !(selected.marketPreferences?.closingSoon ?? true))}>
-          Closing Soon (&lt; 48h) {selected.marketPreferences?.closingSoon ?? true ? "On" : "Off"}
-        </motion.button>}
+      <div className={styles.paceSection}>
+        <span className={styles.paceHeading}>Execution pace</span>
+        <div className={styles.paceControls}>
+          <span className={styles.paceBadge}>Daily Pace: {selected.dailyPace?.executions24h ?? 0} / 8 Trades</span>
+          <motion.button type="button" className={styles.preferenceToggle}
+            aria-pressed={selected.marketPreferences?.autoActivePace ?? true} disabled={pending["preference:autoActivePace"]}
+            whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+            transition={{ duration: 0.18 }} onClick={() => void setPreference("autoActivePace", !(selected.marketPreferences?.autoActivePace ?? true))}>
+            Auto-Active Pace {selected.marketPreferences?.autoActivePace ?? true ? "On" : "Off"}
+          </motion.button>
+          {domain === "polymarket" && <motion.button type="button" className={styles.preferenceToggle}
+            aria-pressed={selected.marketPreferences?.closingSoon ?? true} disabled={pending["preference:closingSoon"]}
+            whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+            transition={{ duration: 0.18 }} onClick={() => void setPreference("closingSoon", !(selected.marketPreferences?.closingSoon ?? true))}>
+            Closing Soon (&lt; 48h) {selected.marketPreferences?.closingSoon ?? true ? "On" : "Off"}
+          </motion.button>}
+        </div>
       </div>
     </section>
     <section className={styles.radarZone}>
@@ -338,22 +341,28 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           <span className={styles.countBadge}>{profiles.length} traders</span>
         </header>
         <div className={styles.radarToolbar}>
-          <label><span>Search</span><input value={radarSearch} onChange={(event) => setRadarSearch(event.target.value)} placeholder="Address, rank, or specialty" /></label>
-          {domain === "crypto" ? <div className={styles.filterPills} role="group" aria-label="Chain filter">
-            {["ALL", "SOLANA", "BASE", "ETHEREUM", "POLYGON"].map((chain) => <button key={chain} type="button" aria-pressed={chainFilter === chain} onClick={() => setChainFilter(chain)}>{chain}</button>)}
-          </div> : <div className={styles.filterPills} role="group" aria-label="Specialty filter">
-            {["ALL", ...categories].map((category) => <button key={category} type="button" aria-pressed={specialtyFilter === category} onClick={() => setSpecialtyFilter(category)}>{category}</button>)}
-          </div>}
-          <label><span>Sort</span><select value={sortMode} onChange={(event) => setSortMode(event.target.value as "active" | "pnl" | "win" | "rank")}>
+          <label className={styles.radarField}><span>Search traders</span><input value={radarSearch} onChange={(event) => setRadarSearch(event.target.value)} placeholder="Address, rank, or specialty" /></label>
+          <label className={styles.radarField}><span>Sort by</span><select value={sortMode} onChange={(event) => setSortMode(event.target.value as "active" | "pnl" | "win" | "rank")}>
             {domain === "crypto" && <option value="active">Active Now (24h Trades)</option>}
             <option value="pnl">30D PnL</option><option value="win">Win Rate</option><option value="rank">Rank</option>
           </select></label>
+          <div className={styles.filterGroup}>
+            <span className={styles.radarGroupLabel}>{domain === "crypto" ? "Filter by chain" : "Filter by specialty"}</span>
+            {domain === "crypto" ? <div className={styles.filterPills} role="group" aria-label="Chain filter">
+              {["ALL", "SOLANA", "BASE", "ETHEREUM", "POLYGON"].map((chain) => <button key={chain} type="button" aria-pressed={chainFilter === chain} onClick={() => setChainFilter(chain)}>{chain}</button>)}
+            </div> : <div className={styles.filterPills} role="group" aria-label="Specialty filter">
+              {["ALL", ...categories].map((category) => <button key={category} type="button" aria-pressed={specialtyFilter === category} onClick={() => setSpecialtyFilter(category)}>{category}</button>)}
+            </div>}
+          </div>
           <form className={styles.customWallet} onSubmit={(event) => { event.preventDefault(); void trackCustom(); }}>
-            <label><span>Chain</span><select value={customChain} onChange={(event) => setCustomChain(event.target.value)}>
-              {(domain === "crypto" ? ["SOLANA", "BASE", "ETHEREUM", "POLYGON"] : ["POLYMARKET"]).map((chain) => <option key={chain}>{chain}</option>)}
-            </select></label>
-            <label><span>Public wallet address</span><input value={customWallet} onChange={(event) => setCustomWallet(event.target.value)} placeholder="Paste wallet address" /></label>
-            <button type="submit" disabled={!customWallet.trim() || Boolean(pending[`custom:${customChain}:${customWallet.trim().toLowerCase()}`])}>+ Track Custom Address</button>
+            <strong className={styles.customWalletHeading}>Track a custom wallet</strong>
+            <div className={styles.customWalletFields}>
+              <label><span>Chain</span><select value={customChain} onChange={(event) => setCustomChain(event.target.value)}>
+                {(domain === "crypto" ? ["SOLANA", "BASE", "ETHEREUM", "POLYGON"] : ["POLYMARKET"]).map((chain) => <option key={chain}>{chain}</option>)}
+              </select></label>
+              <label><span>Public wallet address</span><input value={customWallet} onChange={(event) => setCustomWallet(event.target.value)} placeholder="Paste wallet address" /></label>
+              <button type="submit" disabled={!customWallet.trim() || Boolean(pending[`custom:${customChain}:${customWallet.trim().toLowerCase()}`])}>Track address</button>
+            </div>
             {actionErrors[`custom:${customChain}:${customWallet.trim().toLowerCase()}`] && <small className={styles.actionError} role="alert">{actionErrors[`custom:${customChain}:${customWallet.trim().toLowerCase()}`]}</small>}
           </form>
         </div>
@@ -417,12 +426,12 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             </AnimatePresence>
             {activeTargets.length === 0 && <p className={styles.emptyTargets}>Lock a trader to start allocating your bankroll.</p>}
           </div>
-          <section className={styles.openPositions} aria-label="Active positions and predictions">
-            <header className={styles.zoneHeader}><div><h2>Active Positions &amp; Predictions</h2><p>Live marks, exit values, and unrealized PnL</p></div><span className={styles.countBadge}>{openPositions.length}</span></header>
-            <div className={styles.positionList}><AnimatePresence initial={false} mode="popLayout">
-              {openPositions.map((position) => <motion.div key={position.id} layout={!reduceMotion} {...itemMotion}>{positionCard(position)}</motion.div>)}
-            </AnimatePresence>{openPositions.length === 0 && <p className={styles.emptyTargets}>No open positions.</p>}</div>
-          </section>
+        </section>
+        <section className={styles.openPositions} aria-label="Active positions and predictions">
+          <header className={styles.zoneHeader}><div><h2>Active Positions &amp; Predictions</h2><p>Live marks, exit values, and unrealized PnL</p></div><span className={styles.countBadge}>{openPositions.length}</span></header>
+          <div className={styles.positionList}><AnimatePresence initial={false} mode="popLayout">
+            {openPositions.map((position) => <motion.div key={position.id} layout={!reduceMotion} {...itemMotion}>{positionCard(position)}</motion.div>)}
+          </AnimatePresence>{openPositions.length === 0 && <p className={styles.emptyTargets}>No open positions.</p>}</div>
         </section>
         <section>
           <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header>
