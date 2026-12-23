@@ -157,6 +157,57 @@
   background: var(--tp-accent-wash, rgba(113, 129, 255, .18));
 }
 
+.paceControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.paceBadge,
+.preferenceToggle,
+.countdownBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--tp-accent) 36%, var(--border));
+  border-radius: 999px;
+  background: var(--tp-accent-wash, rgba(113, 129, 255, .12));
+  color: var(--tp-primary-text, #f5f6f8);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.preferenceToggle {
+  cursor: pointer;
+  font: inherit;
+}
+
+.preferenceToggle[aria-pressed="false"] {
+  border-color: var(--border, rgba(255, 255, 255, .2));
+  background: transparent;
+  color: var(--tp-supporting-text, #aeb4c0);
+}
+
+.preferenceToggle:focus-visible {
+  outline: 2px solid var(--tp-accent, #f4bf54);
+  outline-offset: 2px;
+}
+
+.countdownBadge {
+  width: fit-content;
+  min-height: 24px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
 .actionError {
   color: var(--tp-negative, #ffb1a8);
   overflow-wrap: anywhere;
@@ -642,6 +693,10 @@
 }
 
 @media (max-width: 620px) {
+  .paceControls {
+    justify-content: flex-start;
+  }
+
   .radarToolbar {
     grid-template-columns: minmax(0, 1fr);
   }

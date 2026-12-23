@@ -14,13 +14,16 @@ type Position = { id: string; assetId: string; shares: string; cost: string; rea
   targetChain?: string | null; targetWallet?: string | null; markValue?: string | null; exitValue?: string | null;
   valuationStatus?: string; chain?: string; tokenAddress?: string; tokenSymbol?: string | null;
   questionTitle?: string; outcome?: string | null; shareCount?: string; avgEntryPrice?: string | null;
-  liveMarkPrice?: string | null; unrealizedPnl?: string | null; realizableExitValue?: string | null; assetName?: string };
+  liveMarkPrice?: string | null; unrealizedPnl?: string | null; realizableExitValue?: string | null; assetName?: string;
+  closesAt?: number | null };
 type Subscription = { chain: string; wallet: string; mode: string; maxUsd: string; allocationUsd?: string };
 type Event = { id: string; kind: string; cashDelta: string; createdAt: number; targetChain?: string | null;
   targetWallet?: string | null; traderRank?: number | null; receipt: Record<string, unknown> };
 type Snapshot = { asOf: number; selected: null | { id: string; cash: string; positions: Position[]; openPositions?: Position[]; events: Event[];
   targetEvents: Array<{ id: string; chain: string; wallet: string; traderRank?: number | null; kind: string; createdAt: number; receipt: Record<string, unknown> }>;
   subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationTargetCount?: number;
+  dailyPace?: { executions24h: number; target: number };
+  marketPreferences?: { closingSoon: boolean; autoActivePace: boolean };
   allocationMode?: "equal" | "custom";
   portfolio?: { markValue: string | null; exitValue: string | null } } };
 
@@ -61,7 +64,8 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
       tokenAddress: position.tokenAddress || old?.tokenAddress, tokenSymbol: position.tokenSymbol || old?.tokenSymbol,
       shareCount: position.shareCount ?? old?.shareCount, avgEntryPrice: position.avgEntryPrice ?? old?.avgEntryPrice,
       liveMarkPrice: position.liveMarkPrice ?? old?.liveMarkPrice, unrealizedPnl: position.unrealizedPnl ?? old?.unrealizedPnl,
-      realizableExitValue: position.realizableExitValue ?? old?.realizableExitValue, assetName: position.assetName || old?.assetName };
+      realizableExitValue: position.realizableExitValue ?? old?.realizableExitValue, assetName: position.assetName || old?.assetName,
+      closesAt: position.closesAt ?? old?.closesAt };
   });
   return { ...incoming, selected: { ...incoming.selected,
     events: [...oldEvents.values()].sort((a, b) => b.createdAt - a.createdAt),
@@ -69,6 +73,8 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
     openPositions: mergedPositions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0),
     targetEvents: [...new Map([...previous.selected.targetEvents, ...incoming.selected.targetEvents]
       .map((event) => [event.id, event])).values()].sort((a, b) => b.createdAt - a.createdAt),
+    marketPreferences: incoming.selected.marketPreferences ?? previous.selected.marketPreferences,
+    dailyPace: incoming.selected.dailyPace ?? previous.selected.dailyPace,
     portfolio: incoming.selected.portfolio && {
       markValue: incoming.selected.portfolio.markValue ?? previous.selected.portfolio?.markValue ?? null,
       exitValue: incoming.selected.portfolio.exitValue ?? previous.selected.portfolio?.exitValue ?? null,
@@ -211,6 +217,19 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     if (mode === allocationMode || !selected) return;
     if ((await post("/targets/allocation", { mode }, `allocation-mode`)).ok) setAllocationMode(mode);
   };
+  const setPreference = async (name: "closingSoon" | "autoActivePace", enabled: boolean) => {
+    const key = `preference:${name}`;
+    const result = await post("/targets/preferences", { [name]: enabled }, key);
+    if (result.ok && selected) {
+      const current = latest.current;
+      if (current?.selected?.id === selected.id) {
+        const next = { ...current, selected: { ...current.selected,
+          marketPreferences: { closingSoon: current.selected.marketPreferences?.closingSoon ?? true,
+            autoActivePace: current.selected.marketPreferences?.autoActivePace ?? true, [name]: enabled } } };
+        latest.current = next; setData(next);
+      }
+    }
+  };
   const saveCap = async (subscription: Subscription, dollars: number) => {
     const key = targetKey(subscription.chain, subscription.wallet);
     const maxUsd = Math.max(0, Math.round(dollars * SCALE));
@@ -278,11 +297,14 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     const entry = position.avgEntryPrice == null ? Number(position.cost) / Math.max(1, Number(position.shares)) : Number(position.avgEntryPrice);
     const mark = position.liveMarkPrice == null ? (position.markValue == null ? null : Number(position.markValue) / Math.max(1, Number(position.shares))) : Number(position.liveMarkPrice);
     const pnl = position.unrealizedPnl == null ? (position.markValue == null ? null : Number(position.markValue) - Number(position.cost)) : Number(position.unrealizedPnl);
+    const remaining = Number(position.closesAt || 0) - Date.now();
+    const countdown = remaining > 0 ? `Closes in ${Math.floor(remaining / 3_600_000)}h ${Math.floor((remaining % 3_600_000) / 60_000)}m` : "";
     return <article className={styles.positionRow} key={position.id}>
       <strong>{positionName(position)}</strong>
       <span>{position.targetChain || position.chain} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
       <span>Entry {position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : money(entry)} · Mark {mark == null ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : money(mark)}</span>
       <span>{position.targetChain === "POLYMARKET" ? `${units(position.shares).toLocaleString()} shares` : `Size ${fmt(position.cost)}`} · Exit {position.exitValue == null ? "—" : fmt(position.exitValue)}</span>
+      {position.targetChain === "POLYMARKET" && countdown && <span className={styles.countdownBadge}>{countdown}</span>}
       <strong>{pnl == null ? "—" : fmt(String(pnl))}</strong>
     </article>;
   };
@@ -324,6 +346,21 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             title={subscriptions.length === 0 ? "Lock a target before setting custom caps" : undefined} onClick={() => void setMode("custom")}>Custom Allocation</button>
         </div>
         {actionErrors["allocation-mode"] && <small className={styles.actionError} role="alert">{actionErrors["allocation-mode"]}</small>}
+      </div>
+      <div className={styles.paceControls}>
+        <span className={styles.paceBadge}>Daily Pace: {selected.dailyPace?.executions24h ?? 0} / 8 Trades</span>
+        <motion.button type="button" className={styles.preferenceToggle}
+          aria-pressed={selected.marketPreferences?.autoActivePace ?? true} disabled={pending["preference:autoActivePace"]}
+          whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+          transition={{ duration: 0.18 }} onClick={() => void setPreference("autoActivePace", !(selected.marketPreferences?.autoActivePace ?? true))}>
+          Auto-Active Pace {selected.marketPreferences?.autoActivePace ?? true ? "On" : "Off"}
+        </motion.button>
+        {domain === "polymarket" && <motion.button type="button" className={styles.preferenceToggle}
+          aria-pressed={selected.marketPreferences?.closingSoon ?? true} disabled={pending["preference:closingSoon"]}
+          whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+          transition={{ duration: 0.18 }} onClick={() => void setPreference("closingSoon", !(selected.marketPreferences?.closingSoon ?? true))}>
+          Closing Soon (&lt; 48h) {selected.marketPreferences?.closingSoon ?? true ? "On" : "Off"}
+        </motion.button>}
       </div>
       {hasOtherDomainTargets && <span className={styles.domainScopeBadge} title="Total equity and available USDC include both product domains. Allocated Capital shows this radar's targets.">
         Targets active in the other domain
@@ -388,6 +425,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                   {intradayEligible(trader.profile) ? "LIVE" : "24H"} · {Number(trader.profile.trades_24h || 0)} {Number(trader.profile.trades_24h || 0) === 1 ? "trade" : "trades"}/24h
                 </span>
                 {activityAge(trader.profile.last_trade_at) && <span>{activityAge(trader.profile.last_trade_at)}</span>}
+              </div>}
+              {domain === "polymarket" && <div className={styles.activityMeta}>
+                <span>Avg Resolution: {trader.profile.avg_resolution_hours == null ? "—" : `${Number(trader.profile.avg_resolution_hours).toFixed(1)}h`}</span>
+                <span>Active Today: {Number(trader.profile.trades_24h || 0)} {Number(trader.profile.trades_24h || 0) === 1 ? "trade" : "trades"}</span>
               </div>}
             <div className={styles.specialty}><span>Specialty</span><div className={styles.categoryBadges}>
               {Array.isArray(trader.profile.preferred_categories) && trader.profile.preferred_categories.length > 0
