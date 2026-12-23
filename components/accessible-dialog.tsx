@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion, usePresence, useReducedMotion } from "framer-motion";
 
 type DialogEntry = { backdrop: HTMLDivElement; panel: HTMLDivElement };
 const dialogs: DialogEntry[] = [];
@@ -59,7 +60,7 @@ function focusableControls(panel: HTMLDivElement) {
   );
 }
 
-export function AccessibleDialog({
+function DialogLayer({
   children,
   onClose,
   label,
@@ -76,7 +77,8 @@ export function AccessibleDialog({
   className?: string;
   dismissible?: boolean;
 }) {
-  const [mounted, setMounted] = useState(false);
+  const [isPresent, safeToRemove] = usePresence();
+  const reduceMotion = Boolean(useReducedMotion());
   const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -85,12 +87,10 @@ export function AccessibleDialog({
   closeRef.current = onClose;
   dismissibleRef.current = dismissible;
 
-  useEffect(() => setMounted(true), []);
-
   useEffect(() => {
     const backdrop = backdropRef.current;
     const panel = panelRef.current;
-    if (!mounted || !backdrop || !panel) return;
+    if (!backdrop || !panel) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const entry = { backdrop, panel };
     const unregister = registerDialog(entry);
@@ -137,33 +137,67 @@ export function AccessibleDialog({
         dialogs.at(-1)?.panel.focus({ preventScroll: true });
       }
     };
-  }, [mounted]);
+  }, []);
 
+  return <motion.div
+    ref={backdropRef}
+    className="modal-backdrop motion-dialog-backdrop"
+    initial={{ opacity: 0 }}
+    animate={{ opacity: isPresent ? 1 : 0 }}
+    transition={{ duration: reduceMotion ? 0.15 : isPresent ? 0.2 : 0.15, ease: [0.16, 1, 0.3, 1] }}
+    onAnimationComplete={() => { if (!isPresent) safeToRemove?.(); }}
+    onPointerDown={(event) => { backdropPress.current = event.target === event.currentTarget; }}
+    onClick={(event) => {
+      if (backdropPress.current && event.target === event.currentTarget && dismissible) onClose();
+      backdropPress.current = false;
+    }}
+  >
+    <motion.div
+      ref={panelRef}
+      className={`gradient-panel confirm-modal motion-dialog-panel ${className}`}
+      initial={{ opacity: 0, y: reduceMotion ? 0 : 8, scale: reduceMotion ? 1 : 0.99 }}
+      animate={{ opacity: isPresent ? 1 : 0, y: isPresent || reduceMotion ? 0 : 3, scale: 1 }}
+      transition={{ duration: reduceMotion ? 0.15 : isPresent ? 0.22 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+      onClick={(event) => event.stopPropagation()}
+      role="dialog"
+      aria-modal="true"
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      tabIndex={-1}
+    >
+      {children}
+    </motion.div>
+  </motion.div>;
+}
+
+export function AccessibleDialog({
+  children,
+  onClose,
+  label,
+  labelledBy,
+  describedBy,
+  className = "",
+  dismissible = true,
+  open = true,
+}: {
+  children: ReactNode;
+  onClose: () => void;
+  label?: string;
+  labelledBy?: string;
+  describedBy?: string;
+  className?: string;
+  dismissible?: boolean;
+  open?: boolean;
+}) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   if (!mounted) return null;
   return createPortal(
-    <div
-      ref={backdropRef}
-      className="modal-backdrop motion-dialog-backdrop"
-      onPointerDown={(event) => { backdropPress.current = event.target === event.currentTarget; }}
-      onClick={(event) => {
-        if (backdropPress.current && event.target === event.currentTarget && dismissible) onClose();
-        backdropPress.current = false;
-      }}
-    >
-      <div
-        ref={panelRef}
-        className={`gradient-panel confirm-modal motion-dialog-panel ${className}`}
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={labelledBy ? undefined : label}
-        aria-labelledby={labelledBy}
-        aria-describedby={describedBy}
-        tabIndex={-1}
-      >
-        {children}
-      </div>
-    </div>,
+    <AnimatePresence initial={false}>
+      {open && <DialogLayer key="dialog" onClose={onClose} label={label} labelledBy={labelledBy}
+        describedBy={describedBy} className={className} dismissible={dismissible}>{children}</DialogLayer>}
+    </AnimatePresence>,
     document.body,
   );
 }

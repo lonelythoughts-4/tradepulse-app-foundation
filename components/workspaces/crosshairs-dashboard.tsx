@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AccessibleDialog } from "../accessible-dialog";
 import { type PaperRequest } from "./paper-admin-panel";
 import { money } from "./shared-ui";
@@ -62,6 +63,10 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
 }
 
 export function CrosshairsDashboard({ request, environment, domain }: { request: PaperRequest; environment?: "mainnet" | "testnet"; domain: Domain }) {
+  const reduceMotion = Boolean(useReducedMotion());
+  const itemTransition = { duration: reduceMotion ? 0.12 : 0.2, ease: [0.16, 1, 0.3, 1] as const };
+  const itemMotion = { initial: { opacity: 0, y: reduceMotion ? 0 : 4 }, animate: { opacity: 1, y: 0 },
+    exit: { opacity: 0, y: reduceMotion ? 0 : -2 }, transition: itemTransition };
   const snapshot = useResourcePoller<Snapshot>(async (_token, signal) =>
     await request(`/v1/copytrading?domain=${domain}`, { signal }, environment), () => {}, 30_000, true,
     `crosshairs:${domain}:${environment || "current"}`, () => {}, "Bots", true, merge);
@@ -231,9 +236,11 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   };
   const addressControls = (chain: string, wallet: string) => <div className={styles.addressControls}>
     <code title={wallet}>{shorten(wallet)}</code>
-    <button type="button" className="small-action" onClick={() => void copyAddress(chain, wallet)}>Copy Address</button>
+    <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void copyAddress(chain, wallet)}>Copy Address</motion.button>
     {explorerAddress(chain, wallet) && <a className={styles.explorerLink} href={explorerAddress(chain, wallet)}
-      target="_blank" rel="noreferrer" aria-label={`Open ${chain} address in its explorer`} title="Open address in explorer">↗</a>}
+      target="_blank" rel="noreferrer" aria-label={`Open ${chain} address in its explorer`} title="Open address in explorer">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7.2 16.8 16.9 7.1"/><path d="M9.6 7.3 17 7l.3 7.6"/></svg>
+    </a>}
     {copyState[targetKey(chain, wallet)] && <small role="status">{copyState[targetKey(chain, wallet)]}</small>}
   </div>;
   const trackCustom = async () => {
@@ -339,13 +346,14 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           </form>
         </div>
         <div className={styles.traderGrid}>
+          <AnimatePresence initial={false} mode="popLayout">
           {visibleProfiles.map((trader) => {
             const key = targetKey(trader.chain, trader.wallet);
             const subscription = subscriptions.find((item) => targetKey(item.chain, item.wallet) === key);
-            return <article key={key} className={styles.targetCard}>
+            return <motion.article key={key} className={styles.targetCard} layout={!reduceMotion} {...itemMotion}>
               <header><div><strong>#{trader.rank} · {trader.chain}</strong></div>
-                <button type="button" className="small-action" disabled={pending[`target:${key}`]} onClick={() => void act(trader)}>
-                  {subscription ? "ACTIVE TARGET" : "LOCK TARGET"}</button></header>
+                <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(trader)}>
+                  {subscription ? "ACTIVE TARGET" : "LOCK TARGET"}</motion.button></header>
               {addressControls(trader.chain, trader.wallet)}
               <div className={styles.traderMetrics}>
                 <div><span>30D PnL</span><strong>{money(Number(trader.profile.realized_pnl_30d || 0))}</strong></div>
@@ -358,8 +366,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             </div></div>
               {feedback[key] && <small role="status">{feedback[key]}</small>}
             {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
-            </article>;
+            </motion.article>;
           })}
+          </AnimatePresence>
           {visibleProfiles.length === 0 && <div className={styles.radarEmpty}><strong>No traders found</strong><span>Trader profiles for this radar will appear when available.</span></div>}
         </div>
       </div>
@@ -367,12 +376,13 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         <section>
           <header className={styles.zoneHeader}><div><h2>Active Targets</h2><p>Allocated capital and live target PnL</p></div><span className={styles.countBadge}>{activeTargets.length}</span></header>
           <div className={styles.activeTargetList}>
+            <AnimatePresence initial={false} mode="popLayout">
             {activeTargets.map(({ subscription, profile, key, amount, realized, activePositions, unrealizedKnown, unrealized, targetPositions }) => {
               const share = allocatedPercent(amount);
               const currentSlider = Math.min(units(equalTargetCap), sliderValues[key] ?? units(subscription.maxUsd === UNLIMITED ? amount : subscription.maxUsd));
-              return <article key={key} className={styles.activeTargetCard}>
+              return <motion.article key={key} className={styles.activeTargetCard} layout={!reduceMotion} {...itemMotion}>
                 <header><div><strong>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</strong></div>
-                  <button type="button" className="small-action" disabled={pending[`target:${key}`]} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</button></header>
+                  <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</motion.button></header>
                 {addressControls(subscription.chain, subscription.wallet)}
                 <div className={styles.allocationAmount}><strong>{money(units(amount))}</strong><span>{share.toFixed(1)}% share</span></div>
                 {allocationMode === "custom" && <label className={styles.sliderLabel}><span>Target cap · {money(currentSlider)}</span>
@@ -386,37 +396,41 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
                 <p>{activePositions.length} open · Realized {money(realized / SCALE)} · Unrealized {unrealizedKnown ? money(unrealized / SCALE) : "—"}</p>
                 <details className={styles.targetPositions}><summary>Positions · {activePositions.length}</summary>{activePositions.map(positionCard)}</details>
-              </article>;
+              </motion.article>;
             })}
+            </AnimatePresence>
             {activeTargets.length === 0 && <p className={styles.emptyTargets}>Lock a trader to start allocating your bankroll.</p>}
           </div>
           <section className={styles.openPositions} aria-label="Active positions and predictions">
             <header className={styles.zoneHeader}><div><h2>Active Positions &amp; Predictions</h2><p>Live marks, exit values, and unrealized PnL</p></div><span className={styles.countBadge}>{openPositions.length}</span></header>
-            <div className={styles.positionList}>{openPositions.map(positionCard)}{openPositions.length === 0 && <p className={styles.emptyTargets}>No open positions.</p>}</div>
+            <div className={styles.positionList}><AnimatePresence initial={false} mode="popLayout">
+              {openPositions.map((position) => <motion.div key={position.id} layout={!reduceMotion} {...itemMotion}>{positionCard(position)}</motion.div>)}
+            </AnimatePresence>{openPositions.length === 0 && <p className={styles.emptyTargets}>No open positions.</p>}</div>
           </section>
         </section>
         <section>
           <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header>
-          <div className={styles.telemetryList}>
-            {fillEvents.map((event) => <article key={event.id}>
+          <div className={styles.telemetryList}><AnimatePresence initial={false} mode="popLayout">
+            {fillEvents.map((event) => <motion.article key={event.id} layout={!reduceMotion} {...itemMotion}>
               <div><strong>{String(event.receipt.side || "TRADE")} · {fmt(event.cashDelta)}</strong>
                 <span>{(() => { const position = positions.find((item) => item.id === event.receipt.position_id); return position ? positionName(position) : String(event.receipt.asset_id || "Asset"); })()}</span>
                 <span>{event.targetChain ? `${event.traderRank ? `#${event.traderRank} · ` : ""}${shorten(event.targetWallet || "")} · ` : ""}Fill {Number(event.receipt.shares || 0) > 0 && event.receipt.notional != null ? money(Number(event.receipt.notional) / Number(event.receipt.shares)) : "—"}</span>
                 <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
-              <button type="button" className="small-action" onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</button>
-            </article>)}
-            {selected.targetEvents.slice(0, 12).map((event) => <article key={event.id}>
+              <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
+            </motion.article>)}
+            {selected.targetEvents.slice(0, 12).map((event) => <motion.article key={event.id} layout={!reduceMotion} {...itemMotion}>
               <div><strong>{event.kind} · {event.chain}</strong><span>{event.traderRank ? `#${event.traderRank} · ` : ""}{shorten(event.wallet)}</span><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
-              <button type="button" className="small-action" onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</button>
-            </article>)}
+              <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
+            </motion.article>)}
+          </AnimatePresence>
             {fillEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Execution activity will appear here.</p>}
           </div>
         </section>
       </aside>
     </section>
-    {receipt && <AccessibleDialog label="Execution receipt" onClose={() => setReceipt(null)}>
-      <h2>Execution receipt</h2>
-      {typeof receipt.asset_id === "string" && <p><button type="button" className="small-action" onClick={() => {
+    <AccessibleDialog open={Boolean(receipt)} label="Execution receipt" onClose={() => setReceipt(null)}>
+      {receipt && <><h2>Execution receipt</h2>
+      {typeof receipt.asset_id === "string" && <p><motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => {
         void navigator.clipboard.writeText(String(receipt.asset_id)).then(() => setReceiptCopyStatus("Copied"), () => setReceiptCopyStatus("Copy failed"));
       }}>Copy asset ID</button> <small role="status">{receiptCopyStatus}</small></p>}
       <dl className={styles.receiptDetails}>
@@ -427,7 +441,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         <dt>Slippage</dt><dd>{receipt.slippageBps == null ? "—" : `${(Number(receipt.slippageBps) / 100).toFixed(2)}%`}</dd>
         <dt>Gas / Protocol Fees</dt><dd>{receipt?.fee != null || receipt?.gas != null ? fmt(String(receiptFees)) : "—"}</dd>
       </dl>
-      <details className={styles.rawReceipt}><summary>Raw JSON</summary><pre>{JSON.stringify(receipt, null, 2)}</pre></details>
-    </AccessibleDialog>}
+      <details className={styles.rawReceipt}><summary>Raw JSON</summary><pre>{JSON.stringify(receipt, null, 2)}</pre></details></>}
+    </AccessibleDialog>
   </div>;
 }
