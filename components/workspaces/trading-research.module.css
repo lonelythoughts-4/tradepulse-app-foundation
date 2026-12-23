@@ -98,8 +98,7 @@
 
 .loadingCard i,
 .loadingDrawer i,
-.allocationStats i,
-.allocationControls i {
+.allocationStats i {
   display: block;
   width: 100%;
   height: 14px;
@@ -146,23 +145,6 @@
   color: var(--tp-supporting-text, #aeb4c0);
   font-size: 12px;
   line-height: 1.45;
-}
-
-.allocationControls {
-  display: grid;
-  gap: 8px;
-  justify-items: end;
-}
-
-.allocationControls > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.allocationControls button[aria-pressed="true"] {
-  border-color: currentColor;
-  background: var(--tp-accent-wash, rgba(113, 129, 255, .18));
 }
 
 .paceControls {
@@ -218,18 +200,6 @@
 
 .actionError {
   color: var(--tp-negative, #ffb1a8);
-  overflow-wrap: anywhere;
-}
-
-.domainScopeBadge {
-  grid-column: 1 / -1;
-  width: fit-content;
-  max-width: 100%;
-  padding: 5px 9px;
-  border: 1px solid rgba(255, 200, 110, .32);
-  border-radius: 999px;
-  color: #f2d8a4;
-  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -291,32 +261,6 @@
 .rawReceipt pre {
   max-width: 100%;
   overflow: auto;
-}
-
-.allocationDrawer {
-  grid-column: 1 / -1;
-  border-top: 1px solid var(--border, rgba(255, 255, 255, .12));
-  padding-top: 10px;
-}
-
-.allocationDrawer summary {
-  width: fit-content;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.allocationDrawer > div {
-  display: grid;
-  gap: 6px;
-  padding-top: 8px;
-}
-
-.allocationDrawer p {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
 .radarZone {
@@ -506,19 +450,6 @@
 .allocationAmount span {
   color: var(--tp-supporting-text, #aeb4c0);
   font-size: 12px;
-}
-
-.sliderLabel {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-  font-size: 12px;
-}
-
-.sliderLabel input {
-  width: 100%;
-  min-width: 0;
-  accent-color: var(--tp-accent);
 }
 
 .telemetryList article {

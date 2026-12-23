@@ -16,7 +16,7 @@ type Position = { id: string; assetId: string; shares: string; cost: string; rea
   questionTitle?: string; outcome?: string | null; shareCount?: string; avgEntryPrice?: string | null;
   liveMarkPrice?: string | null; unrealizedPnl?: string | null; realizableExitValue?: string | null; assetName?: string;
   closesAt?: number | null };
-type Subscription = { chain: string; wallet: string; mode: string; maxUsd: string; allocationUsd?: string };
+type Subscription = { chain: string; wallet: string; maxUsd: string; allocationUsd?: string };
 type Event = { id: string; kind: string; cashDelta: string; createdAt: number; targetChain?: string | null;
   targetWallet?: string | null; traderRank?: number | null; receipt: Record<string, unknown> };
 type Snapshot = { asOf: number; selected: null | { id: string; cash: string; startingCash?: string | null; positions: Position[]; openPositions?: Position[]; events: Event[];
@@ -24,7 +24,6 @@ type Snapshot = { asOf: number; selected: null | { id: string; cash: string; sta
   subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationTargetCount?: number;
   dailyPace?: { executions24h: number; target: number };
   marketPreferences?: { closingSoon: boolean; autoActivePace: boolean };
-  allocationMode?: "equal" | "custom";
   portfolio?: { markValue: string | null; exitValue: string | null } } };
 
 const SCALE = 1_000_000;
