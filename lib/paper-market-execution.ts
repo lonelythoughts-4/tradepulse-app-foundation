@@ -144,6 +144,6 @@ const TRANSITIONS: Record<PaperOrderState, readonly PaperOrderState[]> = {
 
 export function transitionPaperOrder(current: PaperOrderState, next: PaperOrderState): PaperOrderState {
   if (current === next) return current;
-  if (!TRANSITIONS[current].includes(next)) throw new Error(`Invalid paper order transition: ${current} -> ${next}`);
+  if (!TRANSITIONS[current].includes(next)) throw new Error(`Invalid execution state transition: ${current} -> ${next}`);
   return next;
 }
