@@ -5909,25 +5909,16 @@ function LiveEarnScreen({ data, hasLoadedData }: { data: LiveDashboard; hasLoade
           <strong className="big-number">
             {hasLoadedData ? money(data.referral.accrued_usd) : "—"}
           </strong>
-          <small>Ledger accrual only; not added to your withdrawable wallet balance.</small>
         </GradientPanel>
         <GradientPanel>
           <span className="eyebrow">LINKED DIRECT REFERRALS</span>
           <strong className="big-number">{hasLoadedData ? data.referral.count : "—"}</strong>
-          <small>Users linked when they started through your invite.</small>
         </GradientPanel>
       </div>
       <GradientPanel className="levels-card">
         <div className="section-heading">
           <div>
-            <h2>Referral earning rates</h2>
-            <p className="referral-fee-explanation">
-              Your commission comes from the eligible performance fee on a
-              referral&apos;s profitable trade, not from their deposited capital
-              or gross trading profit. It is recorded when that fee settles.
-              The levels below also apply to people invited by your referral
-              chain.
-            </p>
+            <h2>Referral rates</h2>
           </div>
         </div>
         {hasLoadedData && data.referral_rates.map((rate, index) => (
