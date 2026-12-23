@@ -12,11 +12,12 @@ type Trader = { chain: string; wallet: string; rank: number; profile: Record<str
 type Position = { id: string; assetId: string; shares: string; cost: string; realized: string; status: string;
   targetChain?: string | null; targetWallet?: string | null; markValue?: string | null; exitValue?: string | null;
   valuationStatus?: string; chain?: string; tokenAddress?: string; tokenSymbol?: string | null;
-  questionTitle?: string; outcome?: string | null };
+  questionTitle?: string; outcome?: string | null; shareCount?: string; avgEntryPrice?: string | null;
+  liveMarkPrice?: string | null; unrealizedPnl?: string | null; realizableExitValue?: string | null; assetName?: string };
 type Subscription = { chain: string; wallet: string; mode: string; maxUsd: string; allocationUsd?: string };
 type Event = { id: string; kind: string; cashDelta: string; createdAt: number; targetChain?: string | null;
   targetWallet?: string | null; traderRank?: number | null; receipt: Record<string, unknown> };
-type Snapshot = { asOf: number; selected: null | { id: string; cash: string; positions: Position[]; events: Event[];
+type Snapshot = { asOf: number; selected: null | { id: string; cash: string; positions: Position[]; openPositions?: Position[]; events: Event[];
   targetEvents: Array<{ id: string; chain: string; wallet: string; traderRank?: number | null; kind: string; createdAt: number; receipt: Record<string, unknown> }>;
   subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationTargetCount?: number;
   allocationMode?: "equal" | "custom";
@@ -38,14 +39,19 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
   if (incoming.asOf < previous.asOf) return previous;
   const oldEvents = new Map(previous.selected.events.map((event) => [event.id, event]));
   incoming.selected.events.forEach((event) => oldEvents.set(event.id, event));
+  const mergedPositions = incoming.selected.positions.map((position) => {
+    const old = previous.selected!.positions.find((item) => item.id === position.id);
+    return { ...position, markValue: position.markValue ?? old?.markValue, exitValue: position.exitValue ?? old?.exitValue,
+      questionTitle: position.questionTitle || old?.questionTitle, outcome: position.outcome || old?.outcome,
+      tokenAddress: position.tokenAddress || old?.tokenAddress, tokenSymbol: position.tokenSymbol || old?.tokenSymbol,
+      shareCount: position.shareCount ?? old?.shareCount, avgEntryPrice: position.avgEntryPrice ?? old?.avgEntryPrice,
+      liveMarkPrice: position.liveMarkPrice ?? old?.liveMarkPrice, unrealizedPnl: position.unrealizedPnl ?? old?.unrealizedPnl,
+      realizableExitValue: position.realizableExitValue ?? old?.realizableExitValue, assetName: position.assetName || old?.assetName };
+  });
   return { ...incoming, selected: { ...incoming.selected,
     events: [...oldEvents.values()].sort((a, b) => b.createdAt - a.createdAt),
-    positions: incoming.selected.positions.map((position) => {
-      const old = previous.selected!.positions.find((item) => item.id === position.id);
-      return { ...position, markValue: position.markValue ?? old?.markValue, exitValue: position.exitValue ?? old?.exitValue,
-        questionTitle: position.questionTitle || old?.questionTitle, outcome: position.outcome || old?.outcome,
-        tokenAddress: position.tokenAddress || old?.tokenAddress, tokenSymbol: position.tokenSymbol || old?.tokenSymbol };
-    }),
+    positions: mergedPositions,
+    openPositions: mergedPositions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0),
     targetEvents: [...new Map([...previous.selected.targetEvents, ...incoming.selected.targetEvents]
       .map((event) => [event.id, event])).values()].sort((a, b) => b.createdAt - a.createdAt),
     portfolio: incoming.selected.portfolio && {
@@ -128,7 +134,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   }, [selected?.id, selected?.allocationMode]);
 
   const positions = selected?.positions || [];
-  const openPositions = positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0);
+  const openPositions = selected?.openPositions || positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0);
   const calculatedBasis = Number(selected?.cash || 0) + positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
     .reduce((total, position) => total + Number(position.cost), 0);
   const capitalBasis = Number(selected?.allocationBasis ?? calculatedBasis);
@@ -239,12 +245,12 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     }
   };
   const positionName = (position: Position) => position.targetChain === "POLYMARKET"
-    ? `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
-    : `${position.tokenSymbol || shorten(position.tokenAddress || position.assetId.split(":").at(-1) || position.assetId)} · ${position.targetChain || ""}`;
+    ? position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
+    : position.assetName || `${position.tokenSymbol || shorten(position.tokenAddress || position.assetId.split(":").at(-1) || position.assetId)} · ${position.targetChain || ""}`;
   const positionCard = (position: Position) => {
-    const entry = Number(position.shares) > 0 ? Number(position.cost) / Number(position.shares) : 0;
-    const mark = Number(position.shares) > 0 && position.markValue != null ? Number(position.markValue) / Number(position.shares) : null;
-    const pnl = position.markValue == null ? null : Number(position.markValue) - Number(position.cost);
+    const entry = position.avgEntryPrice == null ? Number(position.cost) / Math.max(1, Number(position.shares)) : Number(position.avgEntryPrice);
+    const mark = position.liveMarkPrice == null ? (position.markValue == null ? null : Number(position.markValue) / Math.max(1, Number(position.shares))) : Number(position.liveMarkPrice);
+    const pnl = position.unrealizedPnl == null ? (position.markValue == null ? null : Number(position.markValue) - Number(position.cost)) : Number(position.unrealizedPnl);
     return <article className={styles.positionRow} key={position.id}>
       <strong>{positionName(position)}</strong>
       <span>{position.targetChain || position.chain} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
@@ -256,9 +262,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const activeTargets = subscriptions.map((subscription) => {
     const profile = profiles.find((trader) => trader.chain === subscription.chain && trader.wallet.toLowerCase() === subscription.wallet.toLowerCase());
     const key = targetKey(subscription.chain, subscription.wallet);
-    const targetPositions = openPositions.filter((position) => position.targetChain === subscription.chain && position.targetWallet?.toLowerCase() === subscription.wallet.toLowerCase());
+    const targetPositions = positions.filter((position) => position.targetChain === subscription.chain && position.targetWallet?.toLowerCase() === subscription.wallet.toLowerCase());
     const realized = targetPositions.reduce((total, position) => total + Number(position.realized), 0);
-    const activePositions = targetPositions;
+    const activePositions = openPositions.filter((position) => position.targetChain === subscription.chain && position.targetWallet?.toLowerCase() === subscription.wallet.toLowerCase());
     const unrealizedKnown = activePositions.every((position) => position.markValue != null);
     const unrealized = activePositions.reduce((total, position) => total + Number(position.markValue || 0) - Number(position.cost), 0);
     const amount = targetAllocation(subscription);
@@ -379,7 +385,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 {actionErrors[`allocation:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`allocation:${key}`]}</small>}
                 {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
                 <p>{activePositions.length} open · Realized {money(realized / SCALE)} · Unrealized {unrealizedKnown ? money(unrealized / SCALE) : "—"}</p>
-                <details className={styles.targetPositions}><summary>Positions · {targetPositions.length}</summary>{targetPositions.map(positionCard)}</details>
+                <details className={styles.targetPositions}><summary>Positions · {activePositions.length}</summary>{activePositions.map(positionCard)}</details>
               </article>;
             })}
             {activeTargets.length === 0 && <p className={styles.emptyTargets}>Lock a trader to start allocating your bankroll.</p>}
