@@ -57,8 +57,8 @@ const activityAge = (timestamp: unknown) => {
   if (seconds < 86400) return `Last active: ${Math.floor(seconds / 3600)}h ago`;
   return `Last active: ${Math.floor(seconds / 86400)}d ago`;
 };
-const elapsedAge = (milliseconds: number | null | undefined) => {
-  if (milliseconds == null) return "No recent event";
+const elapsedAge = (milliseconds: number | null | undefined, missing = "No recent event") => {
+  if (milliseconds == null) return missing;
   if (milliseconds < 60_000) return "just now";
   if (milliseconds < 3_600_000) return `${Math.floor(milliseconds / 60_000)}m ago`;
   if (milliseconds < 86_400_000) return `${Math.floor(milliseconds / 3_600_000)}h ago`;
@@ -232,7 +232,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const autoPace = selected?.marketPreferences?.autoActivePace ?? true;
   const relaySubscription = subscriptions.find((subscription) => subscription.copyKind === "AUTO-RELAY");
   const streamHealth = selected?.streamHealth;
-  const streamStatus = subscriptions.length === 0 ? "IDLE" : streamHealth?.ws_connected ? "LISTENING" : "RECONNECTING";
+  const heartbeatAge = streamHealth?.engine_heartbeat_ms_ago;
+  const engineHeartbeatFresh = heartbeatAge != null && heartbeatAge <= 15_000;
+  const streamStatus = subscriptions.length === 0 ? "IDLE"
+    : streamHealth?.ws_connected && engineHeartbeatFresh ? "LISTENING" : "RECONNECTING";
   const primaryQuietMs = selected?.paceStatus?.primaryQuietMs ?? selected?.primaryQuietMs ?? null;
   const relayStatusLabel = !autoPace
     ? relaySubscription ? "RELEASING" : "OFF"
@@ -454,6 +457,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             <small>Average across fills in the last 24h</small></div>
           <div><span>Source activity</span><strong>{elapsedAge(streamHealth?.last_event_ms_ago)}</strong>
             <small>{(streamHealth?.blocks_scanned ?? 0).toLocaleString()} blocks scanned</small></div>
+          <div><span>Engine heartbeat</span><strong>{elapsedAge(heartbeatAge, "No heartbeat")}</strong>
+            <small>Queue worker</small></div>
         </div>
       </section>
       <section className={styles.relayStatus} aria-label="Auto-Relay status">
