@@ -432,7 +432,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       {receipt && <><h2>Execution receipt</h2>
       {typeof receipt.asset_id === "string" && <p><motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => {
         void navigator.clipboard.writeText(String(receipt.asset_id)).then(() => setReceiptCopyStatus("Copied"), () => setReceiptCopyStatus("Copy failed"));
-      }}>Copy asset ID</button> <small role="status">{receiptCopyStatus}</small></p>}
+      }}>Copy asset ID</motion.button> <small role="status">{receiptCopyStatus}</small></p>}
       <dl className={styles.receiptDetails}>
         <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || "—"}</dd>
         <dt>Side</dt><dd>{String(receipt.side || "—")}</dd>
