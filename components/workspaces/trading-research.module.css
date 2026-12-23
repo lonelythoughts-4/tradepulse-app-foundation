@@ -33,8 +33,30 @@
   overflow-wrap: anywhere;
 }
 
+.targetCard :global(header) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.targetCard :global(header strong) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 520px) {
   .entries {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .targetCard :global(header) {
+    flex-direction: column;
+  }
+
+  .targetCard :global(header button) {
+    width: 100%;
+    white-space: normal;
   }
 }

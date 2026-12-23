@@ -67,7 +67,7 @@ function transactionLink(chain: unknown, hash: unknown): string | null {
   return typeof chain === "string" && explorers[chain] ? explorers[chain] + encodeURIComponent(hash) : null;
 }
 
-export function usePaperAdmin(request: PaperRequest, environment?: "mainnet" | "testnet") {
+export function usePaperAdmin(request: PaperRequest, environment?: "mainnet" | "testnet", enabled = true) {
   const [gameId, setGameId] = useState("");
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [messages, setMessages] = useState<Record<string, string>>({});
@@ -78,7 +78,7 @@ export function usePaperAdmin(request: PaperRequest, environment?: "mainnet" | "
       const query = gameId ? `?game_id=${encodeURIComponent(gameId)}` : "";
       return await request(`/v1/admin/paper-trading${query}`, { signal }, environment);
     },
-    () => {}, 30000, true, `paper-admin:${environment || "current"}:${gameId || "games"}`, () => {}, "Bots",
+    () => {}, 30000, enabled, `paper-admin:${environment || "current"}:${gameId || "games"}`, () => {}, "Bots",
     true, mergePaperSnapshot,
   );
   const latest = useRef(snapshot.data);

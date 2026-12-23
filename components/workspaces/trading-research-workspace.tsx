@@ -5,8 +5,8 @@ import { ChevronRight, GradientPanel, StateIcon, money } from "./shared-ui";
 import { useResourcePoller } from "./use-resource-poller";
 import styles from "./trading-research.module.css";
 import { quotePaperBook } from "../../lib/paper-market-execution";
-import { planPaperCopy } from "../../lib/paper-copy-planning";
-import { PaperAdminPanel, paperUnits, usePaperAdmin, type PaperAdmin, type PaperRequest } from "./paper-admin-panel";
+import { paperUnits, usePaperAdmin, type PaperAdmin, type PaperRequest } from "./paper-admin-panel";
+import { CrosshairsDashboard } from "./crosshairs-dashboard";
 
 type Feature = "copy" | "prediction";
 type Market = { id: string; question: string; outcomes: Array<{ name: string; price: number; assetId: string | null }> };
@@ -124,13 +124,7 @@ export function TradingResearchWorkspace({
   request: PaperRequest;
   environment?: "mainnet" | "testnet";
 }) {
-  const paper = usePaperAdmin(request, environment);
-  const [mode, setMode] = useState<"proportional" | "fixed">("proportional");
-  const [balance, setBalance] = useState("1000");
-  const [portfolio, setPortfolio] = useState("100000");
-  const [trade, setTrade] = useState("5000");
-  const [fixed, setFixed] = useState("50");
-  const [cap, setCap] = useState("100");
+  const paper = usePaperAdmin(request, environment, feature === "prediction");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<SelectedOutcome | null>(null);
   const markets = useResourcePoller<{ markets: Market[] }>(
@@ -148,31 +142,6 @@ export function TradingResearchWorkspace({
     () => {},
     "Bots",
   );
-  const balanceUnits = decimalUnits(balance);
-  const portfolioUnits = mode === "fixed" ? BigInt(1) : decimalUnits(portfolio);
-  const tradeUnits = mode === "fixed" ? BigInt(0) : decimalUnits(trade);
-  const fixedUnits = mode === "fixed" ? decimalUnits(fixed) : BigInt(0);
-  const capUnits = decimalUnits(cap);
-  const valid = balanceUnits !== null && portfolioUnits !== null && portfolioUnits > BigInt(0)
-    && tradeUnits !== null && tradeUnits <= portfolioUnits && fixedUnits !== null && capUnits !== null;
-  const plan = valid ? planPaperCopy({
-    policy: { sizing: mode === "fixed" ? "FIXED" : "PROPORTIONAL", fixedUsd: fixedUnits,
-      maxUsd: capUnits, mode: "AUTO", delayMs: 0, manualWindowMs: 0 },
-    source: { id: "calculator", assetId: "calculator", side: "BUY", usdValue: tradeUnits,
-      portfolioUsd: portfolioUnits, shares: BigInt(0), sourceSharesBefore: BigInt(0), detectedAt: 0 },
-    availableCash: balanceUnits, heldShares: BigInt(0), minimumUsd: BigInt(0), minimumShares: BigInt(0),
-  }) : null;
-  const sized = plan && plan.status === "DELAYED" ? Number(plan.amount) / 1_000_000 : 0;
-  const fields = [
-    { label: "Available balance (USD)", value: balance, change: setBalance },
-    ...(mode === "proportional"
-      ? [
-          { label: "Source portfolio (USD)", value: portfolio, change: setPortfolio },
-          { label: "Source trade (USD)", value: trade, change: setTrade },
-        ]
-      : [{ label: "Fixed order size (USD)", value: fixed, change: setFixed }]),
-    { label: "Maximum order size (USD)", value: cap, change: setCap },
-  ];
   const visibleMarkets = (markets.data?.markets || []).filter((market) =>
     market.question.toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -193,33 +162,8 @@ export function TradingResearchWorkspace({
           <span><strong>Prediction Markets</strong><small>Polymarket markets</small></span><ChevronRight />
         </button>
       </div>
-      <PaperAdminPanel paper={paper} feature={feature} onPositionSelect={(assetId) => {
-        setSelected({ assetId, name: "Prediction position", question: "Review the current bids before selling.", initialSide: "SELL" });
-        onFeatureChange("prediction");
-      }} />
-      {feature === "copy" ? (
-        <GradientPanel className={`bot-card ${styles.panel}`}>
-          <h2>Copy sizing</h2>
-          <p>Calculate an order size before fees.</p>
-          <div className="initial-compound-options">
-            <button type="button" className={mode === "proportional" ? "active" : ""} aria-pressed={mode === "proportional"} onClick={() => setMode("proportional")}>Proportional</button>
-            <button type="button" className={mode === "fixed" ? "active" : ""} aria-pressed={mode === "fixed"} onClick={() => setMode("fixed")}>Fixed</button>
-          </div>
-          {fields.map(({ label, value, change }) => (
-            <label key={label}>
-              <span>{label}</span>
-              <div className="amount-input">
-                <span>$</span>
-                <input inputMode="decimal" value={value} onChange={(event) => change(event.target.value.replace(/[^0-9.]/g, ""))} />
-              </div>
-            </label>
-          ))}
-          <p role="status">{!valid ? "Enter valid amounts to calculate the order size."
-            : plan?.status === "REJECTED_INSUFFICIENT_FUNDS" ? "Order exceeds available cash."
-            : `Order size before fees · ${money(sized)}`}</p>
-          <small>No order is placed by this calculator.</small>
-        </GradientPanel>
-      ) : selected ? (
+      {feature === "copy" && <CrosshairsDashboard request={request} environment={environment} />}
+      {feature === "prediction" && (selected ? (
         <PaperBookPreview key={`${selected.assetId}:${paper.gameId}`} selection={selected} paper={paper} onBack={() => setSelected(null)} />
       ) : (
         <GradientPanel className={`bot-card ${styles.panel}`}>
@@ -240,7 +184,7 @@ export function TradingResearchWorkspace({
             </div>
           ))}
         </GradientPanel>
-      )}
+      ))}
     </div>
   );
 }
