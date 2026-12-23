@@ -30,6 +30,20 @@ const units = (value: string | number) => Number(value) / SCALE;
 const fmt = (value: string | number) => money(units(value));
 const targetKey = (chain: string, wallet: string) => `${chain}:${wallet.toLowerCase()}`;
 const shorten = (wallet: string) => wallet.length > 12 ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}` : wallet;
+const intradayEligible = (profile: Record<string, unknown>) => {
+  const trades = Number(profile.trades_24h || 0);
+  const hold = Number(profile.avg_hold_duration_active_seconds ?? profile.avg_hold_duration_seconds);
+  return trades >= 10 && Number.isFinite(hold) && hold >= 30 && hold <= 4 * 60 * 60;
+};
+const activityAge = (timestamp: unknown) => {
+  const value = Number(timestamp);
+  if (!Number.isFinite(value) || value <= 0) return "";
+  const seconds = Math.max(0, Math.floor((Date.now() - value) / 1000));
+  if (seconds < 60) return "Last active: now";
+  if (seconds < 3600) return `Last active: ${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `Last active: ${Math.floor(seconds / 3600)}h ago`;
+  return `Last active: ${Math.floor(seconds / 86400)}d ago`;
+};
 const explorerAddress = (chain: string, wallet: string) => chain === "POLYMARKET"
   ? `https://polymarket.com/profile/${encodeURIComponent(wallet)}`
   : `${({ SOLANA: "https://solscan.io/account/", BASE: "https://basescan.org/address/",
@@ -82,7 +96,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const [radarSearch, setRadarSearch] = useState("");
   const [chainFilter, setChainFilter] = useState("ALL");
   const [specialtyFilter, setSpecialtyFilter] = useState("ALL");
-  const [sortMode, setSortMode] = useState<"pnl" | "win" | "rank">("pnl");
+  const [sortMode, setSortMode] = useState<"active" | "pnl" | "win" | "rank">(domain === "crypto" ? "active" : "pnl");
   const [customChain, setCustomChain] = useState(domain === "crypto" ? "SOLANA" : "POLYMARKET");
   const [customWallet, setCustomWallet] = useState("");
   const [copyState, setCopyState] = useState<Record<string, string>>({});
@@ -133,6 +147,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   }, [domain, environment, setData]);
 
   const selected = snapshot.data?.selected;
+  useEffect(() => setSortMode(domain === "crypto" ? "active" : "pnl"), [domain]);
   useEffect(() => {
     if (!selected) return;
     setAllocationMode(selected.allocationMode || "equal");
@@ -227,8 +242,13 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return (chainFilter === "ALL" || trader.chain === chainFilter)
       && (specialtyFilter === "ALL" || categoriesForTrader.includes(specialtyFilter))
       && `${trader.wallet} ${trader.chain} ${trader.rank} ${categoriesForTrader.join(" ")}`.toLowerCase().includes(radarSearch.toLowerCase());
-  }).sort((a, b) => sortMode === "pnl" ? Number(b.profile.realized_pnl_30d || 0) - Number(a.profile.realized_pnl_30d || 0)
-    : sortMode === "win" ? Number(b.profile.win_rate || 0) - Number(a.profile.win_rate || 0) : a.rank - b.rank);
+  }).sort((a, b) => sortMode === "active"
+    ? Number(intradayEligible(b.profile)) - Number(intradayEligible(a.profile))
+      || Number(b.profile.trades_24h || 0) - Number(a.profile.trades_24h || 0)
+      || Number(b.profile.realized_pnl_30d || 0) - Number(a.profile.realized_pnl_30d || 0)
+      || a.rank - b.rank
+    : sortMode === "pnl" ? Number(b.profile.realized_pnl_30d || 0) - Number(a.profile.realized_pnl_30d || 0)
+      : sortMode === "win" ? Number(b.profile.win_rate || 0) - Number(a.profile.win_rate || 0) : a.rank - b.rank);
   const copyAddress = async (chain: string, wallet: string) => {
     const key = targetKey(chain, wallet);
     try { await navigator.clipboard.writeText(wallet); setCopyState((value) => ({ ...value, [key]: "Copied" })); }
@@ -333,7 +353,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           </div> : <div className={styles.filterPills} role="group" aria-label="Specialty filter">
             {["ALL", ...categories].map((category) => <button key={category} type="button" aria-pressed={specialtyFilter === category} onClick={() => setSpecialtyFilter(category)}>{category}</button>)}
           </div>}
-          <label><span>Sort</span><select value={sortMode} onChange={(event) => setSortMode(event.target.value as "pnl" | "win" | "rank")}>
+          <label><span>Sort</span><select value={sortMode} onChange={(event) => setSortMode(event.target.value as "active" | "pnl" | "win" | "rank")}>
+            {domain === "crypto" && <option value="active">Active Now (24h Trades)</option>}
             <option value="pnl">30D PnL</option><option value="win">Win Rate</option><option value="rank">Rank</option>
           </select></label>
           <form className={styles.customWallet} onSubmit={(event) => { event.preventDefault(); void trackCustom(); }}>
@@ -359,6 +380,15 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 <div><span>30D PnL</span><strong>{money(Number(trader.profile.realized_pnl_30d || 0))}</strong></div>
                 <div><span>Win rate</span><strong>{(Number(trader.profile.win_rate || 0) * 100).toFixed(1)}%</strong></div>
               </div>
+              {domain === "crypto" && <div className={styles.activityMeta}>
+                <span className={intradayEligible(trader.profile) ? styles.liveBadge : styles.recentBadge}>
+                  {intradayEligible(trader.profile) && <motion.span className={styles.liveDot} aria-hidden="true"
+                    animate={reduceMotion ? { opacity: 1, scale: 1 } : { opacity: [1, 0.65, 1], scale: [1, 0.82, 1] }}
+                    transition={{ duration: reduceMotion ? 0.15 : 1.5, repeat: reduceMotion ? 0 : Infinity, ease: "easeInOut" }} />}
+                  {intradayEligible(trader.profile) ? "LIVE" : "24H"} · {Number(trader.profile.trades_24h || 0)} {Number(trader.profile.trades_24h || 0) === 1 ? "trade" : "trades"}/24h
+                </span>
+                {activityAge(trader.profile.last_trade_at) && <span>{activityAge(trader.profile.last_trade_at)}</span>}
+              </div>}
             <div className={styles.specialty}><span>Specialty</span><div className={styles.categoryBadges}>
               {Array.isArray(trader.profile.preferred_categories) && trader.profile.preferred_categories.length > 0
                 ? trader.profile.preferred_categories.map((category) => <span className={styles.categoryBadge} key={String(category)}>{String(category)}</span>)

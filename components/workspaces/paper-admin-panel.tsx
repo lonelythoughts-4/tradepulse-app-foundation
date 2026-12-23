@@ -198,7 +198,7 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
   const [highConviction, setHighConviction] = useState(false);
   const [specialty, setSpecialty] = useState(false);
   const [consensus, setConsensus] = useState(false);
-  const [multiplier, setMultiplier] = useState("1.5");
+  const [multiplier, setMultiplier] = useState("0.75");
   const [winRate, setWinRate] = useState("0.55");
   const [cohort, setCohort] = useState("");
   const [windowMinutes, setWindowMinutes] = useState("15");
@@ -214,7 +214,7 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
     loadedRules.current = selected.id;
     const rules = selected.patternRules || {};
     setHighConviction(rules.high_conviction === true); setSpecialty(rules.specialty === true);
-    setConsensus(rules.consensus === true); setMultiplier(String(rules.multiplier ?? "1.5"));
+    setConsensus(rules.consensus === true); setMultiplier(String(rules.multiplier ?? "0.75"));
     setWinRate(String(rules.minimum_win_rate ?? "0.55"));
     setCohort(Array.isArray(rules.cohort) ? rules.cohort.join(", ") : "");
     setWindowMinutes(String(Number(rules.window_ms ?? 900000) / 60000));
