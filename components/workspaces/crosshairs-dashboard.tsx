@@ -15,7 +15,8 @@ type Subscription = { chain: string; wallet: string; mode: string; maxUsd: strin
 type Event = { id: string; kind: string; cashDelta: string; createdAt: number; receipt: Record<string, unknown> };
 type Snapshot = { asOf: number; selected: null | { id: string; cash: string; positions: Position[]; events: Event[];
   targetEvents: Array<{ id: string; chain: string; wallet: string; kind: string; createdAt: number; receipt: Record<string, unknown> }>;
-  subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationMode?: "equal" | "custom";
+  subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationTargetCount?: number;
+  allocationMode?: "equal" | "custom";
   portfolio?: { markValue: string | null; exitValue: string | null } } };
 
 const SCALE = 1_000_000;
@@ -113,12 +114,12 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     .reduce((total, position) => total + Number(position.cost), 0);
   const capitalBasis = Number(selected?.allocationBasis ?? calculatedBasis);
   const subscriptions = selected?.subscriptions || [];
-  const equalTargetCap = subscriptions.length ? Math.floor(capitalBasis / subscriptions.length) : 0;
+  const equalTargetCap = selected?.allocationTargetCount ? Math.floor(capitalBasis / selected.allocationTargetCount) : 0;
   const targetAllocation = (subscription: Subscription) => subscription.allocationUsd !== undefined
     ? Number(subscription.allocationUsd)
     : Math.min(equalTargetCap, BigInt(subscription.maxUsd) === UNLIMITED ? Number.MAX_SAFE_INTEGER : Number(subscription.maxUsd));
   const allocatedCapital = subscriptions.reduce((total, subscription) => total + targetAllocation(subscription), 0);
-  const totalEquity = selected?.portfolio?.markValue == null ? null : Number(selected.cash) + Number(selected.portfolio.markValue);
+  const totalEquity = selected?.portfolio?.markValue == null ? null : Number(selected.portfolio.markValue);
   const allocatedPercent = (amount: number) => capitalBasis > 0 ? (amount / capitalBasis) * 100 : 0;
 
   const post = async (path: string, body: Record<string, unknown>, key: string) => {
