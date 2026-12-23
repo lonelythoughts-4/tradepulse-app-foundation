@@ -3,21 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import { AccessibleDialog } from "../accessible-dialog";
 import { type PaperRequest } from "./paper-admin-panel";
-import { GradientPanel, money } from "./shared-ui";
+import { money } from "./shared-ui";
 import { useResourcePoller } from "./use-resource-poller";
 import styles from "./trading-research.module.css";
 
+type Domain = "crypto" | "polymarket";
 type Trader = { chain: string; wallet: string; rank: number; profile: Record<string, unknown> };
 type Position = { id: string; assetId: string; shares: string; cost: string; realized: string; status: string;
   targetChain?: string | null; targetWallet?: string | null; markValue?: string | null; exitValue?: string | null };
-type Snapshot = { asOf: number; selected: null | { id: string; cash: string; positions: Position[];
-  events: Array<{ id: string; kind: string; cashDelta: string; createdAt: number; receipt: Record<string, unknown> }>;
+type Subscription = { chain: string; wallet: string; mode: string; maxUsd: string; allocationUsd?: string };
+type Event = { id: string; kind: string; cashDelta: string; createdAt: number; receipt: Record<string, unknown> };
+type Snapshot = { asOf: number; selected: null | { id: string; cash: string; positions: Position[]; events: Event[];
   targetEvents: Array<{ id: string; chain: string; wallet: string; kind: string; createdAt: number; receipt: Record<string, unknown> }>;
-  subscriptions: Array<{ chain: string; wallet: string; mode: string }>;
-  traders: Trader[]; portfolio?: { markValue: string | null; exitValue: string | null } } };
+  subscriptions: Subscription[]; traders: Trader[]; portfolio?: { markValue: string | null; exitValue: string | null } } };
 
-const units = (value: string | number) => Number(value) / 1_000_000;
+const SCALE = 1_000_000;
+const UNLIMITED = 9_223_372_036_854_775_807n;
+const units = (value: string | number) => Number(value) / SCALE;
 const fmt = (value: string | number) => money(units(value));
+const targetKey = (chain: string, wallet: string) => `${chain}:${wallet.toLowerCase()}`;
 
 function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
   if (!previous || !incoming.selected || previous.selected?.id !== incoming.selected.id) return incoming;
@@ -39,16 +43,18 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
   } };
 }
 
-export function CrosshairsDashboard({ request, environment }: { request: PaperRequest; environment?: "mainnet" | "testnet" }) {
+export function CrosshairsDashboard({ request, environment, domain }: { request: PaperRequest; environment?: "mainnet" | "testnet"; domain: Domain }) {
   const snapshot = useResourcePoller<Snapshot>(async (_token, signal) =>
-    await request("/v1/copytrading", { signal }, environment), () => {}, 30_000, true,
-    `crosshairs:${environment || "current"}`, () => {}, "Bots", true, merge);
+    await request(`/v1/copytrading?domain=${domain}`, { signal }, environment), () => {}, 30_000, true,
+    `crosshairs:${domain}:${environment || "current"}`, () => {}, "Bots", true, merge);
   const latest = useRef(snapshot.data);
   latest.current = snapshot.data;
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
   const [receiptCopyStatus, setReceiptCopyStatus] = useState("");
+  const [allocationMode, setAllocationMode] = useState<"equal" | "custom">("equal");
+  const [sliderValues, setSliderValues] = useState<Record<string, number>>({});
   const setData = snapshot.setData;
   useEffect(() => {
     const controller = new AbortController();
@@ -60,7 +66,7 @@ export function CrosshairsDashboard({ request, environment }: { request: PaperRe
             || new URLSearchParams(window.location.hash.replace(/^#/, "")).get("tgWebAppData") || "";
           const headers: Record<string, string> = { "X-Telegram-Init-Data": bridge || launch };
           if (environment) headers["X-TradePulse-Environment"] = environment;
-          const response = await fetch("/api/v1/copytrading/stream", { headers, credentials: "same-origin",
+          const response = await fetch(`/api/v1/copytrading/stream?domain=${domain}`, { headers, credentials: "same-origin",
             cache: "no-store", signal: controller.signal });
           if (!response.ok || !response.body) throw new Error();
           const reader = response.body.getReader();
@@ -83,7 +89,7 @@ export function CrosshairsDashboard({ request, environment }: { request: PaperRe
               }
             }
           } finally { await reader.cancel().catch(() => {}); }
-        } catch { /* Keep the last confirmed dashboard snapshot while the stream reconnects. */ }
+        } catch { /* Retain the last confirmed values while the stream reconnects. */ }
         if (!controller.signal.aborted) await new Promise<void>((resolve) => {
           const timer = window.setTimeout(finish, 3000);
           function finish() { window.clearTimeout(timer); controller.signal.removeEventListener("abort", finish); resolve(); }
@@ -93,73 +99,171 @@ export function CrosshairsDashboard({ request, environment }: { request: PaperRe
     };
     void run();
     return () => controller.abort();
-  }, [environment, setData]);
+  }, [domain, environment, setData]);
 
   const selected = snapshot.data?.selected;
+  useEffect(() => {
+    if (!selected) return;
+    const unlimited = selected.subscriptions.length === 0 || selected.subscriptions.every((item) => BigInt(item.maxUsd) === UNLIMITED);
+    setAllocationMode(unlimited ? "equal" : "custom");
+  }, [selected?.id, selected?.subscriptions]);
+
+  const positions = selected?.positions || [];
+  const open = positions.filter((position) => position.status === "OPEN" && Number(position.shares) > 0);
+  const capitalBasis = Number(selected?.cash || 0) + positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
+    .reduce((total, position) => total + Number(position.cost), 0);
+  const subscriptions = selected?.subscriptions || [];
+  const equalTargetCap = subscriptions.length ? Math.floor(capitalBasis / subscriptions.length) : 0;
+  const targetAllocation = (subscription: Subscription) => subscription.allocationUsd !== undefined
+    ? Number(subscription.allocationUsd)
+    : Math.min(equalTargetCap, BigInt(subscription.maxUsd) === UNLIMITED ? Number.MAX_SAFE_INTEGER : Number(subscription.maxUsd));
+  const allocatedCapital = subscriptions.reduce((total, subscription) => total + targetAllocation(subscription), 0);
+  const totalEquity = selected?.portfolio?.markValue == null ? null : Number(selected.cash) + Number(selected.portfolio.markValue);
+  const allocatedPercent = (amount: number) => capitalBasis > 0 ? (amount / capitalBasis) * 100 : 0;
+
+  const post = async (path: string, body: Record<string, unknown>, key: string) => {
+    if (!selected || pending[key]) return false;
+    setPending((value) => ({ ...value, [key]: true }));
+    try {
+      await request(path, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gameId: selected.id, ...body }) }, environment, 30_000);
+      void snapshot.refresh();
+      return true;
+    } catch {
+      void snapshot.refresh();
+      return false;
+    } finally { setPending((value) => ({ ...value, [key]: false })); }
+  };
   const act = async (trader: Trader) => {
     if (!selected) return;
     const wallet = trader.wallet.toLowerCase();
-    const key = `${trader.chain}:${wallet}`;
-    if (pending[key]) return;
-    const locked = selected.subscriptions.some((item) => item.chain === trader.chain && item.wallet.toLowerCase() === wallet);
-    setPending((value) => ({ ...value, [key]: true }));
+    const key = targetKey(trader.chain, wallet);
+    const locked = subscriptions.some((item) => item.chain === trader.chain && item.wallet.toLowerCase() === wallet);
     setFeedback((value) => ({ ...value, [key]: "" }));
-    try {
-      const result = await request(locked ? "/targets/unlock" : "/targets/lock", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gameId: selected.id, chain: trader.chain, wallet: trader.wallet }) }, environment, 30_000);
-      if (Array.isArray(result.liquidations)) {
-        const item = result.liquidations[0];
-        setFeedback((value) => ({ ...value, [key]: item
-          ? `${result.eventName} · VWAP ${item.exitVwap ? fmt(item.exitVwap) : "—"} · ${item.slippageBps ?? 0} bps · PnL ${fmt(item.realizedPnl || "0")}`
-          : result.eventName }));
-      } else setFeedback((value) => ({ ...value, [key]: result.locked ? "Target active" : "" }));
-      void snapshot.refresh();
-    } catch {
-      // The next poll reconciles an uncertain mutation against the authoritative active-target roster.
-      void snapshot.refresh();
-    } finally { setPending((value) => ({ ...value, [key]: false })); }
+    if (locked) {
+      if (!await post("/targets/unlock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`)) return;
+      const result = latest.current?.selected?.targetEvents.find((event) => event.chain === trader.chain && event.wallet.toLowerCase() === wallet);
+      setFeedback((value) => ({ ...value, [key]: result?.kind || "Target unlocked" }));
+    } else if (await post("/targets/lock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`)) {
+      setFeedback((value) => ({ ...value, [key]: "Target active" }));
+    }
+  };
+  const setMode = async (mode: "equal" | "custom") => {
+    if (mode === allocationMode || !selected) return;
+    if (await post("/targets/allocation", { mode }, `allocation-mode`)) setAllocationMode(mode);
+  };
+  const saveCap = async (subscription: Subscription, dollars: number) => {
+    const key = targetKey(subscription.chain, subscription.wallet);
+    const maxUsd = Math.max(0, Math.round(dollars * SCALE));
+    if (await post("/targets/allocation", { mode: "custom", chain: subscription.chain, wallet: subscription.wallet, maxUsd }, `allocation:${key}`)) {
+      setSliderValues((value) => ({ ...value, [key]: dollars }));
+    }
   };
 
   if (!selected) return null;
-  const open = selected.positions.filter((position) => position.status === "OPEN" && Number(position.shares) > 0);
-  return <div className={`bot-card ${styles.panel}`}>
-    <h2>Crosshairs</h2>
-    <section aria-label="Portfolio radar">
-      <h3>Portfolio equity</h3>
-      <p>{selected.portfolio?.markValue == null ? "—" : fmt(selected.portfolio.markValue)}</p>
-      <p>Realizable exit · {selected.portfolio?.exitValue == null ? "—" : fmt(selected.portfolio.exitValue)}</p>
-      <p>{open.length} active positions · Available bankroll {fmt(selected.cash)}</p>
+  const profiles = selected.traders || [];
+  const activeTargets = subscriptions.map((subscription) => {
+    const profile = profiles.find((trader) => trader.chain === subscription.chain && trader.wallet.toLowerCase() === subscription.wallet.toLowerCase());
+    const key = targetKey(subscription.chain, subscription.wallet);
+    const targetPositions = positions.filter((position) => position.targetChain === subscription.chain && position.targetWallet?.toLowerCase() === subscription.wallet.toLowerCase());
+    const realized = targetPositions.reduce((total, position) => total + Number(position.realized), 0);
+    const activePositions = targetPositions.filter((position) => position.status === "OPEN");
+    const unrealizedKnown = activePositions.every((position) => position.markValue != null);
+    const unrealized = activePositions.reduce((total, position) => total + Number(position.markValue || 0) - Number(position.cost), 0);
+    const amount = targetAllocation(subscription);
+    return { subscription, profile, key, amount, targetPositions, realized, activePositions, unrealizedKnown, unrealized };
+  });
+
+  return <div className={styles.dashboard}>
+    <section className={styles.allocationHeader} aria-label="Capital allocation">
+      <div className={styles.allocationStats}>
+        <div><span>Total Equity</span><strong>{totalEquity == null ? "—" : money(units(totalEquity))}</strong></div>
+        <div><span>Allocated Capital</span><strong>{money(units(allocatedCapital))}</strong></div>
+        <div><span>Available USDC</span><strong>{fmt(selected.cash)}</strong></div>
+      </div>
+      <div className={styles.allocationControls}>
+        <strong>Allocation mode</strong>
+        <div role="group" aria-label="Allocation mode">
+          <button type="button" aria-pressed={allocationMode === "equal"} disabled={pending["allocation-mode"]} onClick={() => void setMode("equal")}>Auto-Split Equally</button>
+          <button type="button" aria-pressed={allocationMode === "custom"} disabled={pending["allocation-mode"] || subscriptions.length === 0}
+            title={subscriptions.length === 0 ? "Lock a target before setting custom caps" : undefined} onClick={() => void setMode("custom")}>Custom Allocation</button>
+        </div>
+      </div>
+      <details className={styles.allocationDrawer}>
+        <summary>Allocation breakdown</summary>
+        <div>
+          {activeTargets.map(({ subscription, profile, key, amount }) => <p key={key}>
+            <span>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</span>
+            <strong>{money(units(amount))} · {allocatedPercent(amount).toFixed(1)}%</strong>
+          </p>)}
+          {activeTargets.length === 0 && <p>No active target allocations.</p>}
+        </div>
+      </details>
     </section>
-    <h3>Trader Discovery Radar</h3>
-    {(selected.traders || []).filter((trader) => ["BASE", "ETHEREUM", "POLYGON", "POLYMARKET"].includes(trader.chain)).map((trader) => {
-      const wallet = trader.wallet.toLowerCase();
-      const locked = selected.subscriptions.some((sub) => sub.chain === trader.chain && sub.wallet.toLowerCase() === wallet);
-      const key = `${trader.chain}:${wallet}`;
-      const positions = selected.positions.filter((position) => position.targetChain === trader.chain && position.targetWallet?.toLowerCase() === wallet);
-      const realized = positions.reduce((total, position) => total + Number(position.realized), 0);
-      const unsettled = positions.filter((position) => position.status === "OPEN");
-      const unrealizedKnown = unsettled.every((position) => position.markValue != null);
-      const unrealized = unsettled.reduce((total, position) => total + Number(position.markValue || 0) - Number(position.cost), 0);
-      return <article key={key} className={`product-card ${styles.targetCard}`}>
-        <header><strong>#{trader.rank} · {trader.chain}</strong>
-          <button type="button" className="small-action" disabled={pending[key]} onClick={() => void act(trader)}>
-            {locked ? "ACTIVE TARGET" : "LOCK TARGET"}</button></header>
-        <p>{(Number(trader.profile.win_rate) * 100).toFixed(1)}% win rate · 30D PnL {money(Number(trader.profile.realized_pnl_30d || 0))}</p>
-        <p>Specialty · {Array.isArray(trader.profile.preferred_categories) ? trader.profile.preferred_categories.join(", ") : "—"}</p>
-        {locked && <p>Target PnL · Realized {money(realized / 1_000_000)} · Unrealized {unrealizedKnown ? money(unrealized / 1_000_000) : "—"}</p>}
-        {feedback[key] && <small role="status">{feedback[key]}</small>}
-      </article>;
-    })}
-    <h3>Open positions</h3>
-    {open.map((position) => <p key={position.id}>{position.assetId.includes(":") ? "DEX position" : "Prediction position"}
-      · Cost {fmt(position.cost)} · Mark {position.markValue == null ? "—" : fmt(position.markValue)}</p>)}
-    <h3>Automatic execution feed</h3>
-    {selected.events.filter((event) => event.kind === "FILL").slice(0, 20).map((event) => <p key={event.id}>
-      {new Date(event.createdAt).toLocaleTimeString()} · {String(event.receipt.side || "TRADE")} · {fmt(event.cashDelta)}
-      <button type="button" className="small-action" onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</button>
-    </p>)}
-    {selected.targetEvents.map((event) => <p key={event.id}>{new Date(event.createdAt).toLocaleTimeString()} · {event.kind} · {event.chain}
-      <button type="button" className="small-action" onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</button></p>)}
+    <section className={styles.radarZone}>
+      <div className={styles.radarPanel}>
+        <header className={styles.zoneHeader}>
+          <div><h2>{domain === "crypto" ? "Crypto DEX Trader Radar" : "Polymarket Trader Radar"}</h2>
+            <p>{domain === "crypto" ? "EVM and Solana traders ranked by recent performance." : "Prediction traders ranked by 30D PnL, win rate, and category."}</p></div>
+          <span className={styles.countBadge}>{profiles.length} traders</span>
+        </header>
+        <div className={styles.traderGrid}>
+          {profiles.map((trader) => {
+            const key = targetKey(trader.chain, trader.wallet);
+            const subscription = subscriptions.find((item) => targetKey(item.chain, item.wallet) === key);
+            return <article key={key} className={styles.targetCard}>
+              <header><div><strong>#{trader.rank} · {trader.chain}</strong></div>
+                <button type="button" className="small-action" disabled={pending[`target:${key}`]} onClick={() => void act(trader)}>
+                  {subscription ? "ACTIVE TARGET" : "LOCK TARGET"}</button></header>
+              <div className={styles.traderMetrics}>
+                <div><span>30D PnL</span><strong>{money(Number(trader.profile.realized_pnl_30d || 0))}</strong></div>
+                <div><span>Win rate</span><strong>{(Number(trader.profile.win_rate || 0) * 100).toFixed(1)}%</strong></div>
+              </div>
+              <p className={styles.specialty}><span>Specialty</span> {Array.isArray(trader.profile.preferred_categories) ? trader.profile.preferred_categories.join(", ") : "—"}</p>
+              {feedback[key] && <small role="status">{feedback[key]}</small>}
+            </article>;
+          })}
+        </div>
+      </div>
+      <aside className={styles.activityPanel}>
+        <section>
+          <header className={styles.zoneHeader}><div><h2>Active Targets</h2><p>Allocated capital and live target PnL</p></div><span className={styles.countBadge}>{activeTargets.length}</span></header>
+          <div className={styles.activeTargetList}>
+            {activeTargets.map(({ subscription, profile, key, amount, realized, activePositions, unrealizedKnown, unrealized }) => {
+              const share = allocatedPercent(amount);
+              const currentSlider = sliderValues[key] ?? units(BigInt(subscription.maxUsd) === UNLIMITED ? amount : subscription.maxUsd);
+              return <article key={key} className={styles.activeTargetCard}>
+                <header><div><strong>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</strong></div>
+                  <button type="button" className="small-action" disabled={pending[`target:${key}`]} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</button></header>
+                <div className={styles.allocationAmount}><strong>{money(units(amount))}</strong><span>{share.toFixed(1)}% share</span></div>
+                {allocationMode === "custom" && <label className={styles.sliderLabel}><span>Target cap · {money(currentSlider)}</span>
+                  <input type="range" min="0" max={Math.max(1, units(equalTargetCap))} step="1" value={currentSlider}
+                    onChange={(event) => setSliderValues((value) => ({ ...value, [key]: Number(event.target.value) }))}
+                    onPointerUp={(event) => void saveCap(subscription, Number(event.currentTarget.value))}
+                    onKeyUp={(event) => void saveCap(subscription, Number(event.currentTarget.value))} />
+                </label>}
+                <p>{activePositions.length} open · Realized {money(realized / SCALE)} · Unrealized {unrealizedKnown ? money(unrealized / SCALE) : "—"}</p>
+              </article>;
+            })}
+            {activeTargets.length === 0 && <p className={styles.emptyTargets}>Lock a trader to start allocating your bankroll.</p>}
+          </div>
+        </section>
+        <section>
+          <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header>
+          <div className={styles.telemetryList}>
+            {selected.events.filter((event) => event.kind === "FILL").slice(0, 12).map((event) => <article key={event.id}>
+              <div><strong>{String(event.receipt.side || "TRADE")} · {fmt(event.cashDelta)}</strong><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
+              <button type="button" className="small-action" onClick={() => setReceipt(event.receipt)}>View receipt</button>
+            </article>)}
+            {selected.targetEvents.slice(0, 12).map((event) => <article key={event.id}>
+              <div><strong>{event.kind} · {event.chain}</strong><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
+              <button type="button" className="small-action" onClick={() => setReceipt(event.receipt)}>View receipt</button>
+            </article>)}
+            {selected.events.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Execution activity will appear here.</p>}
+          </div>
+        </section>
+      </aside>
+    </section>
     {receipt && <AccessibleDialog label="Execution receipt" onClose={() => setReceipt(null)}>
       <h2>Execution receipt</h2>
       {typeof receipt.asset_id === "string" && <p><button type="button" className="small-action" onClick={() => {

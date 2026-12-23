@@ -1342,7 +1342,7 @@ export function BotsWorkspace({
       </div>
       </DeskLocalized>
     );
-  if (view === "research" && data.user.is_admin && !flashbackOnly)
+  if (view === "research" && !flashbackOnly)
     return (
       <DeskLocalized>
         <TradingResearchWorkspace feature={researchFeature} onFeatureChange={setResearchFeature} onBack={() => setView("fleet")}
@@ -2176,13 +2176,13 @@ export function BotsWorkspace({
           </button>
         </div>
       </div>
-      {data.user.is_admin && !flashbackOnly && (
+      {!flashbackOnly && (
         <div className={researchStyles.entries}>
           <button className="product-card" type="button" onClick={() => { setResearchFeature("copy"); setView("research"); }}>
-            <span><strong>Copy Trading</strong><small>Position sizing</small></span><ChevronRight />
+            <span><strong>Crypto Copy Trading</strong><small>EVM and Solana DEX traders</small></span><ChevronRight />
           </button>
           <button className="product-card" type="button" onClick={() => { setResearchFeature("prediction"); setView("research"); }}>
-            <span><strong>Prediction Markets</strong><small>Polymarket markets</small></span><ChevronRight />
+            <span><strong>Polymarket Copy Trading</strong><small>Prediction trader radar</small></span><ChevronRight />
           </button>
         </div>
       )}

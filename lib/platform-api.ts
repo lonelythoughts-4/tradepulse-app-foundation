@@ -45,7 +45,8 @@ export async function proxyPlatformRequest(request: NextRequest, upstreamPath: s
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
     })
     const contentType = upstream.headers.get('content-type') || ''
-    if (upstreamPath === '/v1/admin/paper-trading/stream' && upstream.ok && contentType.includes('text/event-stream')) {
+    if ((upstreamPath === '/v1/admin/paper-trading/stream' || upstreamPath === '/v1/copytrading/stream')
+      && upstream.ok && contentType.includes('text/event-stream')) {
       return new NextResponse(upstream.body, { status: upstream.status, headers: {
         'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store',
         'x-tradepulse-request-id': requestId,

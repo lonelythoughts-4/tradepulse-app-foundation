@@ -60,3 +60,323 @@
     white-space: normal;
   }
 }
+
+.dashboard {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.allocationHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--line, rgba(255, 255, 255, .12));
+  border-radius: 14px;
+  background: var(--surface, rgba(255, 255, 255, .04));
+}
+
+.allocationStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.allocationStats > div,
+.traderMetrics > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.allocationStats span,
+.traderMetrics span,
+.specialty span {
+  color: var(--muted, #aeb4c0);
+  font-size: 12px;
+}
+
+.allocationStats strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(16px, 2vw, 22px);
+}
+
+.allocationControls {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.allocationControls > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.allocationControls button[aria-pressed="true"] {
+  border-color: currentColor;
+  background: rgba(113, 129, 255, .18);
+}
+
+.allocationDrawer {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, .12));
+  padding-top: 10px;
+}
+
+.allocationDrawer summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.allocationDrawer > div {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+.allocationDrawer p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.radarZone {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, .85fr);
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.radarPanel,
+.activityPanel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line, rgba(255, 255, 255, .12));
+  border-radius: 14px;
+  background: var(--surface, rgba(255, 255, 255, .04));
+}
+
+.activityPanel {
+  position: sticky;
+  top: 12px;
+}
+
+.activityPanel > section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.zoneHeader,
+.targetCard > header,
+.activeTargetCard > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.zoneHeader > div,
+.targetCard > header > div,
+.activeTargetCard > header > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.zoneHeader h2,
+.zoneHeader p {
+  margin: 0;
+}
+
+.zoneHeader p,
+.targetCard small,
+.activeTargetCard small {
+  color: var(--muted, #aeb4c0);
+  overflow-wrap: anywhere;
+}
+
+.countBadge {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(113, 129, 255, .15);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.traderGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.targetCard,
+.activeTargetCard {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line, rgba(255, 255, 255, .12));
+  border-radius: 12px;
+  background: rgba(0, 0, 0, .08);
+}
+
+.targetCard > header button,
+.activeTargetCard > header button {
+  flex: 0 0 auto;
+  min-height: 36px;
+}
+
+.targetCard > header small,
+.activeTargetCard > header small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.traderMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.traderMetrics strong {
+  overflow-wrap: anywhere;
+}
+
+.specialty,
+.activeTargetCard > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.specialty span {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.activeTargetList,
+.telemetryList {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.allocationAmount {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.allocationAmount strong {
+  font-size: 20px;
+}
+
+.allocationAmount span {
+  color: var(--muted, #aeb4c0);
+  font-size: 12px;
+}
+
+.sliderLabel {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.sliderLabel input {
+  width: 100%;
+  min-width: 0;
+  accent-color: #8995ff;
+}
+
+.telemetryList article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, .1));
+}
+
+.telemetryList article > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.telemetryList strong,
+.telemetryList time {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.telemetryList time,
+.emptyTargets {
+  color: var(--muted, #aeb4c0);
+}
+
+@media (max-width: 900px) {
+  .radarZone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .activityPanel {
+    position: static;
+  }
+}
+
+@media (max-width: 620px) {
+  .allocationHeader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .allocationControls {
+    justify-items: stretch;
+  }
+
+  .allocationControls > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .allocationControls button {
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .traderGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zoneHeader,
+  .targetCard > header,
+  .activeTargetCard > header {
+    flex-wrap: wrap;
+  }
+
+  .targetCard > header button,
+  .activeTargetCard > header button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .allocationStats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
