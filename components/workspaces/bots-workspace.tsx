@@ -1347,7 +1347,7 @@ export function BotsWorkspace({
   if (view === "research" && !flashbackOnly)
     return (
       <DeskLocalized>
-        <TradingResearchWorkspace feature={researchFeature} onFeatureChange={setResearchFeature} onBack={() => setView("fleet")}
+        <TradingResearchWorkspace feature={researchFeature} onBack={() => setView("fleet")}
           request={request} environment={requestEnvironment} />
       </DeskLocalized>
     );
