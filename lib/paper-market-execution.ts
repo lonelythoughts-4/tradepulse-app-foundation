@@ -22,6 +22,12 @@ function ceilDivide(numerator: bigint, denominator: bigint): bigint {
   return (numerator + denominator - ONE) / denominator;
 }
 
+function bigintPower(base: bigint, exponent: number): bigint {
+  let result = ONE;
+  for (let index = 0; index < exponent; index += 1) result *= base;
+  return result;
+}
+
 /**
  * BUY requests are denominated in USD excluding fees. SELL requests are in
  * shares. Supply a fresh executable book and the applicable fee rate.
@@ -61,9 +67,9 @@ export function quotePaperBook(input: {
     return empty("REJECTED_INSUFFICIENT_FUNDS");
   let feeNumerator = ZERO;
   const curve = input.feeCurve;
-  const curveDenominator = curve ? SCALE * (SCALE * SCALE) ** BigInt(curve.exponent) : ONE;
+  const curveDenominator = curve ? SCALE * bigintPower(SCALE * SCALE, curve.exponent) : ONE;
   const curvePart = (price: bigint, quantity: bigint) => curve
-    ? quantity * curve.rate * (price * (SCALE - price)) ** BigInt(curve.exponent) : ZERO;
+    ? quantity * curve.rate * bigintPower(price * (SCALE - price), curve.exponent) : ZERO;
   const feeFor = (amount: bigint, price = ZERO, quantity = ZERO) => curve
     ? (feeNumerator + curvePart(price, quantity) + curveDenominator * BigInt(5)) / (curveDenominator * BigInt(10)) * BigInt(10)
     : ceilDivide(amount * feeBps, BPS);
