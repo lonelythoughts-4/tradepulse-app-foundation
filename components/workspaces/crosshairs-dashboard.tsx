@@ -229,11 +229,11 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const unrealizedValue = unrealizedKnown
     ? openPositions.reduce((total, position) => total + Number(position.markValue || 0) - Number(position.cost), 0)
     : null;
-  const autoPace = selected.marketPreferences?.autoActivePace ?? true;
+  const autoPace = selected?.marketPreferences?.autoActivePace ?? true;
   const relaySubscription = subscriptions.find((subscription) => subscription.copyKind === "AUTO-RELAY");
-  const streamHealth = selected.streamHealth;
+  const streamHealth = selected?.streamHealth;
   const streamStatus = subscriptions.length === 0 ? "IDLE" : streamHealth?.ws_connected ? "LISTENING" : "RECONNECTING";
-  const primaryQuietMs = selected.paceStatus?.primaryQuietMs ?? selected.primaryQuietMs ?? null;
+  const primaryQuietMs = selected?.paceStatus?.primaryQuietMs ?? selected?.primaryQuietMs ?? null;
   const relayStatusLabel = !autoPace
     ? relaySubscription ? "RELEASING" : "OFF"
     : relaySubscription ? `ACTIVE · ${relaySubscription.chain}`
@@ -243,8 +243,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const relayStatusClass = relaySubscription
     ? autoPace ? styles.relayActive : styles.streamReconnecting
     : !autoPace ? styles.streamIdle : styles.relayWatching;
-  const paceCount = selected.dailyPace?.executions24h ?? 0;
-  const paceTarget = selected.dailyPace?.target ?? 8;
+  const paceCount = selected?.dailyPace?.executions24h ?? 0;
+  const paceTarget = selected?.dailyPace?.target ?? 8;
   const allocatedPercent = (amount: number) => capitalBasis > 0 ? (amount / capitalBasis) * 100 : 0;
 
   const post = async (path: string, body: Record<string, unknown>, key: string): Promise<{ ok: boolean; result?: Record<string, unknown> }> => {
