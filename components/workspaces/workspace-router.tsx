@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { getWorkspacePresencePlan } from "./workspace-motion";
 
 export type CoreWorkspaceRoute = "Dashboard" | "Synthetic" | "Wallet";

@@ -157,6 +157,129 @@
   border-top: 1px solid var(--border, rgba(255, 255, 255, .12));
 }
 
+.runtimeHud,
+.relayStatus {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, .12));
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--tp-surface-raised, rgba(255, 255, 255, .06)) 58%, transparent);
+}
+
+.runtimeHudHeader,
+.relayStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px 14px;
+}
+
+.runtimeHudHeader > strong,
+.relayStatus > div > strong {
+  font-size: 13px;
+}
+
+.runtimeHudHeader > span,
+.relayStatus > span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 1px solid var(--border, rgba(255, 255, 255, .14));
+  border-radius: 999px;
+  font: 650 10px var(--font-jetbrains-mono, monospace), monospace;
+  letter-spacing: .035em;
+  white-space: nowrap;
+}
+
+.streamLive,
+.relayActive {
+  border-color: color-mix(in srgb, var(--tp-positive) 40%, var(--border)) !important;
+  background: color-mix(in srgb, var(--tp-positive) 10%, transparent);
+  color: var(--tp-positive);
+}
+
+.streamReconnecting,
+.relayWatching {
+  border-color: color-mix(in srgb, var(--tp-accent) 38%, var(--border)) !important;
+  background: var(--tp-accent-wash, rgba(113, 129, 255, .12));
+  color: var(--tp-text, #e6eaf2);
+}
+
+.streamIdle {
+  background: color-mix(in srgb, var(--tp-supporting-text, #aeb4c0) 8%, transparent);
+  color: var(--tp-supporting-text, #aeb4c0);
+}
+
+.runtimeMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.runtimeMetrics > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.runtimeMetrics > div > span,
+.runtimeMetrics small {
+  color: var(--tp-supporting-text, #aeb4c0);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.runtimeMetrics strong {
+  font-family: var(--font-jetbrains-mono), monospace;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.runtimeMetrics small {
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.relayStatus {
+  align-items: center;
+}
+
+.relayStatus > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.relayStatus p {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--tp-supporting-text, #aeb4c0);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.valueFlashUp,
+.valueFlashDown {
+  border-radius: 3px;
+  transition: color 220ms ease, background-color 220ms ease;
+}
+
+.valueFlashUp {
+  background-color: color-mix(in srgb, var(--tp-positive) 13%, transparent);
+  color: var(--tp-positive);
+}
+
+.valueFlashDown {
+  background-color: color-mix(in srgb, var(--tp-negative) 13%, transparent);
+  color: var(--tp-negative);
+}
+
 .paceHeader {
   display: flex;
   align-items: center;
@@ -442,6 +565,69 @@
   min-height: 36px;
 }
 
+.targetAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
+
+.reticle {
+  position: relative;
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border: 1px solid color-mix(in srgb, var(--tp-accent) 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tp-accent) 10%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tp-accent) 25%, transparent);
+}
+
+.reticle::before,
+.reticle::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  background: var(--tp-accent);
+  content: "";
+  transform: translate(-50%, -50%);
+}
+
+.reticle::before {
+  width: 15px;
+  height: 1px;
+}
+
+.reticle::after {
+  width: 1px;
+  height: 15px;
+}
+
+.relayKind,
+.primaryKind {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border: 1px solid var(--border, rgba(255, 255, 255, .16));
+  border-radius: 999px;
+  color: var(--tp-supporting-text, #aeb4c0);
+  font: 650 9px var(--font-jetbrains-mono, monospace), monospace;
+  letter-spacing: .025em;
+  vertical-align: middle;
+}
+
+.relayKind {
+  border-color: color-mix(in srgb, var(--tp-accent) 40%, var(--border));
+  background: var(--tp-accent-wash, rgba(113, 129, 255, .12));
+  color: var(--tp-text, #e6eaf2);
+}
+
 .targetCard > header small,
 .activeTargetCard > header small {
   max-width: 100%;
@@ -546,6 +732,11 @@
   min-width: 0;
   padding: 9px 0;
   border-bottom: 1px solid var(--border, rgba(255, 255, 255, .1));
+}
+
+.telemetryList .feedEntry {
+  padding: 9px 8px;
+  border-radius: 8px;
 }
 
 .telemetryList article > div {
@@ -812,7 +1003,30 @@
 
   .targetCard > header button,
   .activeTargetCard > header button {
+    width: auto;
+  }
+
+  .targetAction {
     width: 100%;
+    justify-content: flex-start;
+  }
+
+  .targetAction button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .runtimeMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .runtimeMetrics > div:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .relayStatus {
+    align-items: flex-start;
   }
 }
 

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { AccessibleDialog } from "./accessible-dialog";
 import { TelegramAuthPage } from "./auth-entry";
 import authEntryStyles from "./auth-entry.module.css";

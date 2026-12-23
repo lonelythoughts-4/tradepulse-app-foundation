@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, usePresence, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, usePresence, useReducedMotion } from "motion/react";
 
 type DialogEntry = { backdrop: HTMLDivElement; panel: HTMLDivElement };
 const dialogs: DialogEntry[] = [];

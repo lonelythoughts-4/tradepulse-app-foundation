@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useSpring } from "motion/react";
 import { AccessibleDialog } from "../accessible-dialog";
 import { type PaperRequest } from "./paper-admin-panel";
 import { money } from "./shared-ui";
@@ -16,15 +16,26 @@ type Position = { id: string; assetId: string; shares: string; cost: string; rea
   questionTitle?: string; outcome?: string | null; shareCount?: string; avgEntryPrice?: string | null;
   liveMarkPrice?: string | null; unrealizedPnl?: string | null; realizableExitValue?: string | null; assetName?: string;
   closesAt?: number | null };
-type Subscription = { chain: string; wallet: string; maxUsd: string; allocationUsd?: string };
+type Subscription = { chain: string; wallet: string; maxUsd: string; allocationUsd?: string;
+  copyKind?: "PRIMARY COPY" | "AUTO-RELAY" };
 type Event = { id: string; kind: string; cashDelta: string; createdAt: number; targetChain?: string | null;
   targetWallet?: string | null; traderRank?: number | null; receipt: Record<string, unknown> };
+type CopyTelemetry = { copyFidelityPercent: number | null; avgSlippageDriftPercent: number | null;
+  avgReactionLatencyMs: number | null; sampleCount: number; windowMs: number };
+type StreamHealth = { ws_connected: boolean; last_event_ms_ago: number | null; blocks_scanned: number;
+  engine_heartbeat_ms_ago?: number | null; streams?: Record<string, { ws_connected: boolean;
+    last_event_at_ms: number | null; blocks_scanned: number }> };
 type Snapshot = { asOf: number; selected: null | { id: string; cash: string; startingCash?: string | null; positions: Position[]; openPositions?: Position[]; events: Event[];
   targetEvents: Array<{ id: string; chain: string; wallet: string; traderRank?: number | null; kind: string; createdAt: number; receipt: Record<string, unknown> }>;
   subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationTargetCount?: number;
   dailyPace?: { executions24h: number; target: number };
   marketPreferences?: { closingSoon: boolean; autoActivePace: boolean };
-  portfolio?: { markValue: string | null; exitValue: string | null } } };
+  portfolio?: { markValue: string | null; exitValue: string | null };
+  relay?: { chain: string; wallet: string; capUsd: string; attachedAt: number } | null;
+  primaryQuietMs?: number | null; copyTelemetry?: CopyTelemetry; streamHealth?: StreamHealth;
+  ws_connected?: boolean; last_event_ms_ago?: number | null; blocks_scanned?: number;
+  paceStatus?: { enabled: boolean; executions24h: number; target: number;
+    primaryQuietMs: number | null; relayActive: boolean } } };
 
 const SCALE = 1_000_000;
 const UNLIMITED = "9223372036854775807";
@@ -45,6 +56,13 @@ const activityAge = (timestamp: unknown) => {
   if (seconds < 3600) return `Last active: ${Math.floor(seconds / 60)}m ago`;
   if (seconds < 86400) return `Last active: ${Math.floor(seconds / 3600)}h ago`;
   return `Last active: ${Math.floor(seconds / 86400)}d ago`;
+};
+const elapsedAge = (milliseconds: number | null | undefined) => {
+  if (milliseconds == null) return "No recent event";
+  if (milliseconds < 60_000) return "just now";
+  if (milliseconds < 3_600_000) return `${Math.floor(milliseconds / 60_000)}m ago`;
+  if (milliseconds < 86_400_000) return `${Math.floor(milliseconds / 3_600_000)}h ago`;
+  return `${Math.floor(milliseconds / 86_400_000)}d ago`;
 };
 const explorerAddress = (chain: string, wallet: string) => chain === "POLYMARKET"
   ? `https://polymarket.com/profile/${encodeURIComponent(wallet)}`
@@ -74,11 +92,55 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
       .map((event) => [event.id, event])).values()].sort((a, b) => b.createdAt - a.createdAt),
     marketPreferences: incoming.selected.marketPreferences ?? previous.selected.marketPreferences,
     dailyPace: incoming.selected.dailyPace ?? previous.selected.dailyPace,
+    copyTelemetry: incoming.selected.copyTelemetry ?? previous.selected.copyTelemetry,
+    paceStatus: incoming.selected.paceStatus ?? previous.selected.paceStatus,
     portfolio: {
       markValue: incoming.selected.portfolio?.markValue ?? previous.selected.portfolio?.markValue ?? null,
       exitValue: incoming.selected.portfolio?.exitValue ?? previous.selected.portfolio?.exitValue ?? null,
     },
   } };
+}
+
+function AnimatedValue({ value, format, reduceMotion, label }: { value: number | null;
+  format: (value: number) => string; reduceMotion: boolean; label: string }) {
+  const spring = useSpring(value ?? 0, { stiffness: 420, damping: 28 });
+  const [displayValue, setDisplayValue] = useState<number | null>(value);
+  const [flash, setFlash] = useState<"up" | "down" | null>(null);
+  const previousValue = useRef<number | null>(value);
+  useMotionValueEvent(spring, "change", (next) => {
+    setDisplayValue(next);
+  });
+  useEffect(() => {
+    if (value === null) {
+      spring.jump(0);
+      setDisplayValue(null);
+      return;
+    }
+    if (reduceMotion) spring.jump(value);
+    else spring.set(value);
+    if (reduceMotion) setDisplayValue(value);
+  }, [reduceMotion, spring, value]);
+  useEffect(() => {
+    const previous = previousValue.current;
+    previousValue.current = value;
+    if (value === null || previous === null || value === previous) return;
+    setFlash(value > previous ? "up" : "down");
+    const timer = window.setTimeout(() => setFlash(null), 220);
+    return () => window.clearTimeout(timer);
+  }, [value]);
+  return <motion.span className={flash === "up" ? styles.valueFlashUp : flash === "down" ? styles.valueFlashDown : undefined}
+    aria-label={label}>{displayValue === null ? "—" : format(displayValue)}</motion.span>;
+}
+
+function CrosshairReticle({ active, scanning, reduceMotion }: { active: boolean; scanning: boolean; reduceMotion: boolean }) {
+  return <motion.span aria-hidden="true" className={styles.reticle}
+    initial={reduceMotion ? { opacity: 0, scale: 1 } : { opacity: 0, scale: 0.56 }}
+    animate={reduceMotion ? { opacity: active ? 1 : 0, scale: 1 } : active ? scanning ? {
+      opacity: [0.94, 0.65, 0.94], scale: [1, 1.04, 1],
+    } : { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.78 }}
+    transition={reduceMotion ? { duration: 0.12 } : active && scanning
+      ? { type: "spring", stiffness: 420, damping: 28, repeat: Infinity, repeatType: "mirror", repeatDelay: 0.18 }
+      : { type: "spring", stiffness: 420, damping: 28 }} />;
 }
 
 export function CrosshairsDashboard({ request, environment, domain }: { request: PaperRequest; environment?: "mainnet" | "testnet"; domain: Domain }) {
@@ -163,6 +225,26 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     : Math.min(equalTargetCap, subscription.maxUsd === UNLIMITED ? Number.MAX_SAFE_INTEGER : Number(subscription.maxUsd));
   const deployedCapital = positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
     .reduce((total, position) => total + Number(position.cost), 0);
+  const unrealizedKnown = openPositions.every((position) => position.markValue != null);
+  const unrealizedValue = unrealizedKnown
+    ? openPositions.reduce((total, position) => total + Number(position.markValue || 0) - Number(position.cost), 0)
+    : null;
+  const autoPace = selected.marketPreferences?.autoActivePace ?? true;
+  const relaySubscription = subscriptions.find((subscription) => subscription.copyKind === "AUTO-RELAY");
+  const streamHealth = selected.streamHealth;
+  const streamStatus = subscriptions.length === 0 ? "IDLE" : streamHealth?.ws_connected ? "LISTENING" : "RECONNECTING";
+  const primaryQuietMs = selected.paceStatus?.primaryQuietMs ?? selected.primaryQuietMs ?? null;
+  const relayStatusLabel = !autoPace
+    ? relaySubscription ? "RELEASING" : "OFF"
+    : relaySubscription ? `ACTIVE · ${relaySubscription.chain}`
+      : !subscriptions.length ? "LOCK A TARGET"
+        : primaryQuietMs != null && primaryQuietMs >= 20 * 60_000 ? "CHECKING CANDIDATES"
+          : primaryQuietMs != null ? `WATCHING · ${Math.floor(primaryQuietMs / 60_000)}M IDLE` : "WATCHING TARGETS";
+  const relayStatusClass = relaySubscription
+    ? autoPace ? styles.relayActive : styles.streamReconnecting
+    : !autoPace ? styles.streamIdle : styles.relayWatching;
+  const paceCount = selected.dailyPace?.executions24h ?? 0;
+  const paceTarget = selected.dailyPace?.target ?? 8;
   const allocatedPercent = (amount: number) => capitalBasis > 0 ? (amount / capitalBasis) * 100 : 0;
 
   const post = async (path: string, body: Record<string, unknown>, key: string): Promise<{ ok: boolean; result?: Record<string, unknown> }> => {
@@ -309,17 +391,27 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   return <div className={styles.dashboard}>
     <section className={styles.allocationHeader} aria-label="Strategy allocation">
       <div className={styles.allocationStats}>
-        <div><span>Total Equity</span><strong>{selected.portfolio?.markValue == null ? "—" : fmt(selected.portfolio.markValue)}</strong></div>
-        <div><span>Bot Allocation</span><strong>{selected.startingCash ? fmt(selected.startingCash) : fmt(selected.allocationBasis ?? selected.cash)}</strong></div>
-        <div><span>In Positions</span><strong>{money(units(deployedCapital))}</strong></div>
-        <div><span>Available</span><strong>{fmt(selected.cash)}</strong></div>
+        <div><span>Total Equity</span><strong><AnimatedValue key={`${selected.id}:equity`}
+          value={selected.portfolio?.markValue == null ? null : units(selected.portfolio.markValue)}
+          format={money} reduceMotion={reduceMotion} label="Total equity" /></strong></div>
+        <div><span>Bot Allocation</span><strong><AnimatedValue key={`${selected.id}:allocation`}
+          value={units(selected.startingCash || selected.allocationBasis || selected.cash)}
+          format={money} reduceMotion={reduceMotion} label="Bot allocation" /></strong></div>
+        <div><span>In Positions</span><strong><AnimatedValue key={`${selected.id}:deployed`}
+          value={units(deployedCapital)} format={money} reduceMotion={reduceMotion} label="Capital in positions" /></strong></div>
+        <div><span>Available</span><strong><AnimatedValue key={`${selected.id}:available`}
+          value={units(selected.cash)} format={money} reduceMotion={reduceMotion} label="Available balance" /></strong></div>
+        <div><span>Unrealized PnL</span><strong><AnimatedValue key={`${selected.id}:unrealized`}
+          value={unrealizedValue === null ? null : units(unrealizedValue)} format={money}
+          reduceMotion={reduceMotion} label="Unrealized profit and loss" /></strong></div>
       </div>
       <p className={styles.allocationNote}>Total equity combines available cash and live position marks. Locked targets share allocation automatically.</p>
       <div className={styles.paceSection}>
         <div className={styles.paceHeader}>
           <span className={styles.paceHeading}>Execution pace</span>
           <span className={styles.paceBadge} aria-label={`Fills in the last 24 hours: ${selected.dailyPace?.executions24h ?? 0} of 8`}>
-            {selected.dailyPace?.executions24h ?? 0} / 8 fills · 24h
+            <AnimatedValue key={`${selected.id}:fills`} value={paceCount} format={(value) => `${Math.round(value)} / ${paceTarget} fills · 24h`}
+              reduceMotion={reduceMotion} label={`Fills in the last 24 hours: ${paceCount} of ${paceTarget}`} />
           </span>
         </div>
         <div className={styles.preferenceGrid}>
@@ -329,7 +421,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             transition={{ duration: 0.18 }} onClick={() => void setPreference("autoActivePace", !(selected.marketPreferences?.autoActivePace ?? true))}>
             <span className={styles.preferenceCopy}>
               <strong>Auto-Active Pace</strong>
-              <small>With targets locked, adds an eligible trader if fills stay below 8 per 24h and all targets are idle for 2h.</small>
+              <small>With targets locked, adds a verified active trader after 20 minutes of target inactivity while fills stay below 8 per 24h.</small>
             </span>
             <span className={styles.preferenceState}>{pending["preference:autoActivePace"] ? "Saving" : (selected.marketPreferences?.autoActivePace ?? true) ? "On" : "Off"}</span>
           </motion.button>
@@ -345,6 +437,29 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           </motion.button>}
         </div>
       </div>
+      <section className={styles.runtimeHud} aria-label="Copy execution telemetry">
+        <div className={styles.runtimeHudHeader}><strong>Copy execution telemetry</strong>
+          <span className={streamStatus === "LISTENING" ? styles.streamLive : streamStatus === "RECONNECTING" ? styles.streamReconnecting : styles.streamIdle}>
+            {streamStatus === "LISTENING" ? "STREAM LISTENING" : streamStatus === "RECONNECTING" ? "STREAM RECONNECTING" : "STREAM IDLE"}
+          </span>
+        </div>
+        <div className={styles.runtimeMetrics}>
+          <div><span>Copy fidelity · 24h</span><strong><AnimatedValue key={`${selected.id}:fidelity`}
+            value={selected.copyTelemetry?.copyFidelityPercent ?? null}
+            format={(value) => `${value.toFixed(2)}%`} reduceMotion={reduceMotion} label="Copy fidelity" /></strong>
+            <small>{selected.copyTelemetry?.sampleCount ?? 0} fills with slippage data</small></div>
+          <div><span>Bot reaction latency</span><strong><AnimatedValue key={`${selected.id}:latency`}
+            value={selected.copyTelemetry?.avgReactionLatencyMs ?? null}
+            format={(value) => `${Math.round(value)} ms`} reduceMotion={reduceMotion} label="Average bot reaction latency" /></strong>
+            <small>Average across fills in the last 24h</small></div>
+          <div><span>Source activity</span><strong>{elapsedAge(streamHealth?.last_event_ms_ago)}</strong>
+            <small>{(streamHealth?.blocks_scanned ?? 0).toLocaleString()} blocks scanned</small></div>
+        </div>
+      </section>
+      <section className={styles.relayStatus} aria-label="Auto-Relay status">
+        <div><strong>Auto-Relay</strong><p>When primary targets are quiet for 20 minutes, an active verified trader can temporarily enter the normal copy roster. The relay releases on the next primary trade.</p></div>
+        <span className={relayStatusClass}>{relayStatusLabel}</span>
+      </section>
     </section>
     <section className={styles.radarZone}>
       <div className={styles.radarPanel}>
@@ -386,8 +501,11 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             const subscription = subscriptions.find((item) => targetKey(item.chain, item.wallet) === key);
             return <motion.article key={key} className={styles.targetCard} layout={!reduceMotion} {...itemMotion}>
               <header><div><strong>#{trader.rank} · {trader.chain}</strong></div>
-                <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(trader)}>
-                  {subscription ? "ACTIVE TARGET" : "LOCK TARGET"}</motion.button></header>
+                <span className={styles.targetAction}>
+                  {subscription && <CrosshairReticle active scanning={streamStatus === "LISTENING"} reduceMotion={reduceMotion} />}
+                  <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(trader)}>
+                    {subscription ? "ACTIVE TARGET" : "LOCK TARGET"}</motion.button>
+                </span></header>
               {addressControls(trader.chain, trader.wallet)}
               <div className={styles.traderMetrics}>
                 <div><span>30D PnL</span><strong>{money(Number(trader.profile.realized_pnl_30d || 0))}</strong></div>
@@ -427,12 +545,16 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             {activeTargets.map(({ subscription, profile, key, amount, realized, activePositions, unrealizedKnown, unrealized, targetPositions }) => {
               const share = allocatedPercent(amount);
               return <motion.article key={key} className={styles.activeTargetCard} layout={!reduceMotion} {...itemMotion}>
-                <header><div><strong>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</strong></div>
-                  <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</motion.button></header>
+                <header><div><strong>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</strong>
+                  <span className={subscription.copyKind === "AUTO-RELAY" ? styles.relayKind : styles.primaryKind}>{subscription.copyKind || "PRIMARY COPY"}</span></div>
+                  <span className={styles.targetAction}><CrosshairReticle active scanning={streamStatus === "LISTENING"} reduceMotion={reduceMotion} />
+                    <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</motion.button></span></header>
                 {addressControls(subscription.chain, subscription.wallet)}
                 <div className={styles.allocationAmount}><strong>{money(units(amount))}</strong><span>automatic share · {share.toFixed(1)}%</span></div>
                 {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
-                <p>{activePositions.length} open · Realized {money(realized / SCALE)} · Unrealized {unrealizedKnown ? money(unrealized / SCALE) : "—"}</p>
+                <p>{activePositions.length} open · Realized {money(realized / SCALE)} · Unrealized <AnimatedValue key={`${key}:unrealized`}
+                  value={unrealizedKnown ? unrealized / SCALE : null} format={money} reduceMotion={reduceMotion}
+                  label={`${subscription.copyKind || "Primary copy"} unrealized profit and loss`} /></p>
                 <details className={styles.targetPositions}><summary>Positions · {activePositions.length}</summary>{activePositions.map(positionCard)}</details>
               </motion.article>;
             })}
@@ -449,8 +571,14 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         <section>
           <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header>
           <div className={styles.telemetryList}><AnimatePresence initial={false} mode="popLayout">
-            {fillEvents.map((event) => <motion.article key={event.id} layout={!reduceMotion} {...itemMotion}>
-              <div><strong>{String(event.receipt.side || "TRADE")} · {fmt(event.cashDelta)}</strong>
+            {fillEvents.map((event) => <motion.article key={event.id} className={styles.feedEntry}
+              layout={!reduceMotion} {...itemMotion}
+              initial={{ opacity: 0, x: reduceMotion ? 0 : 14, y: 0,
+                backgroundColor: reduceMotion ? "transparent" : "var(--tp-accent-wash, rgba(113, 129, 255, .16))" }}
+              animate={{ opacity: 1, x: 0, y: 0, backgroundColor: "transparent" }}
+              transition={{ duration: reduceMotion ? 0.12 : 0.22, ease: [0.16, 1, 0.3, 1] }}>
+              <div><strong>{String(event.receipt.side || "TRADE")} · {fmt(event.cashDelta)}
+                  <span className={event.receipt.copyKind === "AUTO-RELAY" ? styles.relayKind : styles.primaryKind}>{String(event.receipt.copyKind || "PRIMARY COPY")}</span></strong>
                 <span>{(() => { const position = positions.find((item) => item.id === event.receipt.position_id); return position ? positionName(position) : String(event.receipt.asset_id || "Asset"); })()}</span>
                 <span>{event.targetChain ? `${event.traderRank ? `#${event.traderRank} · ` : ""}${shorten(event.targetWallet || "")} · ` : ""}Fill {Number(event.receipt.shares || 0) > 0 && event.receipt.notional != null ? money(Number(event.receipt.notional) / Number(event.receipt.shares)) : "—"}</span>
                 <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
