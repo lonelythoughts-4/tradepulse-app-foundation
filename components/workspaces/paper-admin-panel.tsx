@@ -134,7 +134,7 @@ export function usePaperAdmin(request: PaperRequest, environment?: "mainnet" | "
     void run();
     return () => controller.abort();
   }, [gameId, environment, setStreamData]);
-  const act = async (key: string, body: Record<string, unknown>) => {
+  const act = async (key: string, body: Record<string, unknown>, path = "/v1/admin/paper-trading") => {
     if (inFlight.current.has(key)) return null;
     const fingerprint = JSON.stringify(body);
     const previous = requestIds.current.get(key);
@@ -147,7 +147,7 @@ export function usePaperAdmin(request: PaperRequest, environment?: "mainnet" | "
     setPending((value) => ({ ...value, [key]: true }));
     setMessages((value) => ({ ...value, [key]: "" }));
     try {
-      const result = await request("/v1/admin/paper-trading", {
+      const result = await request(path, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, requestId: entry.id }),
       }, environment, 30_000);
@@ -283,6 +283,13 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
       </details>}
       {feature === "copy" && selected && <details><summary>Discovered traders and filters</summary>
         {selected.traders?.map((trader) => <div key={`${trader.chain}:${trader.wallet}`}>
+          {(() => {
+            const locked = selected.subscriptions.some((sub) => sub.chain === trader.chain && sub.wallet.toLowerCase() === trader.wallet.toLowerCase());
+            const key = `target:${trader.chain}:${trader.wallet.toLowerCase()}`;
+            return <button type="button" className="small-action" disabled={paper.pending[key] || !paper.gameId}
+              onClick={() => void paper.act(key, { gameId: paper.gameId, chain: trader.chain, wallet: trader.wallet },
+                locked ? "/targets/unlock" : "/targets/lock")}>{locked ? "ACTIVE TARGET" : "LOCK TARGET"}</button>;
+          })()}
           <strong>#{trader.rank} · {trader.chain}</strong><p>{trader.wallet}</p>
           <p>Win rate {(Number(trader.profile.win_rate) * 100).toFixed(1)}% · 30D PnL {display(String(Number(trader.profile.realized_pnl_30d) * 1000000))}</p>
           <p>Average bet {money(Number(trader.profile.avg_bet_size_usd))} · {Array.isArray(trader.profile.preferred_categories)
