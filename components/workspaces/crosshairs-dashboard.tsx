@@ -20,7 +20,7 @@ type Snapshot = { asOf: number; selected: null | { id: string; cash: string; pos
   portfolio?: { markValue: string | null; exitValue: string | null } } };
 
 const SCALE = 1_000_000;
-const UNLIMITED = 9_223_372_036_854_775_807n;
+const UNLIMITED = "9223372036854775807";
 const units = (value: string | number) => Number(value) / SCALE;
 const fmt = (value: string | number) => money(units(value));
 const targetKey = (chain: string, wallet: string) => `${chain}:${wallet.toLowerCase()}`;
@@ -53,6 +53,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   latest.current = snapshot.data;
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
   const [receiptCopyStatus, setReceiptCopyStatus] = useState("");
   const [allocationMode, setAllocationMode] = useState<"equal" | "custom">("equal");
@@ -117,22 +118,29 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const equalTargetCap = selected?.allocationTargetCount ? Math.floor(capitalBasis / selected.allocationTargetCount) : 0;
   const targetAllocation = (subscription: Subscription) => subscription.allocationUsd !== undefined
     ? Number(subscription.allocationUsd)
-    : Math.min(equalTargetCap, BigInt(subscription.maxUsd) === UNLIMITED ? Number.MAX_SAFE_INTEGER : Number(subscription.maxUsd));
+    : Math.min(equalTargetCap, subscription.maxUsd === UNLIMITED ? Number.MAX_SAFE_INTEGER : Number(subscription.maxUsd));
   const allocatedCapital = subscriptions.reduce((total, subscription) => total + targetAllocation(subscription), 0);
+  const deployedCapital = positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
+    .reduce((total, position) => total + Number(position.cost), 0);
+  const hasOtherDomainTargets = Number(selected?.allocationTargetCount || 0) > subscriptions.length;
   const totalEquity = selected?.portfolio?.markValue == null ? null : Number(selected.portfolio.markValue);
   const allocatedPercent = (amount: number) => capitalBasis > 0 ? (amount / capitalBasis) * 100 : 0;
 
-  const post = async (path: string, body: Record<string, unknown>, key: string) => {
-    if (!selected || pending[key]) return false;
+  const post = async (path: string, body: Record<string, unknown>, key: string): Promise<{ ok: boolean; result?: Record<string, unknown> }> => {
+    if (!selected || pending[key]) return { ok: false };
     setPending((value) => ({ ...value, [key]: true }));
+    setActionErrors((value) => ({ ...value, [key]: "" }));
     try {
-      await request(path, { method: "POST", headers: { "Content-Type": "application/json" },
+      const result = await request(path, { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ gameId: selected.id, ...body }) }, environment, 30_000);
-      void snapshot.refresh();
-      return true;
-    } catch {
-      void snapshot.refresh();
-      return false;
+      void snapshot.refresh().catch(() => {});
+      return { ok: true, result: result && typeof result === "object" ? result as Record<string, unknown> : {} };
+    } catch (error) {
+      void snapshot.refresh().catch(() => {});
+      const responseMessage = error && typeof error === "object" && "responseMessage" in error
+        ? String((error as { responseMessage?: unknown }).responseMessage || "") : "";
+      setActionErrors((value) => ({ ...value, [key]: responseMessage || "Could not complete this action. Try again." }));
+      return { ok: false };
     } finally { setPending((value) => ({ ...value, [key]: false })); }
   };
   const act = async (trader: Trader) => {
@@ -142,26 +150,45 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     const locked = subscriptions.some((item) => item.chain === trader.chain && item.wallet.toLowerCase() === wallet);
     setFeedback((value) => ({ ...value, [key]: "" }));
     if (locked) {
-      if (!await post("/targets/unlock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`)) return;
-      const result = latest.current?.selected?.targetEvents.find((event) => event.chain === trader.chain && event.wallet.toLowerCase() === wallet);
-      setFeedback((value) => ({ ...value, [key]: result?.kind || "Target unlocked" }));
-    } else if (await post("/targets/lock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`)) {
+      const response = await post("/targets/unlock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`);
+      if (!response.ok) return;
+      const result = response.result || {};
+      const liquidations = Array.isArray(result.liquidations) ? result.liquidations as Array<Record<string, unknown>> : [];
+      const exit = liquidations[0];
+      const detail = exit
+        ? ` · VWAP ${exit.exitVwap ? fmt(String(exit.exitVwap)) : "—"} · ${Number(exit.slippageBps || 0)} bps · PnL ${fmt(String(exit.realizedPnl || "0"))}`
+        : "";
+      setFeedback((value) => ({ ...value, [key]: `${String(result.eventName || "Target unlocked")}${detail}` }));
+    } else if ((await post("/targets/lock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`)).ok) {
       setFeedback((value) => ({ ...value, [key]: "Target active" }));
     }
   };
   const setMode = async (mode: "equal" | "custom") => {
     if (mode === allocationMode || !selected) return;
-    if (await post("/targets/allocation", { mode }, `allocation-mode`)) setAllocationMode(mode);
+    if ((await post("/targets/allocation", { mode }, `allocation-mode`)).ok) setAllocationMode(mode);
   };
   const saveCap = async (subscription: Subscription, dollars: number) => {
     const key = targetKey(subscription.chain, subscription.wallet);
     const maxUsd = Math.max(0, Math.round(dollars * SCALE));
-    if (await post("/targets/allocation", { mode: "custom", chain: subscription.chain, wallet: subscription.wallet, maxUsd }, `allocation:${key}`)) {
+    if ((await post("/targets/allocation", { mode: "custom", chain: subscription.chain, wallet: subscription.wallet, maxUsd }, `allocation:${key}`)).ok) {
       setSliderValues((value) => ({ ...value, [key]: dollars }));
     }
   };
 
-  if (!selected) return null;
+  if (!selected) return <div className={`${styles.dashboard} ${styles.loadingDashboard}`} aria-busy="true" aria-label="Loading copy-trading radar">
+    <section className={styles.allocationHeader}>
+      <div className={styles.allocationStats}>{["Total Equity", "Allocation Cap", "Deployed (In Positions)", "Available USDC"].map((label) => <div key={label}><span>{label}</span><i /></div>)}</div>
+      <div className={styles.allocationControls}><strong>Allocation mode</strong><div><i /><i /></div></div>
+      <div className={styles.loadingDrawer}><i /></div>
+    </section>
+    <section className={styles.radarZone}>
+      <div className={styles.radarPanel}><header className={styles.zoneHeader}><div><h2>{domain === "crypto" ? "Crypto DEX Trader Radar" : "Polymarket Trader Radar"}</h2><p>Loading trader profiles</p></div></header>
+        <div className={styles.traderGrid}>{Array.from({ length: 4 }, (_, index) => <article className={styles.loadingCard} key={index}><i /><i /><i /></article>)}</div>
+      </div>
+      <aside className={styles.activityPanel}><section><header className={styles.zoneHeader}><div><h2>Active Targets</h2><p>Allocated capital and live target PnL</p></div></header><div className={styles.loadingCard}><i /><i /></div></section>
+        <section><header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header><div className={styles.loadingCard}><i /><i /><i /></div></section></aside>
+    </section>
+  </div>;
   const profiles = selected.traders || [];
   const activeTargets = subscriptions.map((subscription) => {
     const profile = profiles.find((trader) => trader.chain === subscription.chain && trader.wallet.toLowerCase() === subscription.wallet.toLowerCase());
@@ -175,11 +202,22 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return { subscription, profile, key, amount, targetPositions, realized, activePositions, unrealizedKnown, unrealized };
   });
 
+  const fillEvents = selected.events.filter((event) => event.kind === "FILL").slice(0, 12);
+  const receiptHash = typeof receipt?.sourceTransaction === "string" ? receipt.sourceTransaction : "";
+  const receiptChain = typeof receipt?.sourceChain === "string" ? receipt.sourceChain : "";
+  const explorer: Record<string, string> = { SOLANA: "https://solscan.io/tx/", BASE: "https://basescan.org/tx/",
+    ETHEREUM: "https://etherscan.io/tx/", POLYGON: "https://polygonscan.com/tx/", POLYMARKET: "https://polygonscan.com/tx/" };
+  const receiptLink = receiptHash && explorer[receiptChain] ? `${explorer[receiptChain]}${encodeURIComponent(receiptHash)}` : "";
+  const receiptShares = Number(receipt?.shares || 0);
+  const receiptNotional = Number(receipt?.notional || 0);
+  const receiptVwap = receiptShares > 0 ? receiptNotional / receiptShares : null;
+  const receiptFees = Number(receipt?.fee || 0) + Number(receipt?.gas || 0);
   return <div className={styles.dashboard}>
     <section className={styles.allocationHeader} aria-label="Capital allocation">
       <div className={styles.allocationStats}>
         <div><span>Total Equity</span><strong>{totalEquity == null ? "—" : money(units(totalEquity))}</strong></div>
-        <div><span>Allocated Capital</span><strong>{money(units(allocatedCapital))}</strong></div>
+        <div><span>Allocation Cap</span><strong>{money(units(allocatedCapital))}</strong></div>
+        <div><span>Deployed (In Positions)</span><strong>{money(units(deployedCapital))}</strong></div>
         <div><span>Available USDC</span><strong>{fmt(selected.cash)}</strong></div>
       </div>
       <div className={styles.allocationControls}>
@@ -189,7 +227,11 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           <button type="button" aria-pressed={allocationMode === "custom"} disabled={pending["allocation-mode"] || subscriptions.length === 0}
             title={subscriptions.length === 0 ? "Lock a target before setting custom caps" : undefined} onClick={() => void setMode("custom")}>Custom Allocation</button>
         </div>
+        {actionErrors["allocation-mode"] && <small className={styles.actionError} role="alert">{actionErrors["allocation-mode"]}</small>}
       </div>
+      {hasOtherDomainTargets && <span className={styles.domainScopeBadge} title="Total equity and available USDC include both product domains. Allocated Capital shows this radar's targets.">
+        Targets active in the other domain
+      </span>}
       <details className={styles.allocationDrawer}>
         <summary>Allocation breakdown</summary>
         <div>
@@ -220,10 +262,16 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 <div><span>30D PnL</span><strong>{money(Number(trader.profile.realized_pnl_30d || 0))}</strong></div>
                 <div><span>Win rate</span><strong>{(Number(trader.profile.win_rate || 0) * 100).toFixed(1)}%</strong></div>
               </div>
-              <p className={styles.specialty}><span>Specialty</span> {Array.isArray(trader.profile.preferred_categories) ? trader.profile.preferred_categories.join(", ") : "—"}</p>
+            <div className={styles.specialty}><span>Specialty</span><div className={styles.categoryBadges}>
+              {Array.isArray(trader.profile.preferred_categories) && trader.profile.preferred_categories.length > 0
+                ? trader.profile.preferred_categories.map((category) => <span className={styles.categoryBadge} key={String(category)}>{String(category)}</span>)
+                : <span>—</span>}
+            </div></div>
               {feedback[key] && <small role="status">{feedback[key]}</small>}
+            {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
             </article>;
           })}
+          {profiles.length === 0 && <div className={styles.radarEmpty}><strong>No traders found</strong><span>Trader profiles for this radar will appear when available.</span></div>}
         </div>
       </div>
       <aside className={styles.activityPanel}>
@@ -232,7 +280,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           <div className={styles.activeTargetList}>
             {activeTargets.map(({ subscription, profile, key, amount, realized, activePositions, unrealizedKnown, unrealized }) => {
               const share = allocatedPercent(amount);
-              const currentSlider = Math.min(units(equalTargetCap), sliderValues[key] ?? units(BigInt(subscription.maxUsd) === UNLIMITED ? amount : subscription.maxUsd));
+              const currentSlider = Math.min(units(equalTargetCap), sliderValues[key] ?? units(subscription.maxUsd === UNLIMITED ? amount : subscription.maxUsd));
               return <article key={key} className={styles.activeTargetCard}>
                 <header><div><strong>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</strong></div>
                   <button type="button" className="small-action" disabled={pending[`target:${key}`]} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</button></header>
@@ -244,6 +292,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                     onPointerUp={(event) => void saveCap(subscription, Number(event.currentTarget.value))}
                     onKeyUp={(event) => void saveCap(subscription, Number(event.currentTarget.value))} />
                 </label>}
+                {actionErrors[`allocation:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`allocation:${key}`]}</small>}
+                {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
                 <p>{activePositions.length} open · Realized {money(realized / SCALE)} · Unrealized {unrealizedKnown ? money(unrealized / SCALE) : "—"}</p>
               </article>;
             })}
@@ -253,15 +303,15 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         <section>
           <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header>
           <div className={styles.telemetryList}>
-            {selected.events.filter((event) => event.kind === "FILL").slice(0, 12).map((event) => <article key={event.id}>
+            {fillEvents.map((event) => <article key={event.id}>
               <div><strong>{String(event.receipt.side || "TRADE")} · {fmt(event.cashDelta)}</strong><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
-              <button type="button" className="small-action" onClick={() => setReceipt(event.receipt)}>View receipt</button>
+              <button type="button" className="small-action" onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</button>
             </article>)}
             {selected.targetEvents.slice(0, 12).map((event) => <article key={event.id}>
               <div><strong>{event.kind} · {event.chain}</strong><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
-              <button type="button" className="small-action" onClick={() => setReceipt(event.receipt)}>View receipt</button>
+              <button type="button" className="small-action" onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</button>
             </article>)}
-            {selected.events.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Execution activity will appear here.</p>}
+            {fillEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Execution activity will appear here.</p>}
           </div>
         </section>
       </aside>
@@ -271,7 +321,15 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       {typeof receipt.asset_id === "string" && <p><button type="button" className="small-action" onClick={() => {
         void navigator.clipboard.writeText(String(receipt.asset_id)).then(() => setReceiptCopyStatus("Copied"), () => setReceiptCopyStatus("Copy failed"));
       }}>Copy asset ID</button> <small role="status">{receiptCopyStatus}</small></p>}
-      <pre>{JSON.stringify(receipt, null, 2)}</pre>
+      <dl className={styles.receiptDetails}>
+        <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || "—"}</dd>
+        <dt>Side</dt><dd>{String(receipt.side || "—")}</dd>
+        <dt>Latency Delta</dt><dd>{receipt.latencyMs == null ? "—" : `${Number(receipt.latencyMs)} ms`}</dd>
+        <dt>Execution VWAP</dt><dd>{receiptVwap == null ? "—" : money(receiptVwap)}</dd>
+        <dt>Slippage</dt><dd>{receipt.slippageBps == null ? "—" : `${(Number(receipt.slippageBps) / 100).toFixed(2)}%`}</dd>
+        <dt>Gas / Protocol Fees</dt><dd>{receipt?.fee != null || receipt?.gas != null ? fmt(String(receiptFees)) : "—"}</dd>
+      </dl>
+      <details className={styles.rawReceipt}><summary>Raw JSON</summary><pre>{JSON.stringify(receipt, null, 2)}</pre></details>
     </AccessibleDialog>}
   </div>;
 }

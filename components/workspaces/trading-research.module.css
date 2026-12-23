@@ -78,9 +78,61 @@
   background: var(--surface, rgba(255, 255, 255, .04));
 }
 
+.loadingDashboard .allocationHeader,
+.loadingDashboard .radarPanel,
+.loadingDashboard .activityPanel {
+  min-height: 120px;
+}
+
+.loadingCard,
+.loadingDrawer {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line, rgba(255, 255, 255, .12));
+  border-radius: 12px;
+}
+
+.loadingCard i,
+.loadingDrawer i,
+.allocationStats i,
+.allocationControls i {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, rgba(150, 160, 190, .1), rgba(150, 160, 190, .25), rgba(150, 160, 190, .1));
+  background-size: 220% 100%;
+  animation: radar-loading 1.35s ease-in-out infinite;
+}
+
+.loadingCard i:first-child {
+  width: 58%;
+  height: 20px;
+}
+
+.loadingDrawer i {
+  width: min(320px, 55vw);
+}
+
+@keyframes radar-loading {
+  to { background-position-x: -220%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingCard i,
+  .loadingDrawer i,
+  .allocationStats i,
+  .allocationControls i {
+    animation: none;
+  }
+}
+
 .allocationStats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -118,6 +170,83 @@
 .allocationControls button[aria-pressed="true"] {
   border-color: currentColor;
   background: rgba(113, 129, 255, .18);
+}
+
+.actionError {
+  color: #ffb1a8;
+  overflow-wrap: anywhere;
+}
+
+.domainScopeBadge {
+  grid-column: 1 / -1;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 200, 110, .32);
+  border-radius: 999px;
+  color: #f2d8a4;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.radarEmpty {
+  display: grid;
+  gap: 5px;
+  grid-column: 1 / -1;
+  padding: 20px;
+  border: 1px dashed var(--line, rgba(255, 255, 255, .2));
+  border-radius: 12px;
+  color: var(--muted, #aeb4c0);
+}
+
+.radarEmpty strong {
+  color: inherit;
+}
+
+.categoryBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.categoryBadge {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid rgba(137, 149, 255, .26);
+  border-radius: 999px;
+  background: rgba(113, 129, 255, .12);
+  color: inherit;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.receiptDetails {
+  display: grid;
+  grid-template-columns: minmax(125px, .8fr) minmax(0, 1.2fr);
+  gap: 10px 14px;
+  min-width: 0;
+  margin: 16px 0;
+}
+
+.receiptDetails dt {
+  color: var(--muted, #aeb4c0);
+}
+
+.receiptDetails dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.receiptDetails a {
+  overflow-wrap: anywhere;
+}
+
+.rawReceipt pre {
+  max-width: 100%;
+  overflow: auto;
 }
 
 .allocationDrawer {
@@ -378,5 +507,14 @@
 @media (max-width: 380px) {
   .allocationStats {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .receiptDetails {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .receiptDetails dd {
+    margin-bottom: 8px;
   }
 }
