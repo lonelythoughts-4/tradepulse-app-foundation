@@ -156,7 +156,7 @@ export function TradingResearchWorkspace({
       </div>
       <div className="product-grid">
         <button type="button" className={`product-card ${feature === "copy" ? "selected" : ""}`} aria-pressed={feature === "copy"} onClick={() => onFeatureChange("copy")}>
-          <span><strong>Copy Trading</strong><small>Position sizing</small></span><ChevronRight />
+          <span><strong>Copy Trading</strong><small>Automatic allocation</small></span><ChevronRight />
         </button>
         <button type="button" className={`product-card ${feature === "prediction" ? "selected" : ""}`} aria-pressed={feature === "prediction"} onClick={() => onFeatureChange("prediction")}>
           <span><strong>Prediction Markets</strong><small>Polymarket markets</small></span><ChevronRight />
