@@ -1646,7 +1646,7 @@ export function BotsWorkspace({
           <StateIcon name="arrow-left" /> Fleet overview
         </button>
         <GradientPanel className="detail-hero">
-          <div>
+          <div className="detail-hero-copy">
           <span className="eyebrow">{selected.product === "arbitrage" ? "CROSS-VENUE ARBITRAGE" : "BOT"}</span>
             <h2>{selected.name}</h2>
             <span className={`status-chip ${paused || awaitingAuthorization || isClosing ? "paused" : "running"}`}>
@@ -1654,6 +1654,15 @@ export function BotsWorkspace({
               {isClosing ? "closing protected positions" : awaitingAuthorization ? "activation pending" : paused ? "paused" : "active"}
             </span>
           </div>
+          {(selected.product === "copytrading" || selected.product === "prediction") && <button
+            type="button"
+            className="danger-action bot-detail-hero-close"
+            disabled={isActionPending(`bot:${selected.id}:close`)}
+            aria-busy={isActionPending(`bot:${selected.id}:close`)}
+            onClick={() => { setReviewError(""); setCloseReview(true); }}
+          >
+            {isClosing ? "Finish closing bot" : "Close bot"} <X />
+          </button>}
         </GradientPanel>
         <div className="detail-stats">
           <GradientPanel>
@@ -2136,13 +2145,14 @@ export function BotsWorkspace({
           >
             Resume bot <StateSwapIcon name="play" swapKey="bot-resume" />
           </button>}
-            <button
-                className="danger-action bot-close-action"
-                disabled={isActionPending(`bot:${selected.id}:close`)}
-                onClick={() => { setReviewError(""); setCloseReview(true); }}
-              >
-                {isClosing ? "Finish closing bot" : "Close bot"} <X />
-              </button>
+            {selected.product !== "copytrading" && selected.product !== "prediction" && <button
+              className="danger-action bot-close-action"
+              disabled={isActionPending(`bot:${selected.id}:close`)}
+              aria-busy={isActionPending(`bot:${selected.id}:close`)}
+              onClick={() => { setReviewError(""); setCloseReview(true); }}
+            >
+              {isClosing ? "Finish closing bot" : "Close bot"} <X />
+            </button>}
           </div>
           {closeReview && (
             <AccessibleDialog label={`Close ${selected.name}`} onClose={() => setCloseReview(false)} dismissible={!isActionPending(`bot:${selected.id}:close`)}>
