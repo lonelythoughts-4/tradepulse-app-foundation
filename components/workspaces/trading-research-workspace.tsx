@@ -24,8 +24,7 @@ export function TradingResearchWorkspace({
         <StateIcon name="arrow-left" /> Fleet overview
       </button>
       <div className="flow-kicker">
-        <span className="eyebrow">BOTS</span>
-        <h2>Copy-Trading Radar</h2>
+        <h2>{feature === "prediction" ? "Polymarket Copy-Trading Radar" : "Crypto Copy-Trading Radar"}</h2>
       </div>
       <CrosshairsDashboard key={domain} request={request} environment={environment} domain={domain} />
     </div>

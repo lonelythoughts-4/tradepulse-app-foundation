@@ -74,9 +74,9 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
       .map((event) => [event.id, event])).values()].sort((a, b) => b.createdAt - a.createdAt),
     marketPreferences: incoming.selected.marketPreferences ?? previous.selected.marketPreferences,
     dailyPace: incoming.selected.dailyPace ?? previous.selected.dailyPace,
-    portfolio: incoming.selected.portfolio && {
-      markValue: incoming.selected.portfolio.markValue ?? previous.selected.portfolio?.markValue ?? null,
-      exitValue: incoming.selected.portfolio.exitValue ?? previous.selected.portfolio?.exitValue ?? null,
+    portfolio: {
+      markValue: incoming.selected.portfolio?.markValue ?? previous.selected.portfolio?.markValue ?? null,
+      exitValue: incoming.selected.portfolio?.exitValue ?? previous.selected.portfolio?.exitValue ?? null,
     },
   } };
 }
@@ -217,7 +217,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   };
   if (!selected) return <div className={`${styles.dashboard} ${styles.loadingDashboard}`} aria-busy="true" aria-label="Loading copy-trading radar">
     <section className={styles.allocationHeader}>
-      <div className={styles.allocationStats}>{["Bot Allocation", "In Positions", "Available"].map((label) => <div key={label}><span>{label}</span><i /></div>)}</div>
+      <div className={styles.allocationStats}>{["Total Equity", "Bot Allocation", "In Positions", "Available"].map((label) => <div key={label}><span>{label}</span><i /></div>)}</div>
       <div className={styles.loadingDrawer}><i /></div>
     </section>
     <section className={styles.radarZone}>
@@ -309,26 +309,39 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   return <div className={styles.dashboard}>
     <section className={styles.allocationHeader} aria-label="Strategy allocation">
       <div className={styles.allocationStats}>
+        <div><span>Total Equity</span><strong>{selected.portfolio?.markValue == null ? "—" : fmt(selected.portfolio.markValue)}</strong></div>
         <div><span>Bot Allocation</span><strong>{selected.startingCash ? fmt(selected.startingCash) : fmt(selected.allocationBasis ?? selected.cash)}</strong></div>
         <div><span>In Positions</span><strong>{money(units(deployedCapital))}</strong></div>
         <div><span>Available</span><strong>{fmt(selected.cash)}</strong></div>
       </div>
-      <p className={styles.allocationNote}>Position sizing and capital splits are managed automatically across locked targets.</p>
+      <p className={styles.allocationNote}>Total equity combines available cash and live position marks. Locked targets share allocation automatically.</p>
       <div className={styles.paceSection}>
-        <span className={styles.paceHeading}>Execution pace</span>
-        <div className={styles.paceControls}>
-          <span className={styles.paceBadge}>Daily Pace: {selected.dailyPace?.executions24h ?? 0} / 8 Trades</span>
+        <div className={styles.paceHeader}>
+          <span className={styles.paceHeading}>Execution pace</span>
+          <span className={styles.paceBadge} aria-label={`Fills in the last 24 hours: ${selected.dailyPace?.executions24h ?? 0} of 8`}>
+            {selected.dailyPace?.executions24h ?? 0} / 8 fills · 24h
+          </span>
+        </div>
+        <div className={styles.preferenceGrid}>
           <motion.button type="button" className={styles.preferenceToggle}
-            aria-pressed={selected.marketPreferences?.autoActivePace ?? true} disabled={pending["preference:autoActivePace"]}
+            aria-pressed={selected.marketPreferences?.autoActivePace ?? true} aria-busy={Boolean(pending["preference:autoActivePace"])} disabled={pending["preference:autoActivePace"]}
             whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
             transition={{ duration: 0.18 }} onClick={() => void setPreference("autoActivePace", !(selected.marketPreferences?.autoActivePace ?? true))}>
-            Auto-Active Pace {selected.marketPreferences?.autoActivePace ?? true ? "On" : "Off"}
+            <span className={styles.preferenceCopy}>
+              <strong>Auto-Active Pace</strong>
+              <small>With targets locked, adds an eligible trader if fills stay below 8 per 24h and all targets are idle for 2h.</small>
+            </span>
+            <span className={styles.preferenceState}>{pending["preference:autoActivePace"] ? "Saving" : (selected.marketPreferences?.autoActivePace ?? true) ? "On" : "Off"}</span>
           </motion.button>
           {domain === "polymarket" && <motion.button type="button" className={styles.preferenceToggle}
-            aria-pressed={selected.marketPreferences?.closingSoon ?? true} disabled={pending["preference:closingSoon"]}
+            aria-pressed={selected.marketPreferences?.closingSoon ?? true} aria-busy={Boolean(pending["preference:closingSoon"])} disabled={pending["preference:closingSoon"]}
             whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
             transition={{ duration: 0.18 }} onClick={() => void setPreference("closingSoon", !(selected.marketPreferences?.closingSoon ?? true))}>
-            Closing Soon (&lt; 48h) {selected.marketPreferences?.closingSoon ?? true ? "On" : "Off"}
+            <span className={styles.preferenceCopy}>
+              <strong>Closing Soon · under 48h</strong>
+              <small>When on, new buys are limited to markets closing within 48 hours. Sells stay available.</small>
+            </span>
+            <span className={styles.preferenceState}>{pending["preference:closingSoon"] ? "Saving" : (selected.marketPreferences?.closingSoon ?? true) ? "On" : "Off"}</span>
           </motion.button>}
         </div>
       </div>
@@ -448,7 +461,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
           </AnimatePresence>
-            {fillEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Execution activity will appear here.</p>}
+            {fillEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Lock a trader to see target changes, fills, and receipts here.</p>}
           </div>
         </section>
       </aside>
