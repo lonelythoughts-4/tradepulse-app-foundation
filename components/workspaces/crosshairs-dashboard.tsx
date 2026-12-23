@@ -19,7 +19,7 @@ type Position = { id: string; assetId: string; shares: string; cost: string; rea
 type Subscription = { chain: string; wallet: string; mode: string; maxUsd: string; allocationUsd?: string };
 type Event = { id: string; kind: string; cashDelta: string; createdAt: number; targetChain?: string | null;
   targetWallet?: string | null; traderRank?: number | null; receipt: Record<string, unknown> };
-type Snapshot = { asOf: number; selected: null | { id: string; cash: string; positions: Position[]; openPositions?: Position[]; events: Event[];
+type Snapshot = { asOf: number; selected: null | { id: string; cash: string; startingCash?: string | null; positions: Position[]; openPositions?: Position[]; events: Event[];
   targetEvents: Array<{ id: string; chain: string; wallet: string; traderRank?: number | null; kind: string; createdAt: number; receipt: Record<string, unknown> }>;
   subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationTargetCount?: number;
   dailyPace?: { executions24h: number; target: number };
@@ -97,8 +97,6 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
   const [receiptCopyStatus, setReceiptCopyStatus] = useState("");
-  const [allocationMode, setAllocationMode] = useState<"equal" | "custom">("equal");
-  const [sliderValues, setSliderValues] = useState<Record<string, number>>({});
   const [radarSearch, setRadarSearch] = useState("");
   const [chainFilter, setChainFilter] = useState("ALL");
   const [specialtyFilter, setSpecialtyFilter] = useState("ALL");
@@ -154,11 +152,6 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
 
   const selected = snapshot.data?.selected;
   useEffect(() => setSortMode(domain === "crypto" ? "active" : "pnl"), [domain]);
-  useEffect(() => {
-    if (!selected) return;
-    setAllocationMode(selected.allocationMode || "equal");
-  }, [selected?.id, selected?.allocationMode]);
-
   const positions = selected?.positions || [];
   const openPositions = selected?.openPositions || positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0);
   const calculatedBasis = Number(selected?.cash || 0) + positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
@@ -169,11 +162,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const targetAllocation = (subscription: Subscription) => subscription.allocationUsd !== undefined
     ? Number(subscription.allocationUsd)
     : Math.min(equalTargetCap, subscription.maxUsd === UNLIMITED ? Number.MAX_SAFE_INTEGER : Number(subscription.maxUsd));
-  const allocatedCapital = subscriptions.reduce((total, subscription) => total + targetAllocation(subscription), 0);
   const deployedCapital = positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
     .reduce((total, position) => total + Number(position.cost), 0);
-  const hasOtherDomainTargets = Number(selected?.allocationTargetCount || 0) > subscriptions.length;
-  const totalEquity = selected?.portfolio?.markValue == null ? null : Number(selected.portfolio.markValue);
   const allocatedPercent = (amount: number) => capitalBasis > 0 ? (amount / capitalBasis) * 100 : 0;
 
   const post = async (path: string, body: Record<string, unknown>, key: string): Promise<{ ok: boolean; result?: Record<string, unknown> }> => {
@@ -213,10 +203,6 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       setFeedback((value) => ({ ...value, [key]: "Target active" }));
     }
   };
-  const setMode = async (mode: "equal" | "custom") => {
-    if (mode === allocationMode || !selected) return;
-    if ((await post("/targets/allocation", { mode }, `allocation-mode`)).ok) setAllocationMode(mode);
-  };
   const setPreference = async (name: "closingSoon" | "autoActivePace", enabled: boolean) => {
     const key = `preference:${name}`;
     const result = await post("/targets/preferences", { [name]: enabled }, key);
@@ -230,18 +216,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       }
     }
   };
-  const saveCap = async (subscription: Subscription, dollars: number) => {
-    const key = targetKey(subscription.chain, subscription.wallet);
-    const maxUsd = Math.max(0, Math.round(dollars * SCALE));
-    if ((await post("/targets/allocation", { mode: "custom", chain: subscription.chain, wallet: subscription.wallet, maxUsd }, `allocation:${key}`)).ok) {
-      setSliderValues((value) => ({ ...value, [key]: dollars }));
-    }
-  };
-
   if (!selected) return <div className={`${styles.dashboard} ${styles.loadingDashboard}`} aria-busy="true" aria-label="Loading copy-trading radar">
     <section className={styles.allocationHeader}>
-      <div className={styles.allocationStats}>{["Total Equity", "Allocation Cap", "Deployed (In Positions)", "Available USDC"].map((label) => <div key={label}><span>{label}</span><i /></div>)}</div>
-      <div className={styles.allocationControls}><strong>Allocation mode</strong><div><i /><i /></div></div>
+      <div className={styles.allocationStats}>{["Bot Allocation", "In Positions", "Available"].map((label) => <div key={label}><span>{label}</span><i /></div>)}</div>
       <div className={styles.loadingDrawer}><i /></div>
     </section>
     <section className={styles.radarZone}>
@@ -331,22 +308,13 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const receiptVwap = receiptShares > 0 ? receiptNotional / receiptShares : null;
   const receiptFees = Number(receipt?.fee || 0) + Number(receipt?.gas || 0);
   return <div className={styles.dashboard}>
-    <section className={styles.allocationHeader} aria-label="Capital allocation">
+    <section className={styles.allocationHeader} aria-label="Strategy allocation">
       <div className={styles.allocationStats}>
-        <div><span>Total Equity</span><strong>{totalEquity == null ? "—" : money(units(totalEquity))}</strong></div>
-        <div><span>Allocation Cap</span><strong>{money(units(allocatedCapital))}</strong></div>
-        <div><span>Deployed (In Positions)</span><strong>{money(units(deployedCapital))}</strong></div>
-        <div><span>Available USDC</span><strong>{fmt(selected.cash)}</strong></div>
+        <div><span>Bot Allocation</span><strong>{selected.startingCash ? fmt(selected.startingCash) : fmt(selected.allocationBasis ?? selected.cash)}</strong></div>
+        <div><span>In Positions</span><strong>{money(units(deployedCapital))}</strong></div>
+        <div><span>Available</span><strong>{fmt(selected.cash)}</strong></div>
       </div>
-      <div className={styles.allocationControls}>
-        <strong>Allocation mode</strong>
-        <div role="group" aria-label="Allocation mode">
-          <button type="button" aria-pressed={allocationMode === "equal"} disabled={pending["allocation-mode"]} onClick={() => void setMode("equal")}>Auto-Split Equally</button>
-          <button type="button" aria-pressed={allocationMode === "custom"} disabled={pending["allocation-mode"] || subscriptions.length === 0}
-            title={subscriptions.length === 0 ? "Lock a target before setting custom caps" : undefined} onClick={() => void setMode("custom")}>Custom Allocation</button>
-        </div>
-        {actionErrors["allocation-mode"] && <small className={styles.actionError} role="alert">{actionErrors["allocation-mode"]}</small>}
-      </div>
+      <p className={styles.allocationNote}>Position sizing and capital splits are managed automatically across locked targets.</p>
       <div className={styles.paceControls}>
         <span className={styles.paceBadge}>Daily Pace: {selected.dailyPace?.executions24h ?? 0} / 8 Trades</span>
         <motion.button type="button" className={styles.preferenceToggle}
@@ -362,19 +330,6 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           Closing Soon (&lt; 48h) {selected.marketPreferences?.closingSoon ?? true ? "On" : "Off"}
         </motion.button>}
       </div>
-      {hasOtherDomainTargets && <span className={styles.domainScopeBadge} title="Total equity and available USDC include both product domains. Allocated Capital shows this radar's targets.">
-        Targets active in the other domain
-      </span>}
-      <details className={styles.allocationDrawer}>
-        <summary>Allocation breakdown</summary>
-        <div>
-          {activeTargets.map(({ subscription, profile, key, amount }) => <p key={key}>
-            <span>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</span>
-            <strong>{money(units(amount))} · {allocatedPercent(amount).toFixed(1)}%</strong>
-          </p>)}
-          {activeTargets.length === 0 && <p>No active target allocations.</p>}
-        </div>
-      </details>
     </section>
     <section className={styles.radarZone}>
       <div className={styles.radarPanel}>
@@ -450,20 +405,11 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             <AnimatePresence initial={false} mode="popLayout">
             {activeTargets.map(({ subscription, profile, key, amount, realized, activePositions, unrealizedKnown, unrealized, targetPositions }) => {
               const share = allocatedPercent(amount);
-              const currentSlider = Math.min(units(equalTargetCap), sliderValues[key] ?? units(subscription.maxUsd === UNLIMITED ? amount : subscription.maxUsd));
               return <motion.article key={key} className={styles.activeTargetCard} layout={!reduceMotion} {...itemMotion}>
                 <header><div><strong>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</strong></div>
                   <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</motion.button></header>
                 {addressControls(subscription.chain, subscription.wallet)}
-                <div className={styles.allocationAmount}><strong>{money(units(amount))}</strong><span>{share.toFixed(1)}% share</span></div>
-                {allocationMode === "custom" && <label className={styles.sliderLabel}><span>Target cap · {money(currentSlider)}</span>
-                  <input type="range" min="0" max={Math.max(1, units(equalTargetCap))} step="1" value={currentSlider}
-                    disabled={pending[`allocation:${key}`]}
-                    onChange={(event) => setSliderValues((value) => ({ ...value, [key]: Number(event.target.value) }))}
-                    onPointerUp={(event) => void saveCap(subscription, Number(event.currentTarget.value))}
-                    onKeyUp={(event) => void saveCap(subscription, Number(event.currentTarget.value))} />
-                </label>}
-                {actionErrors[`allocation:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`allocation:${key}`]}</small>}
+                <div className={styles.allocationAmount}><strong>{money(units(amount))}</strong><span>automatic share · {share.toFixed(1)}%</span></div>
                 {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
                 <p>{activePositions.length} open · Realized {money(realized / SCALE)} · Unrealized {unrealizedKnown ? money(unrealized / SCALE) : "—"}</p>
                 <details className={styles.targetPositions}><summary>Positions · {activePositions.length}</summary>{activePositions.map(positionCard)}</details>

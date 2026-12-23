@@ -65,13 +65,14 @@
   display: grid;
   gap: 20px;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .allocationHeader {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
   padding: 18px;
   border: 1px solid var(--border, rgba(255, 255, 255, .12));
   border-radius: 16px;
@@ -117,7 +118,7 @@
 
 .allocationStats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
   gap: 12px;
 }
 
@@ -138,6 +139,13 @@
 .allocationStats strong {
   overflow-wrap: anywhere;
   font-size: clamp(16px, 2vw, 22px);
+}
+
+.allocationNote {
+  margin: -4px 0 0;
+  color: var(--tp-supporting-text, #aeb4c0);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .allocationControls {
@@ -178,7 +186,7 @@
   border: 1px solid color-mix(in srgb, var(--tp-accent) 36%, var(--border));
   border-radius: 999px;
   background: var(--tp-accent-wash, rgba(113, 129, 255, .12));
-  color: var(--tp-primary-text, #f5f6f8);
+  color: var(--tp-text, #e6eaf2);
   font-size: 12px;
   font-weight: 650;
   line-height: 1.25;
@@ -382,7 +390,7 @@
 
 .traderGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 10px;
 }
 
@@ -711,7 +719,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@container (max-width: 900px) {
   .radarZone {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -722,24 +730,6 @@
 }
 
 @media (max-width: 620px) {
-  .allocationHeader {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .allocationControls {
-    justify-items: stretch;
-  }
-
-  .allocationControls > div {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .allocationControls button {
-    min-width: 0;
-    white-space: normal;
-  }
-
   .traderGrid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -757,10 +747,6 @@
 }
 
 @media (max-width: 380px) {
-  .allocationStats {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .receiptDetails {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

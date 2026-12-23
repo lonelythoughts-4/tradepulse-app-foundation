@@ -1064,6 +1064,7 @@ export function BotsWorkspace({
     const actionKey = botId ? `bot:${botId}:compound:${percent}` : "";
     const compoundProduct =
       selected?.product === "memecoin" || selected?.product === "synthetic" || selected?.product === "arbitrage"
+        || selected?.product === "copytrading" || selected?.product === "prediction"
         ? selected.product
         : null;
     if (!botId || !compoundProduct || isActionPending(actionKey)) return;
@@ -1419,7 +1420,7 @@ export function BotsWorkspace({
           Minimum allocation is ${minimumAllocation.toFixed(2)}. Your allocation cannot exceed your
           available balance.
         </p>
-        {product !== "copytrading" && product !== "prediction" && <fieldset className="initial-compound-choice">
+        <fieldset className="initial-compound-choice">
           <legend>Profit handling</legend>
           <p>Choose where net realized profit goes after high-water-mark fees. You can change this later.</p>
           <div className="initial-compound-options" role="radiogroup" aria-label="Initial profit handling" onKeyDown={handleBotChoiceKeyDown}>
@@ -1441,7 +1442,7 @@ export function BotsWorkspace({
               </button>
             ))}
           </div>
-        </fieldset>}
+        </fieldset>
         {compoundFeedback?.context === "create" && (
           <CompoundSelectionDialog
             product={compoundFeedback.product}
@@ -1640,7 +1641,7 @@ export function BotsWorkspace({
               : "Updating market feed";
     return (
       <DeskLocalized>
-      <div className="bot-detail">
+      <div className={`bot-detail${selected.product === "copytrading" || selected.product === "prediction" ? " copy-strategy-detail" : ""}`}>
         <button className="back-action" onClick={() => { setCompoundFeedback(null); setView("fleet"); }}>
           <StateIcon name="arrow-left" /> Fleet overview
         </button>
@@ -2014,6 +2015,11 @@ export function BotsWorkspace({
                   </button>
                 ))}
               </div>
+              {(selected.product === "copytrading" || selected.product === "prediction") && (
+                <p className="compound-explainer">
+                  After fees, 0% releases net profit to your available balance, 50% splits it evenly, and 100% keeps it in this strategy.
+                </p>
+              )}
               {[0, 50, 100].map((percent) => {
                 const error = compoundErrors[`bot:${selected.id}:compound:${percent}`];
                 return error ? <p key={percent} className="security-feedback" role="alert">{error}</p> : null;
