@@ -15,7 +15,8 @@ type Subscription = { chain: string; wallet: string; mode: string; maxUsd: strin
 type Event = { id: string; kind: string; cashDelta: string; createdAt: number; receipt: Record<string, unknown> };
 type Snapshot = { asOf: number; selected: null | { id: string; cash: string; positions: Position[]; events: Event[];
   targetEvents: Array<{ id: string; chain: string; wallet: string; kind: string; createdAt: number; receipt: Record<string, unknown> }>;
-  subscriptions: Subscription[]; traders: Trader[]; portfolio?: { markValue: string | null; exitValue: string | null } } };
+  subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationMode?: "equal" | "custom";
+  portfolio?: { markValue: string | null; exitValue: string | null } } };
 
 const SCALE = 1_000_000;
 const UNLIMITED = 9_223_372_036_854_775_807n;
@@ -104,14 +105,14 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const selected = snapshot.data?.selected;
   useEffect(() => {
     if (!selected) return;
-    const unlimited = selected.subscriptions.length === 0 || selected.subscriptions.every((item) => BigInt(item.maxUsd) === UNLIMITED);
-    setAllocationMode(unlimited ? "equal" : "custom");
-  }, [selected?.id, selected?.subscriptions]);
+    setAllocationMode(selected.allocationMode || "equal");
+  }, [selected?.id, selected?.allocationMode]);
 
   const positions = selected?.positions || [];
   const open = positions.filter((position) => position.status === "OPEN" && Number(position.shares) > 0);
-  const capitalBasis = Number(selected?.cash || 0) + positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
+  const calculatedBasis = Number(selected?.cash || 0) + positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
     .reduce((total, position) => total + Number(position.cost), 0);
+  const capitalBasis = Number(selected?.allocationBasis ?? calculatedBasis);
   const subscriptions = selected?.subscriptions || [];
   const equalTargetCap = subscriptions.length ? Math.floor(capitalBasis / subscriptions.length) : 0;
   const targetAllocation = (subscription: Subscription) => subscription.allocationUsd !== undefined
@@ -231,7 +232,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           <div className={styles.activeTargetList}>
             {activeTargets.map(({ subscription, profile, key, amount, realized, activePositions, unrealizedKnown, unrealized }) => {
               const share = allocatedPercent(amount);
-              const currentSlider = sliderValues[key] ?? units(BigInt(subscription.maxUsd) === UNLIMITED ? amount : subscription.maxUsd);
+              const currentSlider = Math.min(units(equalTargetCap), sliderValues[key] ?? units(BigInt(subscription.maxUsd) === UNLIMITED ? amount : subscription.maxUsd));
               return <article key={key} className={styles.activeTargetCard}>
                 <header><div><strong>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</strong></div>
                   <button type="button" className="small-action" disabled={pending[`target:${key}`]} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</button></header>
