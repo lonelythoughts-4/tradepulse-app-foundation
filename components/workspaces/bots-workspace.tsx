@@ -2156,10 +2156,11 @@ export function BotsWorkspace({
           </div>
           {closeReview && (
             <AccessibleDialog label={`Close ${selected.name}`} onClose={() => setCloseReview(false)} dismissible={!isActionPending(`bot:${selected.id}:close`)}>
-              <span className="eyebrow">FINAL REVIEW</span>
               <h2>Close {selected.name}?</h2>
               <p>{selected.product === "arbitrage"
                 ? "Closing stops future opportunities. If a position is open, let it settle and retry. Settled results update your TradeMemo wallet and bot balance. The reserved allocation returns when the strategy closes."
+                : selected.product === "copytrading" || selected.product === "prediction"
+                  ? "This closes the funded strategy. Its remaining allocation returns to your available balance."
                 : isClosing
                 ? selected.product === "synthetic"
                   ? "Synthetic Auto is stopped. Close any remaining Synthetic positions, then finish closing here to return the remaining allocation."
