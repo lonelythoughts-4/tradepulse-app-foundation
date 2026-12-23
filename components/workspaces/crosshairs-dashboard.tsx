@@ -109,7 +109,6 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   }, [selected?.id, selected?.allocationMode]);
 
   const positions = selected?.positions || [];
-  const open = positions.filter((position) => position.status === "OPEN" && Number(position.shares) > 0);
   const calculatedBasis = Number(selected?.cash || 0) + positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
     .reduce((total, position) => total + Number(position.cost), 0);
   const capitalBasis = Number(selected?.allocationBasis ?? calculatedBasis);
@@ -239,6 +238,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 <div className={styles.allocationAmount}><strong>{money(units(amount))}</strong><span>{share.toFixed(1)}% share</span></div>
                 {allocationMode === "custom" && <label className={styles.sliderLabel}><span>Target cap · {money(currentSlider)}</span>
                   <input type="range" min="0" max={Math.max(1, units(equalTargetCap))} step="1" value={currentSlider}
+                    disabled={pending[`allocation:${key}`]}
                     onChange={(event) => setSliderValues((value) => ({ ...value, [key]: Number(event.target.value) }))}
                     onPointerUp={(event) => void saveCap(subscription, Number(event.currentTarget.value))}
                     onKeyUp={(event) => void saveCap(subscription, Number(event.currentTarget.value))} />
