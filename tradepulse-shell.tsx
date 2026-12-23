@@ -906,7 +906,7 @@ function DemoBanner({
       </div>
       <img
         src="/illustrations/demo-banner.png"
-        alt="Paper money plane flying toward a virtual demo"
+        alt="Money plane flying toward a virtual demo"
         className="illustration-demo-banner pointer-events-none select-none"
         draggable={false}
         decoding="async"
@@ -1556,7 +1556,7 @@ function WithdrawFlow({
             <div className="success-state">
               <img
                 src="/illustrations/withdrawal-sent.png"
-                alt="Withdrawal sent as a paper airplane"
+                alt="Withdrawal sent as a folded airplane"
                 className="withdrawal-sent-art"
                 decoding="async"
               />
@@ -1731,7 +1731,7 @@ function WithdrawFlow({
               <div className="recovery-guide">
                 <img
                   src="/illustrations/recovery-lifebuoy.png"
-                  alt="Lifebuoy supporting a paper boat"
+                  alt="Lifebuoy supporting a small boat"
                   className="recovery-art"
                   decoding="async"
                 />

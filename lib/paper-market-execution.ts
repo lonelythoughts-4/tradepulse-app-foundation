@@ -45,7 +45,7 @@ export function quotePaperBook(input: {
   if (requested < ZERO || availableCash < ZERO || availableShares < ZERO || referencePrice <= ZERO
     || referencePrice > SCALE || slippageBps < ZERO || slippageBps > BPS
     || feeBps < ZERO || feeBps > BPS || gas < ZERO || minShares < ZERO) {
-    throw new RangeError("Invalid paper quote inputs");
+    throw new RangeError("Invalid quote inputs");
   }
   if (input.feeCurve && (input.feeCurve.rate < ZERO || input.feeCurve.rate > SCALE
     || !Number.isInteger(input.feeCurve.exponent) || input.feeCurve.exponent < 1 || input.feeCurve.exponent > 10))

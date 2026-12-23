@@ -179,7 +179,7 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
   feature: "copy" | "prediction";
   onPositionSelect: (assetId: string) => void;
 }) {
-  const [name, setName] = useState("Paper session");
+  const [name, setName] = useState("Copy Arena");
   const [cash, setCash] = useState("1000");
   const [slippage, setSlippage] = useState("100");
   const [joinId, setJoinId] = useState("");
@@ -227,15 +227,15 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
   const feedback = (key: string) => paper.messages[key] ? <small role="status">{paper.messages[key]}</small> : null;
   return (
     <GradientPanel className={`bot-card ${styles.panel}`}>
-      <h2>Paper sessions</h2>
-      <p>Paper balances stay separate from TradeMemo wallets.</p>
+      <h2>Copy Arena sessions</h2>
+      <p>Session bankrolls stay separate from TradeMemo wallets.</p>
       <label><span>Session</span>
         <select value={paper.gameId} onChange={(event) => paper.setGameId(event.target.value)}>
           <option value="">Select a session</option>
           {paper.snapshot.data?.games.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}
         </select>
       </label>
-      {paper.game && <p>Available paper balance · {display(paper.game.cash)}</p>}
+      {paper.game && <p>Available bankroll · {display(paper.game.cash)}</p>}
       {selected?.portfolio && <section>
         <h3>Portfolio value</h3>
         <p>Market value · {selected.portfolio.markValue === null ? "Unavailable" : display(selected.portfolio.markValue)}</p>
@@ -333,7 +333,7 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
       </details>}
       {selected && <details>
         <summary>Positions and orders</summary>
-        {selected.positions.length === 0 && selected.orders.length === 0 && <p>No paper positions or orders.</p>}
+        {selected.positions.length === 0 && selected.orders.length === 0 && <p>No positions or executions.</p>}
         {selected.positions.map((position) => <div key={position.id}>
           <strong>{position.assetId.includes(":") ? "DEX" : "Prediction"} position · {
             position.valuationStatus === "ILLIQUID" || position.status === "ILLIQUID_RUGGED" ? "ILLIQUID" : position.status.replace(/_/g, " ")}</strong>

@@ -104,9 +104,9 @@ function PaperBookPreview({ selection, onBack, paper }: { selection: SelectedOut
         disabled={!quote || quote.shares === BigInt(0) || !paperUnits(amount) || paper.pending[`order:${selection.assetId}:${side}`]}
         onClick={() => void paper.act(`order:${selection.assetId}:${side}`, {
           action: "order", gameId: paper.gameId, assetId: selection.assetId, side, amount: paperUnits(amount),
-        })}>Place paper {side.toLowerCase()}</button>}
+        })}>Place {side.toLowerCase()} execution</button>}
       {paper.messages[`order:${selection.assetId}:${side}`] && <small role="status">{paper.messages[`order:${selection.assetId}:${side}`]}</small>}
-      <small>Preview uses the current book and market fee schedule. Paper orders use session balances.</small>
+      <small>Preview uses the current book and market fee schedule. Executions use your session bankroll.</small>
     </GradientPanel>
   );
 }
