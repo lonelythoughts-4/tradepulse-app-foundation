@@ -152,7 +152,11 @@ export function usePaperAdmin(request: PaperRequest, environment?: "mainnet" | "
         body: JSON.stringify({ ...body, requestId: entry.id }),
       }, environment, 30_000);
       requestIds.current.delete(key);
-      setMessages((value) => ({ ...value, [key]: result.state ? String(result.state).replace(/_/g, " ") : "Saved" }));
+      const liquidation = Array.isArray(result.liquidations) ? result.liquidations[0] : null;
+      const resultMessage = liquidation
+        ? `${result.eventName} · VWAP ${liquidation.exitVwap ? display(String(liquidation.exitVwap)) : "—"} · ${liquidation.slippageBps ?? 0} bps · PnL ${display(String(liquidation.realizedPnl || "0"))}`
+        : result.state ? String(result.state).replace(/_/g, " ") : "Saved";
+      setMessages((value) => ({ ...value, [key]: resultMessage }));
       if (result.gameId) setGameId(result.gameId);
       void snapshot.refresh();
       return result;
@@ -286,9 +290,9 @@ export function PaperAdminPanel({ paper, feature, onPositionSelect }: {
           {(() => {
             const locked = selected.subscriptions.some((sub) => sub.chain === trader.chain && sub.wallet.toLowerCase() === trader.wallet.toLowerCase());
             const key = `target:${trader.chain}:${trader.wallet.toLowerCase()}`;
-            return <button type="button" className="small-action" disabled={paper.pending[key] || !paper.gameId}
+            return <><button type="button" className="small-action" disabled={paper.pending[key] || !paper.gameId}
               onClick={() => void paper.act(key, { gameId: paper.gameId, chain: trader.chain, wallet: trader.wallet },
-                locked ? "/targets/unlock" : "/targets/lock")}>{locked ? "ACTIVE TARGET" : "LOCK TARGET"}</button>;
+                locked ? "/targets/unlock" : "/targets/lock")}>{locked ? "ACTIVE TARGET" : "LOCK TARGET"}</button>{feedback(key)}</>;
           })()}
           <strong>#{trader.rank} · {trader.chain}</strong><p>{trader.wallet}</p>
           <p>Win rate {(Number(trader.profile.win_rate) * 100).toFixed(1)}% · 30D PnL {display(String(Number(trader.profile.realized_pnl_30d) * 1000000))}</p>
