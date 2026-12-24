@@ -63,7 +63,8 @@ test("Protection shows credited rows only and Polymarket radar labels stay conci
   const research = await readFile("components/workspaces/trading-research-workspace.tsx", "utf8");
   const radar = await readFile("components/workspaces/crosshairs-dashboard.tsx", "utf8");
   assert.match(protection, /item\.status\.toLowerCase\(\) === "credited" && Number\(item\.credit_usd\) > 0/);
-  assert.match(protection, /Qualifying wallet credits only\./);
+  assert.match(protection, /<h2 id="protection-history-title">Wallet credits<\/h2>/);
+  assert.match(protection, /Credits added after qualifying losses\./);
   assert.match(research, /"Polymarket Copy Trading"/);
   assert.ok(radar.includes('domain === "crypto" ? ` · ${trader.chain}` : ""'));
   assert.match(radar, /domain === "polymarket"\s+\? profile \? `#\$\{profile\.rank\}` : "Target"/);
