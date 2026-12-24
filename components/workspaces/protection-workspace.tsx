@@ -30,8 +30,8 @@ export function ProtectionWorkspace({ data, hasLoadedData }: { data: LiveDashboa
         <section className="gradient-panel protection-history" aria-labelledby="protection-history-title" aria-busy={!hasLoadedData}>
           <div className="section-heading">
             <div>
-              <h2 id="protection-history-title">Protection history</h2>
-              <p>Qualifying wallet credits only.</p>
+              <h2 id="protection-history-title">Wallet credits</h2>
+              <p>Credits added after qualifying losses.</p>
             </div>
           </div>
           <div className="fact-block">
@@ -54,7 +54,7 @@ export function ProtectionWorkspace({ data, hasLoadedData }: { data: LiveDashboa
               </div>
               {rows.length > PAGE_SIZE && (
                 <nav className="protection-pagination" aria-label="Protection history pages">
-                  <span>Showing {firstRow}–{lastRow} of {rows.length} loaded settlements</span>
+                  <span>Showing {firstRow}–{lastRow} of {rows.length} credits</span>
                   <div>
                     <button type="button" className="small-action" disabled={page === 0} onClick={() => setPageIndex(page - 1)}>Previous</button>
                     <button type="button" className="small-action" disabled={page >= pageCount - 1} onClick={() => setPageIndex(page + 1)}>Next</button>

@@ -211,23 +211,28 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
   }
   const previousProtection = previous.protection;
   const nextProtection = next.protection;
-  if (previousProtection && !nextProtection) {
-    merged.protection = previousProtection;
-  } else if (
-    previousProtection && nextProtection
-    && typeof previousProtection === "object"
-    && typeof nextProtection === "object"
-  ) {
-    const previousRows = (previousProtection as Record<string, unknown>).settlements;
-    const nextRows = (nextProtection as Record<string, unknown>).settlements;
-    if (Array.isArray(previousRows) && previousRows.length > 0 && Array.isArray(nextRows) && nextRows.length === 0) {
-      merged.protection = previousProtection;
-    } else {
-      merged.protection = {
-        ...(nextProtection as Record<string, unknown>),
-        settlements: mergeHistory(previousRows, nextRows),
-      };
-    }
+  const previousProtectionRecord = previousProtection && typeof previousProtection === "object"
+    ? previousProtection as Record<string, unknown> : undefined;
+  const nextProtectionRecord = nextProtection && typeof nextProtection === "object"
+    ? nextProtection as Record<string, unknown> : undefined;
+  if (previousProtectionRecord || nextProtectionRecord) {
+    const creditedOnly = (rows: unknown) => Array.isArray(rows)
+      ? rows.filter((row) => {
+        if (!row || typeof row !== "object") return false;
+        const item = row as Record<string, unknown>;
+        return String(item.status ?? "").toLowerCase() === "credited"
+          && Number(item.credit_usd) > 0;
+      })
+      : undefined;
+    const history = mergeHistory(
+      creditedOnly(previousProtectionRecord?.settlements),
+      creditedOnly(nextProtectionRecord?.settlements),
+    );
+    merged.protection = {
+      ...(previousProtectionRecord ?? {}),
+      ...(nextProtectionRecord ?? {}),
+      settlements: creditedOnly(history) ?? [],
+    };
   }
   if (
     Array.isArray(previous.recovery_cases)

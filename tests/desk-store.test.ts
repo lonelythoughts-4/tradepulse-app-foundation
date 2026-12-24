@@ -122,6 +122,32 @@ test("an incomplete dashboard response cannot erase confirmed history", () => {
   assert.deepEqual(dashboard.synthetic.recent_settlements, [{ id: "settlement-1", status: "closed", closed_at: 20 }]);
 });
 
+test("protection snapshots and cached history contain credited rows only", () => {
+  const store = createDeskStore({ resources: { dashboard: { environment: "mainnet", user: { id: 41 } } } });
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    protection: { settlements: [
+      { source_event_key: "credit-1", status: "credited", credit_usd: 9, credited_at: 30 },
+      { source_event_key: "recorded-1", status: "recorded", credit_usd: 0, created_at: 31 },
+      { source_event_key: "zero-1", status: "credited", credit_usd: 0, created_at: 32 },
+    ] },
+  }, 1), true);
+  assert.deepEqual((store.getState().resources.dashboard as any).protection.settlements, [
+    { source_event_key: "credit-1", status: "credited", credit_usd: 9, credited_at: 30 },
+  ]);
+
+  assert.equal(store.applyResource("dashboard", {
+    environment: "mainnet",
+    user: { id: 41 },
+    protection: { settlements: [] },
+  }, 2), true);
+  assert.deepEqual((store.getState().resources.dashboard as any).protection.settlements, [
+    { source_event_key: "credit-1", status: "credited", credit_usd: 9, credited_at: 30 },
+  ]);
+});
+
 test("a compact dashboard refresh keeps the last confirmed product P&L", () => {
   const store = createDeskStore({
     resources: {
