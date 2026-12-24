@@ -349,7 +349,6 @@ export function AccountWorkspace({
           </div>
         </GradientPanel>
       )}
-      {children}
       <div className="account-hub-actions" role="group" aria-label={translateDesk(language, "nav.account")}>
         <button type="button" className="account-action" onClick={onOpenProtection}>
           <span><ShieldCheck /></span>
@@ -368,6 +367,7 @@ export function AccountWorkspace({
           <ChevronRight />
         </button>
       </div>
+      {children}
         </>
       )}
       {settingsOpen && (

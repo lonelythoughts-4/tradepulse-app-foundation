@@ -972,9 +972,9 @@ html,body{overflow-x:clip}
 @media(min-width:700px){.account-screen>.support-contact-panel{grid-column:1/-1}}
 .fleet-heading h2{min-width:0}
   .fleet-heading h2 small{display:block;margin:5px 0 0;color:var(--tp-supporting-text);font:600 13px/1.5 var(--font-jetbrains-mono),monospace;letter-spacing:0;overflow-wrap:anywhere}
-.account-hub-actions{display:flex;grid-column:1/-1;flex-direction:column;gap:1px;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--card)}
-.account-hub-actions .account-action{min-width:0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:var(--card)}
-.account-hub-actions .account-action:last-child{border-bottom:0}
+.account-hub-actions{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow:visible}
+.account-hub-actions .account-action{min-width:0;min-height:84px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.account-hub-actions .account-action:last-child{border-bottom:1px solid var(--border)}
 .account-hub-actions .account-action>div{min-width:0}
 .account-hub-actions .account-action small{font:11px/1.4 var(--font-inter),sans-serif;color:var(--muted-foreground)}
 .account-settings-screen>.account-actions{grid-column:1/-1;grid-row:auto}
@@ -987,7 +987,7 @@ html,body{overflow-x:clip}
 .account-subpage{display:flex;flex-direction:column;gap:12px;max-width:920px}
 .account-subpage>.back-action{align-self:flex-start;min-height:36px;padding:8px 0}
 .account-subpage .protection-workspace{width:100%}
-@media(max-width:520px){.account-hub-actions .account-action{padding:13px 12px}.account-settings-screen>.account-actions{width:100%}.earn-screen{gap:12px}.earn-screen .earn-grid{grid-template-columns:minmax(0,1fr)}.account-overview-screen .screen-title{align-items:flex-start}}
+@media(max-width:520px){.account-hub-actions{grid-template-columns:1fr;gap:8px}.account-hub-actions .account-action{min-height:72px;padding:13px 12px}.account-settings-screen>.account-actions{width:100%}.earn-screen{gap:12px}.earn-screen .earn-grid{grid-template-columns:minmax(0,1fr)}.account-overview-screen .screen-title{align-items:flex-start}}
 @media(min-width:861px){.sidebar{scrollbar-width:none}.sidebar::-webkit-scrollbar{width:0;height:0}}
 .account-modal .daily-checkin-modal-result{margin:4px 0 18px;padding:0;border:0;animation:none}.account-modal .daily-checkin-modal-result>img{animation:none}
 
