@@ -221,6 +221,41 @@
   min-width: 0;
 }
 
+.runtimeLiveStatus {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, .12));
+}
+
+.runtimeLiveStatus > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.runtimeLiveStatus span,
+.runtimeLiveStatus small {
+  color: var(--tp-supporting-text, #aeb4c0);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.runtimeLiveStatus strong {
+  color: var(--tp-text, #e6eaf2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.runtimeLiveStatus small {
+  font-size: 10px;
+  line-height: 1.4;
+}
+
 .runtimeMetrics > div {
   display: grid;
   gap: 4px;
@@ -973,6 +1008,10 @@
   .runtimeMetrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .runtimeLiveStatus {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @container (max-width: 480px) {
@@ -1028,6 +1067,10 @@
 @media (max-width: 520px) {
   .runtimeMetrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .runtimeLiveStatus {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .relayStatus {

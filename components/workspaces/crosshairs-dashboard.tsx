@@ -34,6 +34,7 @@ type Snapshot = { asOf: number; selected: null | { id: string; cash: string; sta
   portfolio?: { markValue: string | null; exitValue: string | null };
   relay?: { chain: string; wallet: string; capUsd: string; attachedAt: number } | null;
   primaryQuietMs?: number | null; copyTelemetry?: CopyTelemetry; streamHealth?: StreamHealth;
+  active_subscriptions_count?: number; last_raw_event_at?: number | null; last_skip_reason?: string;
   ws_connected?: boolean; last_event_ms_ago?: number | null; blocks_scanned?: number;
   paceStatus?: { enabled: boolean; executions24h: number; target: number;
     primaryQuietMs: number | null; relayActive: boolean } } };
@@ -95,6 +96,10 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
     dailyPace: incoming.selected.dailyPace ?? previous.selected.dailyPace,
     copyTelemetry: incoming.selected.copyTelemetry ?? previous.selected.copyTelemetry,
     paceStatus: incoming.selected.paceStatus ?? previous.selected.paceStatus,
+    active_subscriptions_count: incoming.selected.active_subscriptions_count ?? previous.selected.active_subscriptions_count,
+    last_raw_event_at: Object.prototype.hasOwnProperty.call(incoming.selected, "last_raw_event_at")
+      ? incoming.selected.last_raw_event_at : previous.selected.last_raw_event_at,
+    last_skip_reason: incoming.selected.last_skip_reason ?? previous.selected.last_skip_reason,
     portfolio: {
       markValue: incoming.selected.portfolio?.markValue ?? previous.selected.portfolio?.markValue ?? null,
       exitValue: incoming.selected.portfolio?.exitValue ?? previous.selected.portfolio?.exitValue ?? null,
@@ -446,6 +451,15 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           <span className={streamStatus === "LISTENING" ? styles.streamLive : streamStatus === "RECONNECTING" ? styles.streamReconnecting : styles.streamIdle}>
             {streamStatus === "LISTENING" ? "STREAM LISTENING" : streamStatus === "RECONNECTING" ? "STREAM RECONNECTING" : "STREAM IDLE"}
           </span>
+        </div>
+        <div className={styles.runtimeLiveStatus} aria-label="Live target diagnostics">
+          <div><span>Active subscriptions</span><strong>{selected.active_subscriptions_count ?? subscriptions.length}</strong>
+            <small>Locked trader streams</small></div>
+          <div><span>Last raw event</span><strong>{elapsedAge(selected.last_raw_event_at == null
+            ? null : Math.max(0, Date.now() - selected.last_raw_event_at), "No recent event")}</strong>
+            <small>Target wallet activity</small></div>
+          <div><span>Last skip reason</span><strong>{selected.last_skip_reason || "Scanning active targets"}</strong>
+            <small>Latest entry decision</small></div>
         </div>
         <div className={styles.runtimeMetrics}>
           <div><span>Copy fidelity · 24h</span><strong><AnimatedValue key={`${selected.id}:fidelity`}
