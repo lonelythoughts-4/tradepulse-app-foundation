@@ -420,6 +420,7 @@ export function BotsWorkspace({
   }, [initialBotId, initialView]);
   const displayBots = data.bots
     .filter((bot) => !bot.demo_trial && !bot.demo_credit_only && !closedBotIds.includes(bot.id))
+    .filter((bot) => data.user.is_admin || (bot.product !== "copytrading" && bot.product !== "prediction"))
     .map((bot) => ({
       ...bot,
       state: stateOverrides[bot.id] ?? bot.state,
@@ -427,7 +428,7 @@ export function BotsWorkspace({
       capital_usd: bot.capital_usd + (allocationDeltas[bot.id] || 0),
     }));
   const selected =
-    displayBots.find((bot) => bot.id === selectedId) || displayBots[0];
+    displayBots.find((bot) => bot.id === selectedId) || (selectedId ? undefined : displayBots[0]);
   const memecoinSettledNet = data.memecoin?.pnl_summary?.all_time_usd;
   useEffect(() => {
     if (view !== "detail" || selected?.product !== "arbitrage") return;
@@ -1345,7 +1346,7 @@ export function BotsWorkspace({
       </div>
       </DeskLocalized>
     );
-  if (view === "research" && !flashbackOnly)
+  if (view === "research" && !flashbackOnly && data.user.is_admin)
     return (
       <DeskLocalized>
         <TradingResearchWorkspace feature={researchFeature} onBack={() => setView("fleet")}
@@ -1396,9 +1397,9 @@ export function BotsWorkspace({
               setArbitrageDisclosureAcknowledged(false);
             }}
           />
-          {!flashbackOnly && <BotProductCard name="Crypto Copy Trading" description="Fund a Crypto Radar strategy"
+          {!flashbackOnly && data.user.is_admin && <BotProductCard name="Crypto Copy Trading" description="Fund a Crypto Radar strategy"
             selected={product === "copytrading"} onClick={() => { setProduct("copytrading"); setAmount("40"); setInitialCompoundPercent(0); }} />}
-          {!flashbackOnly && <BotProductCard name="Polymarket Copy Trading" description="Fund a prediction trader strategy"
+          {!flashbackOnly && data.user.is_admin && <BotProductCard name="Polymarket Copy Trading" description="Fund a prediction trader strategy"
             selected={product === "prediction"} onClick={() => { setProduct("prediction"); setAmount("40"); setInitialCompoundPercent(0); }} />}
         </div>
         <div className="amount-input">
