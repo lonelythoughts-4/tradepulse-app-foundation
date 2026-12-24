@@ -224,13 +224,21 @@ function mergeDashboardHistory(current: unknown, incoming: unknown): unknown {
           && Number(item.credit_usd) > 0;
       })
       : undefined;
+    const previousRows = creditedOnly(previousProtectionRecord?.settlements);
+    const nextRows = creditedOnly(nextProtectionRecord?.settlements);
+    const preserveLastGoodTotals = Boolean(previousRows?.length && (!nextRows || nextRows.length === 0));
     const history = mergeHistory(
-      creditedOnly(previousProtectionRecord?.settlements),
-      creditedOnly(nextProtectionRecord?.settlements),
+      previousRows,
+      nextRows,
     );
     merged.protection = {
       ...(previousProtectionRecord ?? {}),
       ...(nextProtectionRecord ?? {}),
+      ...(preserveLastGoodTotals ? {
+        coverage_rate: previousProtectionRecord?.coverage_rate ?? nextProtectionRecord?.coverage_rate,
+        protected_loss_usd: previousProtectionRecord?.protected_loss_usd ?? nextProtectionRecord?.protected_loss_usd,
+        credits_issued_usd: previousProtectionRecord?.credits_issued_usd ?? nextProtectionRecord?.credits_issued_usd,
+      } : {}),
       settlements: creditedOnly(history) ?? [],
     };
   }

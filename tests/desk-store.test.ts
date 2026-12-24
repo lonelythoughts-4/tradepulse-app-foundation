@@ -430,10 +430,13 @@ test("empty same-scope Bots, Flashback, Protection, and market-label refreshes r
   assert.deepEqual(dashboard.flashback_sessions, [{ id: "flashback-1", state: "revealed", settled_at: 25, user_net_usd: 2.5 }]);
   assert.equal(dashboard.memecoin.market_labels["solana:mint-1"], "Verified Market");
   assert.equal(dashboard.memecoin.market_labels.DOGE, "Dogecoin");
-  assert.deepEqual(dashboard.protection, protection);
+  assert.deepEqual(dashboard.protection, {
+    ...protection,
+    settlements: [{ source_event_key: "protection:position-1", status: "credited", credit_usd: 9.375, created_at: 25 }],
+  });
 });
 
-test("history merging keeps all 50 Protection rows and does not downgrade a settled status", () => {
+test("history merging keeps only credited Protection rows and does not downgrade a credit", () => {
   const settlements = Array.from({ length: 50 }, (_, index) => ({
     source_event_key: `protection:${index}`,
     status: index === 0 ? "credited" : "no_loss",
@@ -465,7 +468,7 @@ test("history merging keeps all 50 Protection rows and does not downgrade a sett
   }, 1), true);
 
   const rows = (store.getState().resources.dashboard as any).protection.settlements;
-  assert.equal(rows.length, 50);
+  assert.equal(rows.length, 1);
   assert.equal(rows[0].status, "credited");
   assert.equal(rows[0].credit_usd, 9.375);
 });
