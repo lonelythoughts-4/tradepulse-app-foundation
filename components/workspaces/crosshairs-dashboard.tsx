@@ -19,8 +19,9 @@ type Position = { id: string; assetId: string; shares: string; cost: string; rea
   closesAt?: number | null };
 type Subscription = { chain: string; wallet: string; maxUsd: string; allocationUsd?: string;
   copyKind?: "PRIMARY COPY" | "AUTO-RELAY" };
-type Event = { id: string; kind: string; cashDelta: string; createdAt: number; targetChain?: string | null;
-  targetWallet?: string | null; traderRank?: number | null; receipt: Record<string, unknown> };
+type Event = { id: string; kind: string; positionId?: string; cashDelta: string; createdAt: number; targetChain?: string | null;
+  targetWallet?: string | null; traderRank?: number | null; receipt: Record<string, unknown>;
+  notification?: Record<string, unknown> | null };
 type CopyTelemetry = { copyFidelityPercent: number | null; avgSlippageDriftPercent: number | null;
   avgReactionLatencyMs: number | null; sampleCount: number; windowMs: number };
 type StreamHealth = { ws_connected: boolean; last_event_ms_ago: number | null; blocks_scanned: number;
@@ -30,7 +31,9 @@ type Snapshot = { asOf: number; selected: null | { id: string; cash: string; sta
   targetEvents: Array<{ id: string; chain: string; wallet: string; traderRank?: number | null; kind: string; createdAt: number; receipt: Record<string, unknown> }>;
   subscriptions: Subscription[]; traders: Trader[]; allocationBasis?: string; allocationTargetCount?: number;
   dailyPace?: { executions24h: number; target: number };
-  marketPreferences?: { closingSoon: boolean; autoActivePace: boolean };
+  marketPreferences?: { closingSoon: boolean; autoActivePace: boolean; autoHunt: boolean;
+    allocationMode: "equal" | "custom"; positionCapUsd: string | null };
+  autoHuntStatus?: { networksLive: number; networks: Record<string, { live: boolean; lastScanAt: number | null }> };
   portfolio?: { markValue: string | null; exitValue: string | null };
   relay?: { chain: string; wallet: string; capUsd: string; attachedAt: number } | null;
   primaryQuietMs?: number | null; copyTelemetry?: CopyTelemetry; streamHealth?: StreamHealth;
@@ -38,6 +41,8 @@ type Snapshot = { asOf: number; selected: null | { id: string; cash: string; sta
   ws_connected?: boolean; last_event_ms_ago?: number | null; blocks_scanned?: number;
   paceStatus?: { enabled: boolean; executions24h: number; target: number;
     primaryQuietMs: number | null; relayActive: boolean } } };
+type FillToast = { id: string; network: string; assetName: string; traderAddress: string; txHash: string;
+  explorerUrl: string; executedUsd: number; fillPrice: number; expiresAt: number };
 
 const SCALE = 1_000_000;
 const UNLIMITED = "9223372036854775807";
@@ -93,6 +98,7 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
     targetEvents: [...new Map([...previous.selected.targetEvents, ...incoming.selected.targetEvents]
       .map((event) => [event.id, event])).values()].sort((a, b) => b.createdAt - a.createdAt),
     marketPreferences: incoming.selected.marketPreferences ?? previous.selected.marketPreferences,
+    autoHuntStatus: incoming.selected.autoHuntStatus ?? previous.selected.autoHuntStatus,
     dailyPace: incoming.selected.dailyPace ?? previous.selected.dailyPace,
     copyTelemetry: incoming.selected.copyTelemetry ?? previous.selected.copyTelemetry,
     paceStatus: incoming.selected.paceStatus ?? previous.selected.paceStatus,
@@ -171,6 +177,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const [customChain, setCustomChain] = useState(domain === "crypto" ? "SOLANA" : "POLYMARKET");
   const [customWallet, setCustomWallet] = useState("");
   const [copyState, setCopyState] = useState<Record<string, string>>({});
+  const [fillToasts, setFillToasts] = useState<FillToast[]>([]);
+  const [positionCapInput, setPositionCapInput] = useState("");
+  const [allocationDraftMode, setAllocationDraftMode] = useState<"equal" | "custom">("equal");
+  const seenFillEvents = useRef<{ scope: string; ids: Set<string> }>({ scope: "", ids: new Set() });
   const setData = snapshot.setData;
   useEffect(() => {
     const controller = new AbortController();
@@ -218,6 +228,48 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   }, [domain, environment, setData]);
 
   const selected = snapshot.data?.selected;
+  useEffect(() => {
+    if (!selected) return;
+    const scope = `${environment || "current"}:${domain}:${selected.id}`;
+    const events = selected.events || [];
+    if (seenFillEvents.current.scope !== scope) {
+      seenFillEvents.current = { scope, ids: new Set(events.map((event) => event.id)) };
+      setFillToasts([]);
+      return;
+    }
+    const fresh = events.filter((event) => event.kind === "FILL" && !seenFillEvents.current.ids.has(event.id))
+      .sort((a, b) => a.createdAt - b.createdAt);
+    if (!fresh.length) return;
+    const notices = fresh.map((event): FillToast => {
+      seenFillEvents.current.ids.add(event.id);
+      const notification = event.notification || {};
+      const position = selected.positions.find((item) => item.id === event.positionId);
+      const traderAddress = String(notification.trader_address || event.targetWallet || "");
+      const txHash = String(notification.tx_hash || event.receipt.sourceTransaction || "");
+      const explorerUrl = String(notification.explorer_url || "");
+      return { id: event.id, network: String(notification.network || event.targetChain || ""),
+        assetName: String(notification.asset_name || position?.assetName || position?.questionTitle
+          || event.receipt.asset_id || "Asset"), traderAddress, txHash, explorerUrl,
+        executedUsd: Number(notification.executed_usd || Number(event.receipt.notional || 0) / SCALE),
+        fillPrice: Number(notification.fill_price || (Number(event.receipt.shares || 0)
+          ? Number(event.receipt.notional || 0) / Number(event.receipt.shares) : 0)),
+        expiresAt: Date.now() + 6500 };
+    }).filter((notice) => notice.traderAddress && notice.txHash && notice.explorerUrl);
+    if (notices.length) setFillToasts((current) => [...current, ...notices].slice(-3));
+  }, [domain, environment, selected]);
+  useEffect(() => {
+    if (!fillToasts.length) return;
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      setFillToasts((current) => current.filter((item) => item.expiresAt > now));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [fillToasts.length]);
+  useEffect(() => setPositionCapInput(selected?.marketPreferences?.positionCapUsd
+    ? (Number(selected.marketPreferences.positionCapUsd) / SCALE).toFixed(2) : ""),
+  [selected?.id, selected?.marketPreferences?.positionCapUsd]);
+  useEffect(() => setAllocationDraftMode(selected?.marketPreferences?.allocationMode ?? "equal"),
+    [selected?.id, selected?.marketPreferences?.allocationMode]);
   useEffect(() => setSortMode(domain === "crypto" ? "active" : "pnl"), [domain]);
   const positions = selected?.positions || [];
   const openPositions = selected?.openPositions || positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0);
@@ -236,17 +288,21 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     ? openPositions.reduce((total, position) => total + Number(position.markValue || 0) - Number(position.cost), 0)
     : null;
   const autoPace = selected?.marketPreferences?.autoActivePace ?? true;
+  const autoHuntEnabled = selected?.marketPreferences?.autoHunt ?? true;
   const relaySubscription = subscriptions.find((subscription) => subscription.copyKind === "AUTO-RELAY");
   const streamHealth = selected?.streamHealth;
   const heartbeatAge = streamHealth?.engine_heartbeat_ms_ago;
   const engineHeartbeatFresh = heartbeatAge != null && heartbeatAge <= 15_000;
-  const streamStatus = subscriptions.length === 0 ? "IDLE"
-    : streamHealth?.ws_connected && engineHeartbeatFresh ? "LISTENING" : "RECONNECTING";
+  const networkTotal = domain === "crypto" ? 4 : 1;
+  const liveNetworkCount = selected?.autoHuntStatus?.networksLive ?? 0;
+  const streamStatus = !autoHuntEnabled && subscriptions.length === 0 ? "IDLE"
+    : streamHealth?.ws_connected && engineHeartbeatFresh && (!autoHuntEnabled || liveNetworkCount > 0)
+      ? "LISTENING" : "RECONNECTING";
   const primaryQuietMs = selected?.paceStatus?.primaryQuietMs ?? selected?.primaryQuietMs ?? null;
   const relayStatusLabel = !autoPace
     ? relaySubscription ? "RELEASING" : "OFF"
     : relaySubscription ? `ACTIVE · ${relaySubscription.chain}`
-      : !subscriptions.length ? "LOCK A TARGET"
+      : !subscriptions.length ? "AUTO-HUNT ACTIVE"
         : primaryQuietMs != null && primaryQuietMs >= 20 * 60_000 ? "CHECKING CANDIDATES"
           : primaryQuietMs != null ? `WATCHING · ${Math.floor(primaryQuietMs / 60_000)}M IDLE` : "WATCHING TARGETS";
   const relayStatusClass = relaySubscription
@@ -273,27 +329,18 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       return { ok: false };
     } finally { setPending((value) => ({ ...value, [key]: false })); }
   };
-  const act = async (trader: Trader) => {
-    if (!selected) return;
-    const wallet = trader.wallet.toLowerCase();
-    const key = targetKey(trader.chain, wallet);
-    const locked = subscriptions.some((item) => item.chain === trader.chain && item.wallet.toLowerCase() === wallet);
-    setFeedback((value) => ({ ...value, [key]: "" }));
-    if (locked) {
-      const response = await post("/targets/unlock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`);
-      if (!response.ok) return;
-      const result = response.result || {};
-      const liquidations = Array.isArray(result.liquidations) ? result.liquidations as Array<Record<string, unknown>> : [];
-      const exit = liquidations[0];
-      const detail = exit
-        ? ` · VWAP ${exit.exitVwap ? fmt(String(exit.exitVwap)) : "—"} · ${Number(exit.slippageBps || 0)} bps · PnL ${fmt(String(exit.realizedPnl || "0"))}`
-        : "";
-      setFeedback((value) => ({ ...value, [key]: `${paperEventLabel(result.eventName, "Target unlocked")}${detail}` }));
-    } else if ((await post("/targets/lock", { chain: trader.chain, wallet: trader.wallet }, `target:${key}`)).ok) {
-      setFeedback((value) => ({ ...value, [key]: "Target active" }));
-    }
+  const unlockCustom = async (subscription: Subscription, key: string) => {
+    const response = await post("/targets/unlock", { chain: subscription.chain, wallet: subscription.wallet }, `target:${key}`);
+    if (!response.ok) return;
+    const result = response.result || {};
+    const liquidations = Array.isArray(result.liquidations) ? result.liquidations as Array<Record<string, unknown>> : [];
+    const exit = liquidations[0];
+    const detail = exit
+      ? ` · VWAP ${exit.exitVwap ? fmt(String(exit.exitVwap)) : "—"} · ${Number(exit.slippageBps || 0)} bps · PnL ${fmt(String(exit.realizedPnl || "0"))}`
+      : "";
+    setFeedback((value) => ({ ...value, [key]: `${paperEventLabel(result.eventName, "Target unlocked")}${detail}` }));
   };
-  const setPreference = async (name: "closingSoon" | "autoActivePace", enabled: boolean) => {
+  const setPreference = async (name: "closingSoon" | "autoActivePace" | "autoHunt", enabled: boolean) => {
     const key = `preference:${name}`;
     const result = await post("/targets/preferences", { [name]: enabled }, key);
     if (result.ok && selected) {
@@ -301,10 +348,36 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       if (current?.selected?.id === selected.id) {
         const next = { ...current, selected: { ...current.selected,
           marketPreferences: { closingSoon: current.selected.marketPreferences?.closingSoon ?? true,
-            autoActivePace: current.selected.marketPreferences?.autoActivePace ?? true, [name]: enabled } } };
+            autoActivePace: current.selected.marketPreferences?.autoActivePace ?? true,
+            autoHunt: current.selected.marketPreferences?.autoHunt ?? true,
+            allocationMode: current.selected.marketPreferences?.allocationMode ?? "equal",
+            positionCapUsd: current.selected.marketPreferences?.positionCapUsd ?? null, [name]: enabled } } };
         latest.current = next; setData(next);
       }
     }
+  };
+  const saveAllocation = async (mode: "equal" | "custom") => {
+    let maxUsd: number | undefined;
+    if (mode === "custom") {
+      const value = Number(positionCapInput);
+      if (!Number.isFinite(value) || value <= 0) {
+        setActionErrors((current) => ({ ...current, "allocation:cap": "Enter a position cap above $0." }));
+        return;
+      }
+      maxUsd = Math.round(value * SCALE);
+    }
+    const key = mode === "custom" ? "allocation:cap" : "allocation:mode";
+    const result = await post("/targets/allocation", { mode, ...(maxUsd === undefined ? {} : { maxUsd }) }, key);
+    if (!result.ok || !selected) return;
+    const current = latest.current;
+    if (current?.selected?.id === selected.id) {
+      const next = { ...current, selected: { ...current.selected,
+        marketPreferences: { closingSoon: current.selected.marketPreferences?.closingSoon ?? true,
+          autoActivePace: current.selected.marketPreferences?.autoActivePace ?? true, autoHunt: true,
+          allocationMode: mode, positionCapUsd: mode === "custom" ? String(maxUsd) : null } } };
+      latest.current = next; setData(next);
+    }
+    setActionErrors((current) => ({ ...current, "allocation:cap": "" }));
   };
   if (!selected) return <div className={`${styles.dashboard} ${styles.loadingDashboard}`} aria-busy="true" aria-label="Loading copy-trading radar">
     <section className={styles.allocationHeader}>
@@ -315,7 +388,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       <div className={styles.radarPanel}><header className={styles.zoneHeader}><div><h2>{domain === "crypto" ? "Crypto DEX Trader Radar" : "Polymarket Trader Radar"}</h2><p>Loading trader profiles</p></div></header>
         <div className={styles.traderGrid}>{Array.from({ length: 4 }, (_, index) => <article className={styles.loadingCard} key={index}><i /><i /><i /></article>)}</div>
       </div>
-      <aside className={styles.activityPanel}><section><header className={styles.zoneHeader}><div><h2>Active Targets</h2><p>Allocated capital and live target PnL</p></div></header><div className={styles.loadingCard}><i /><i /></div></section>
+      <aside className={styles.activityPanel}><section><header className={styles.zoneHeader}><div><h2>Priority Custom Targets</h2><p>Custom wallets copied alongside Auto-Hunt</p></div></header><div className={styles.loadingCard}><i /><i /></div></section>
         <section><header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header><div className={styles.loadingCard}><i /><i /><i /></div></section></aside>
     </section>
   </div>;
@@ -352,7 +425,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const trackCustom = async () => {
     const wallet = customWallet.trim();
     if (!wallet) return;
+    const key = targetKey(customChain, wallet);
     if ((await post("/targets/lock", { chain: customChain, wallet, customAddress: true }, `custom:${customChain}:${wallet.toLowerCase()}`)).ok) {
+      setFeedback((current) => ({ ...current, [key]: "Priority custom target active" }));
       setCustomWallet("");
       void snapshot.refresh().catch(() => {});
     }
@@ -414,7 +489,37 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           value={unrealizedValue === null ? null : units(unrealizedValue)} format={money}
           reduceMotion={reduceMotion} label="Unrealized profit and loss" /></strong></div>
       </div>
-      <p className={styles.allocationNote}>Total equity combines available cash and live position marks. Locked targets share allocation automatically.</p>
+      <p className={styles.allocationNote}>Total equity combines available cash and live position marks. Auto-Hunt copies qualifying traders; custom wallets receive priority.</p>
+      <div className={`${styles.huntStatus} ${autoHuntEnabled ? styles.huntEngaged : styles.huntPaused}`} role="status">
+        <span className={styles.huntStatusDot} aria-hidden="true" />
+        <strong>{autoHuntEnabled ? "AUTO-HUNT ENGAGED · SCANNING ALL NETWORKS" : "AUTO-HUNT PAUSED"}</strong>
+        <span>{autoHuntEnabled ? `${liveNetworkCount} / ${networkTotal} networks live` : "Custom wallet targets remain active"}</span>
+      </div>
+      <section className={styles.allocationControls} aria-label="Automatic position sizing">
+        <div className={styles.allocationControlsHeading}>
+          <div><strong>Position sizing</strong><small>Set once for Auto-Hunt and priority custom wallets.</small></div>
+          <span>{selected.marketPreferences?.allocationMode === "custom" && selected.marketPreferences.positionCapUsd
+            ? `Cap ${fmt(selected.marketPreferences.positionCapUsd)} per position` : "Equal split · up to 6 positions"}</span>
+        </div>
+        <div className={styles.allocationModeButtons} role="group" aria-label="Position sizing mode">
+          <button type="button" aria-pressed={allocationDraftMode === "equal"} onClick={() => setAllocationDraftMode("equal")}>Equal split</button>
+          <button type="button" aria-pressed={allocationDraftMode === "custom"} onClick={() => setAllocationDraftMode("custom")}>Per-position cap</button>
+        </div>
+        {allocationDraftMode === "custom" && <label className={styles.positionCapField}>
+          <span>Maximum per position · USD</span>
+          <input inputMode="decimal" type="number" min="1" step="1" value={positionCapInput}
+            onChange={(event) => setPositionCapInput(event.target.value)} aria-describedby="position-cap-help" />
+          <small id="position-cap-help">The bot still respects available balance and the six-position limit.</small>
+        </label>}
+        <motion.button type="button" className={styles.saveAllocationButton}
+          aria-busy={Boolean(pending[allocationDraftMode === "custom" ? "allocation:cap" : "allocation:mode"])}
+          disabled={pending[allocationDraftMode === "custom" ? "allocation:cap" : "allocation:mode"]}
+          whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+          transition={{ duration: 0.18 }} onClick={() => void saveAllocation(allocationDraftMode)}>
+          {pending[allocationDraftMode === "custom" ? "allocation:cap" : "allocation:mode"] ? "Saving sizing…" : "Save position sizing"}
+        </motion.button>
+        {actionErrors["allocation:cap"] && <small className={styles.actionError} role="alert">{actionErrors["allocation:cap"]}</small>}
+      </section>
       <div className={styles.paceSection}>
         <div className={styles.paceHeader}>
           <span className={styles.paceHeading}>Execution pace</span>
@@ -425,12 +530,20 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         </div>
         <div className={styles.preferenceGrid}>
           <motion.button type="button" className={styles.preferenceToggle}
+            aria-pressed={autoHuntEnabled} aria-busy={Boolean(pending["preference:autoHunt"])} disabled={pending["preference:autoHunt"]}
+            whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+            transition={{ duration: 0.18 }} onClick={() => void setPreference("autoHunt", !autoHuntEnabled)}>
+            <span className={styles.preferenceCopy}><strong>Auto-Hunt</strong>
+              <small>Copies qualifying traders across {networkTotal} active {domain === "crypto" ? "crypto networks" : "prediction network"}; no leaderboard locks needed.</small></span>
+            <span className={styles.preferenceState}>{pending["preference:autoHunt"] ? "Saving" : autoHuntEnabled ? "On" : "Off"}</span>
+          </motion.button>
+          <motion.button type="button" className={styles.preferenceToggle}
             aria-pressed={selected.marketPreferences?.autoActivePace ?? true} aria-busy={Boolean(pending["preference:autoActivePace"])} disabled={pending["preference:autoActivePace"]}
             whileHover={reduceMotion ? undefined : { y: -1 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}
             transition={{ duration: 0.18 }} onClick={() => void setPreference("autoActivePace", !(selected.marketPreferences?.autoActivePace ?? true))}>
             <span className={styles.preferenceCopy}>
               <strong>Auto-Active Pace</strong>
-              <small>With targets locked, adds a verified active trader after 20 minutes of target inactivity while fills stay below 8 per 24h.</small>
+              <small>With custom wallets tracked, adds a verified active trader after 20 minutes of inactivity while fills stay below 8 per 24h.</small>
             </span>
             <span className={styles.preferenceState}>{pending["preference:autoActivePace"] ? "Saving" : (selected.marketPreferences?.autoActivePace ?? true) ? "On" : "Off"}</span>
           </motion.button>
@@ -477,16 +590,16 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         </div>
       </section>
       <section className={styles.relayStatus} aria-label="Auto-Relay status">
-        <div><strong>Auto-Relay</strong><p>When primary targets are quiet for 20 minutes, an active verified trader can temporarily enter the normal copy roster. The relay releases on the next primary trade.</p></div>
+        <div><strong>Auto-Relay</strong><p>When tracked custom wallets are quiet for 20 minutes, an active verified trader can temporarily enter the copy roster. The relay releases when a custom wallet trades.</p></div>
         <span className={relayStatusClass}>{relayStatusLabel}</span>
       </section>
     </section>
     <section className={styles.radarZone}>
       <div className={styles.radarPanel}>
         <header className={styles.zoneHeader}>
-          <div><h2>{domain === "crypto" ? "Crypto DEX Trader Radar" : "Polymarket Trader Radar"}</h2>
-            <p>{domain === "crypto" ? "EVM and Solana traders ranked by recent performance." : "Prediction traders ranked by 30D PnL, win rate, and category."}</p></div>
-          <span className={styles.countBadge}>{profiles.length} traders</span>
+          <div><h2>{domain === "crypto" ? "Live Crypto Radar" : "Live Prediction Radar"}</h2>
+            <p>{domain === "crypto" ? "Top EVM and Solana traders monitored by Auto-Hunt." : "Top Polymarket traders monitored by Auto-Hunt."}</p></div>
+          <span className={styles.countBadge}>{profiles.length} traders · {autoHuntEnabled ? `${networkTotal} networks` : "Auto-Hunt off"}</span>
         </header>
         <div className={styles.radarToolbar}>
           <label className={styles.radarField}><span>Search traders</span><input value={radarSearch} onChange={(event) => setRadarSearch(event.target.value)} placeholder="Address, rank, or specialty" /></label>
@@ -518,13 +631,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           <AnimatePresence initial={false} mode="popLayout">
           {visibleProfiles.map((trader) => {
             const key = targetKey(trader.chain, trader.wallet);
-            const subscription = subscriptions.find((item) => targetKey(item.chain, item.wallet) === key);
             return <motion.article key={key} className={styles.targetCard} layout={!reduceMotion} {...itemMotion}>
               <header><div><strong>#{trader.rank}{domain === "crypto" ? ` · ${trader.chain}` : ""}</strong></div>
-                <span className={styles.targetAction}>
-                  {subscription && <CrosshairReticle active scanning={streamStatus === "LISTENING"} reduceMotion={reduceMotion} />}
-                  <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(trader)}>
-                    {subscription ? "ACTIVE TARGET" : "LOCK TARGET"}</motion.button>
+                <span className={autoHuntEnabled ? styles.profileScanLive : styles.profileScanPaused}>
+                  {autoHuntEnabled ? "MONITORED" : "RADAR"}
                 </span></header>
               {addressControls(trader.chain, trader.wallet)}
               <div className={styles.traderMetrics}>
@@ -549,8 +659,6 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 ? trader.profile.preferred_categories.map((category) => <span className={styles.categoryBadge} key={String(category)}>{String(category)}</span>)
                 : <span>—</span>}
             </div></div>
-              {feedback[key] && <small role="status">{feedback[key]}</small>}
-            {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
             </motion.article>;
           })}
           </AnimatePresence>
@@ -559,18 +667,16 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       </div>
       <aside className={styles.activityPanel}>
         <section>
-          <header className={styles.zoneHeader}><div><h2>Active Targets</h2><p>Allocated capital and live target PnL</p></div><span className={styles.countBadge}>{activeTargets.length}</span></header>
+          <header className={styles.zoneHeader}><div><h2>Priority Custom Targets</h2><p>Custom wallets copied alongside Auto-Hunt</p></div><span className={styles.countBadge}>{activeTargets.length}</span></header>
           <div className={styles.activeTargetList}>
             <AnimatePresence initial={false} mode="popLayout">
-            {activeTargets.map(({ subscription, profile, key, amount, realized, activePositions, unrealizedKnown, unrealized, targetPositions }) => {
+            {activeTargets.map(({ subscription, key, amount, realized, activePositions, unrealizedKnown, unrealized, targetPositions }) => {
               const share = allocatedPercent(amount);
               return <motion.article key={key} className={styles.activeTargetCard} layout={!reduceMotion} {...itemMotion}>
-                <header><div><strong>{domain === "polymarket"
-                  ? profile ? `#${profile.rank}` : "Target"
-                  : `${profile ? `#${profile.rank} · ` : ""}${subscription.chain}`}</strong>
-                  <span className={subscription.copyKind === "AUTO-RELAY" ? styles.relayKind : styles.primaryKind}>{subscription.copyKind || "PRIMARY COPY"}</span></div>
+                <header><div><strong>{subscription.chain}</strong>
+                  <span className={subscription.copyKind === "AUTO-RELAY" ? styles.relayKind : styles.primaryKind}>{subscription.copyKind === "AUTO-RELAY" ? "AUTO-RELAY" : "PRIORITY CUSTOM"}</span></div>
                   <span className={styles.targetAction}><CrosshairReticle active scanning={streamStatus === "LISTENING"} reduceMotion={reduceMotion} />
-                    <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</motion.button></span></header>
+                    <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void unlockCustom(subscription, key)}>Unlock &amp; Liquidate</motion.button></span></header>
                 {addressControls(subscription.chain, subscription.wallet)}
                 <div className={styles.allocationAmount}><strong>{money(units(amount))}</strong><span>automatic share · {share.toFixed(1)}%</span></div>
                 {actionErrors[`target:${key}`] && <small className={styles.actionError} role="alert">{actionErrors[`target:${key}`]}</small>}
@@ -581,7 +687,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
               </motion.article>;
             })}
             </AnimatePresence>
-            {activeTargets.length === 0 && <p className={styles.emptyTargets}>Lock a trader to start allocating your bankroll.</p>}
+            {activeTargets.length === 0 && <p className={styles.emptyTargets}>Track a custom wallet to give it priority alongside Auto-Hunt.</p>}
           </div>
         </section>
         <section className={styles.openPositions} aria-label="Active positions and predictions">
@@ -611,11 +717,27 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
           </AnimatePresence>
-            {fillEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Lock a trader to see target changes, fills, and receipts here.</p>}
+            {fillEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Auto-Hunt fills and custom target activity will appear here.</p>}
           </div>
         </section>
       </aside>
     </section>
+    <div className={styles.fillToastStack} aria-live="polite" aria-relevant="additions">
+      <AnimatePresence initial={false}>
+        {fillToasts.map((notice) => <motion.article key={notice.id} className={styles.fillToast} role="status"
+          initial={{ opacity: 0, y: reduceMotion ? 0 : 10, scale: reduceMotion ? 1 : 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
+          transition={{ duration: reduceMotion ? 0.12 : 0.2, ease: [0.16, 1, 0.3, 1] }}>
+          <div className={styles.fillToastContent}>
+            <strong>Trade filled · {notice.network}</strong>
+            <span>{notice.assetName}</span>
+            <small title={notice.traderAddress}>Trader {shorten(notice.traderAddress)} · {money(notice.executedUsd)} at {notice.fillPrice > 0 ? money(notice.fillPrice) : "—"}</small>
+            <a href={notice.explorerUrl} target="_blank" rel="noreferrer">Tx {shorten(notice.txHash)}</a>
+          </div>
+          <button type="button" aria-label="Dismiss fill notification" onClick={() => setFillToasts((current) => current.filter((item) => item.id !== notice.id))}>×</button>
+        </motion.article>)}
+      </AnimatePresence>
+    </div>
     <AccessibleDialog open={Boolean(receipt)} label="Execution receipt" onClose={() => setReceipt(null)}>
       {receipt && <><h2>Execution receipt</h2>
       {typeof receipt.asset_id === "string" && <p><motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => {
