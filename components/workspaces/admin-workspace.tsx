@@ -245,6 +245,7 @@ function autouserScheduleLabel(item: AutouserScheduleItem) {
 export type AdminOverview = {
   environment: string;
   stale?: boolean;
+  flashback_customer_net_losses_usd?: number;
   members: Array<{
     user_id: number;
     first_name?: string;
@@ -1914,6 +1915,15 @@ export function AdminWorkspace({
             ? `Admin operations read model · ${admin.operations_status.state === "stale" ? "stale" : "fresh"} · ${new Date(admin.operations_status.updated_at * 1000).toLocaleString()}`
             : "Admin operations read model is preparing its first verified snapshot."}
         </p>
+        {typeof admin.flashback_customer_net_losses_usd === "number" && (
+          <div className="admin-statistics-grid">
+            <div className="admin-statistic">
+              <span>Flashback customer losses</span>
+              <strong>{money(admin.flashback_customer_net_losses_usd)}</strong>
+              <small>Settled mainnet losses · admin accounts excluded</small>
+            </div>
+          </div>
+        )}
         {admin.user_metrics_status?.state === "unavailable" || !admin.user_metrics ? (
           <p role="status">No verified statistics are available; totals are not being shown as zero.</p>
         ) : (
