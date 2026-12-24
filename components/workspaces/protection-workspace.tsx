@@ -11,7 +11,9 @@ const money = (value: number) => new Intl.NumberFormat("en-US", { style: "curren
 export function ProtectionWorkspace({ data, hasLoadedData }: { data: LiveDashboard; hasLoadedData: boolean }) {
   const [pageIndex, setPageIndex] = useState(0);
   const protection = data.protection;
-  const rows = protection?.settlements || [];
+  const rows = (protection?.settlements || []).filter((item) =>
+    item.status.toLowerCase() === "credited" && Number(item.credit_usd) > 0,
+  );
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const page = Math.min(pageIndex, pageCount - 1);
   const pageRows = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
@@ -29,7 +31,7 @@ export function ProtectionWorkspace({ data, hasLoadedData }: { data: LiveDashboa
           <div className="section-heading">
             <div>
               <h2 id="protection-history-title">Protection history</h2>
-              <p>Programme totals across all recorded settlements.</p>
+              <p>Qualifying wallet credits only.</p>
             </div>
           </div>
           <div className="fact-block">

@@ -506,7 +506,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             const key = targetKey(trader.chain, trader.wallet);
             const subscription = subscriptions.find((item) => targetKey(item.chain, item.wallet) === key);
             return <motion.article key={key} className={styles.targetCard} layout={!reduceMotion} {...itemMotion}>
-              <header><div><strong>#{trader.rank} · {trader.chain}</strong></div>
+              <header><div><strong>#{trader.rank}{domain === "crypto" ? ` · ${trader.chain}` : ""}</strong></div>
                 <span className={styles.targetAction}>
                   {subscription && <CrosshairReticle active scanning={streamStatus === "LISTENING"} reduceMotion={reduceMotion} />}
                   <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(trader)}>
@@ -551,7 +551,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             {activeTargets.map(({ subscription, profile, key, amount, realized, activePositions, unrealizedKnown, unrealized, targetPositions }) => {
               const share = allocatedPercent(amount);
               return <motion.article key={key} className={styles.activeTargetCard} layout={!reduceMotion} {...itemMotion}>
-                <header><div><strong>{profile ? `#${profile.rank} · ` : ""}{subscription.chain}</strong>
+                <header><div><strong>{domain === "polymarket"
+                  ? profile ? `#${profile.rank}` : "Target"
+                  : `${profile ? `#${profile.rank} · ` : ""}${subscription.chain}`}</strong>
                   <span className={subscription.copyKind === "AUTO-RELAY" ? styles.relayKind : styles.primaryKind}>{subscription.copyKind || "PRIMARY COPY"}</span></div>
                   <span className={styles.targetAction}><CrosshairReticle active scanning={streamStatus === "LISTENING"} reduceMotion={reduceMotion} />
                     <motion.button type="button" className="small-action" disabled={pending[`target:${key}`]} whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => void act(profile || { chain: subscription.chain, wallet: subscription.wallet, rank: 0, profile: {} })}>Unlock</motion.button></span></header>

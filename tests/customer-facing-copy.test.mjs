@@ -58,6 +58,17 @@ test("customer workspaces use clear action language", async () => {
   ]) assert.equal(source.includes(phrase), true, phrase);
 });
 
+test("Protection shows credited rows only and Polymarket radar labels stay concise", async () => {
+  const protection = await readFile("components/workspaces/protection-workspace.tsx", "utf8");
+  const research = await readFile("components/workspaces/trading-research-workspace.tsx", "utf8");
+  const radar = await readFile("components/workspaces/crosshairs-dashboard.tsx", "utf8");
+  assert.match(protection, /item\.status\.toLowerCase\(\) === "credited" && Number\(item\.credit_usd\) > 0/);
+  assert.match(protection, /Qualifying wallet credits only\./);
+  assert.match(research, /"Polymarket Copy Trading"/);
+  assert.ok(radar.includes('domain === "crypto" ? ` · ${trader.chain}` : ""'));
+  assert.match(radar, /domain === "polymarket"\s+\? profile \? `#\$\{profile\.rank\}` : "Target"/);
+});
+
 test("Memecoin positions use catalogue identity and logo data when available", async () => {
   const source = await readFile("components/workspaces/bots-workspace.tsx", "utf8");
   assert.match(source, /logoUrl: catalogueAsset\?\.logo_url/);
