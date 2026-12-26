@@ -981,6 +981,8 @@ function BalanceHero({ wallet }: { wallet?: VisualDeskModel["wallet"] }) {
   const equity = wallet?.equity ?? 24892.42;
   const available = wallet?.available ?? 8420.35;
   const locked = wallet?.locked ?? 16472.07;
+  const botBonus = Number(wallet?.bot_bonus_available ?? 0);
+  const hasBotBonus = Number.isFinite(botBonus) && botBonus > 0;
   const change = wallet ? equity - wallet.hwm : 2836.12;
   const positive = change >= 0;
   return (
@@ -1018,6 +1020,14 @@ function BalanceHero({ wallet }: { wallet?: VisualDeskModel["wallet"] }) {
             <CountUp value={locked} />
           </strong>
         </div>
+        {hasBotBonus && (
+          <div className="balance-bonus" aria-label={`Bot allocation bonus ${money(botBonus)}`}>
+            <span>BOT BONUS</span>
+            <strong className="up">
+              +<CountUp value={botBonus} />
+            </strong>
+          </div>
+        )}
       </div>
       <div className="hero-chart">
         <svg
