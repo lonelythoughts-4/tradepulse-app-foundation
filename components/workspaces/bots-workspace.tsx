@@ -1430,10 +1430,7 @@ export function BotsWorkspace({
         </p>
         {botBonusAvailable > 0 && <>
           <p className="minimum-hint">
-            Your {money(botBonusAvailable)} bot bonus can fund bot allocations. Allocate it within 24 hours of the grant to start a new 24-hour expiry period.
-          </p>
-          <p className="minimum-hint">
-            The bonus cannot be withdrawn or used for Flashback.
+            Unused start bonus expires after 24 hours. Allocating it within that window starts a fresh 24-hour window.
           </p>
         </>}
         <fieldset className="initial-compound-choice">
