@@ -193,6 +193,9 @@ export function describeActivity(entry: ActivityRecord): ActivityPresentation {
   if (kind === "admin_funding") {
     return { title: "Wallet funding credited", summary: "Funds added to your available wallet balance", status };
   }
+  if (kind === "bot_start_bonus") {
+    return { title: "Gift from TradeMemo", summary: "Trading credit added for bot allocation", status };
+  }
   if (kind === "identity_change_fee") {
     return { title: "Identity change fee charged", summary: "Fee recorded for your confirmed account identity change", status };
   }
