@@ -20,6 +20,7 @@ export type WorkspaceDashboard = {
     available: number;
     locked: number;
     equity: number;
+    bot_bonus_available?: number;
     hwm: number;
     tank: number;
     tank_capacity: number;

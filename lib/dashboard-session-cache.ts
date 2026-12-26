@@ -1,5 +1,5 @@
 const SESSION_CACHE_COOKIE = "tradepulse_session_cache_scope";
-const DASHBOARD_SNAPSHOT_VERSION = 2;
+const DASHBOARD_SNAPSHOT_VERSION = 3;
 const DASHBOARD_SNAPSHOT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1_000;
 
 export type DashboardSnapshot = {
@@ -32,6 +32,7 @@ export type DashboardSnapshot = {
     available: number;
     locked: number;
     equity: number;
+    bot_bonus_available?: number;
     hwm: number;
     tank?: number;
     tank_capacity?: number;
@@ -215,6 +216,7 @@ export function writeDashboardSnapshot(
       available: dashboard.wallet.available,
       locked: dashboard.wallet.locked,
       equity: dashboard.wallet.equity,
+      bot_bonus_available: dashboard.wallet.bot_bonus_available,
       hwm: dashboard.wallet.hwm,
       tank: dashboard.wallet.tank,
       tank_capacity: dashboard.wallet.tank_capacity,

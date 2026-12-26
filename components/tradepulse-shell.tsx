@@ -939,6 +939,7 @@ type VisualDeskModel = {
     equity: number;
     available: number;
     locked: number;
+    bot_bonus_available?: number;
     hwm: number;
     tank: number;
     tank_capacity: number;
@@ -4729,6 +4730,7 @@ export type LiveDashboard = {
     available: number;
     locked: number;
     equity: number;
+    bot_bonus_available?: number;
     hwm: number;
     tank: number;
     tank_capacity: number;

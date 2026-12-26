@@ -1589,6 +1589,11 @@ function WalletWorkspaceBody({
             <strong>{balancesVisible ? money(data.wallet.hwm) : "••••••"}</strong>
             <small>{t("Fee baseline")}</small>
           </div>
+          <div>
+            <span>{t("BOT BONUS")}</span>
+            <strong>{balancesVisible ? money(data.wallet.bot_bonus_available || 0) : "••••••"}</strong>
+            <small>{t("Bot allocation only")}</small>
+          </div>
         </div>
       </GradientPanel>
       <div className="wallet-actions" role="group" aria-label={t("Wallet actions")}>

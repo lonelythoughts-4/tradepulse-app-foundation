@@ -1115,6 +1115,14 @@ export function BotsWorkspace({
     : product === "arbitrage" ? "Cross-Venue Arbitrage"
       : product === "copytrading" ? "Crypto Copy Trading" : "Polymarket Copy Trading";
   const minimumAllocation = product === "copytrading" || product === "prediction" ? 40 : 20;
+  const walletBalanceAvailable = Number.isFinite(Number(data.wallet.available))
+    ? Math.max(0, Number(data.wallet.available))
+    : 0;
+  const reportedBotBonus = Number(data.wallet.bot_bonus_available || 0);
+  const botBonusAvailable = data.environment === "mainnet" && Number.isFinite(reportedBotBonus)
+    ? Math.max(0, reportedBotBonus)
+    : 0;
+  const totalBotFundingAvailable = walletBalanceAvailable + botBonusAvailable;
   const flashbackRemaining = flashback?.state === "sealed" && flashback.expires_at
     ? Math.max(0, Math.ceil((flashback.expires_at * 1000 - (flashbackNow + flashbackClockOffset)) / 1000))
     : 0;
@@ -1415,12 +1423,19 @@ export function BotsWorkspace({
         </div>
         <div className="available-line">
           <span>AVAILABLE TO ALLOCATE</span>
-          <strong>{money(data.wallet.available)}</strong>
+          <strong>{money(totalBotFundingAvailable)}</strong>
         </div>
         <p className="minimum-hint">
-          Minimum allocation is ${minimumAllocation.toFixed(2)}. Your allocation cannot exceed your
-          available balance.
+          Minimum allocation is ${minimumAllocation.toFixed(2)}. Includes wallet balance and eligible bot bonus.
         </p>
+        {botBonusAvailable > 0 && <>
+          <p className="minimum-hint">
+            Includes {money(botBonusAvailable)} bot bonus for allocations only, not withdrawals or Flashback.
+          </p>
+          <p className="minimum-hint">
+            Unused start bonus expires after 24 hours. Allocating it within that window starts a fresh 24-hour window.
+          </p>
+        </>}
         <fieldset className="initial-compound-choice">
           <legend>Profit handling</legend>
           <p>Choose where net realized profit goes after high-water-mark fees. You can change this later.</p>
@@ -1454,7 +1469,7 @@ export function BotsWorkspace({
         <button
           className="primary-action"
           disabled={
-            Number(amount) < minimumAllocation || Number(amount) > data.wallet.available
+            Number(amount) < minimumAllocation || Number(amount) > totalBotFundingAvailable
           }
           onClick={() => { setReviewError(""); setSyntheticRiskAcknowledged(false); setMemecoinRiskAcknowledged(false); setReview(true); }}
         >
@@ -1515,7 +1530,7 @@ export function BotsWorkspace({
                 <span>
                   AVAILABLE AFTER{" "}
                   <b>
-                    {money(Math.max(0, data.wallet.available - Number(amount)))}
+                    {money(Math.max(0, walletBalanceAvailable - Math.max(0, Number(amount) - botBonusAvailable)))}
                   </b>
                 </span>
                 {product !== "copytrading" && product !== "prediction" && <span>COMPOUNDING <b>{initialCompoundPercent}%</b></span>}
@@ -2037,9 +2052,12 @@ export function BotsWorkspace({
           <div className="detail-actions">
             {!isClosing && selected.product !== "arbitrage" && <>
               <div className="available-line bot-topup-available">
-                <span>FROM AVAILABLE BALANCE</span>
-                <strong>{money(availableBalance)}</strong>
+                <span>AVAILABLE FOR BOT ALLOCATION</span>
+                <strong>{money(totalBotFundingAvailable)}</strong>
               </div>
+              <p className="minimum-hint">
+                Wallet {money(availableBalance)} · Bonus {money(botBonusAvailable)}.
+              </p>
               <div className="amount-input">
                 <span>$</span>
                 <input
@@ -2060,12 +2078,12 @@ export function BotsWorkspace({
                     setTopUpFeedback({
                       kind: "below-minimum",
                       minimum: minimumTopUp,
-                      available: availableBalance,
+                      available: totalBotFundingAvailable,
                     });
                     return;
                   }
-                  if (topUpAmount > availableBalance) {
-                    setTopUpFeedback({ kind: "over-available", available: availableBalance });
+                  if (topUpAmount > totalBotFundingAvailable) {
+                    setTopUpFeedback({ kind: "over-available", available: totalBotFundingAvailable });
                     return;
                   }
                   setTopUpFeedback(null);
@@ -2091,7 +2109,7 @@ export function BotsWorkspace({
               label={{
                 success: "Top-up complete",
                 "below-minimum": "Amount below minimum",
-                "over-available": "Amount exceeds available balance",
+                "over-available": "Amount exceeds bot allocation funds",
               }[topUpFeedback.kind]}
               onClose={() => setTopUpFeedback(null)}
             >
@@ -2100,7 +2118,7 @@ export function BotsWorkspace({
                   {{
                     success: "Top-up complete",
                     "below-minimum": "Amount below minimum",
-                    "over-available": "Amount exceeds available balance",
+                    "over-available": "Amount exceeds bot allocation funds",
                   }[topUpFeedback.kind]}
                 </h2>
                 <button
@@ -2119,12 +2137,12 @@ export function BotsWorkspace({
                 <p role="alert">
                   Minimum top-up: {money(topUpFeedback.minimum)}. Enter at least that amount.
                   {topUpFeedback.available < topUpFeedback.minimum
-                    ? ` Available balance: ${money(topUpFeedback.available)}.`
+                    ? ` Available for bot allocation: ${money(topUpFeedback.available)}.`
                     : ""}
                 </p>
               )}
               {topUpFeedback.kind === "over-available" && (
-                <p role="alert">Available balance: {money(topUpFeedback.available)}. Reduce the amount and try again.</p>
+                <p role="alert">Available for bot allocation: {money(topUpFeedback.available)}. Reduce the amount and try again.</p>
               )}
             </AccessibleDialog>
           )}
