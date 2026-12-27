@@ -41,7 +41,7 @@ type Snapshot = { asOf: number; selected: null | { id: string; cash: string; sta
   ws_connected?: boolean; last_event_ms_ago?: number | null; blocks_scanned?: number;
   paceStatus?: { enabled: boolean; executions24h: number; target: number;
     primaryQuietMs: number | null; relayActive: boolean } } };
-type FillToast = { id: string; network: string; assetName: string; traderAddress: string; txHash: string;
+type FillToast = { id: string; scope: string; positionId: string; network: string; assetName: string; traderAddress: string; txHash: string;
   explorerUrl: string; executedUsd: number; fillPrice: number; expiresAt: number };
 
 const SCALE = 1_000_000;
@@ -50,6 +50,18 @@ const units = (value: string | number) => Number(value) / SCALE;
 const fmt = (value: string | number) => money(units(value));
 const targetKey = (chain: string, wallet: string) => `${chain}:${wallet.toLowerCase()}`;
 const shorten = (wallet: string) => wallet.length > 12 ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}` : wallet;
+const hiddenOutcomeFields = new Set(["outcome", "outcomename", "outcomelabel", "resolvedoutcome", "winningoutcome"]);
+const withoutOutcomeLabels = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(withoutOutcomeLabels);
+  if (!value || typeof value !== "object") return value;
+  const masked: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (!hiddenOutcomeFields.has(key.replace(/[_-]/g, "").toLowerCase())) masked[key] = withoutOutcomeLabels(item);
+  }
+  return masked;
+};
+const isOpenPosition = (position: Position) => ["OPEN", "ILLIQUID", "ILLIQUID_RUGGED"].includes(position.status)
+  && Number(position.shares) > 0;
 const isActive = (timestamp: unknown) => {
   const age = Date.now() - Number(timestamp);
   return Number.isFinite(age) && age >= 0 && age < 15 * 60_000;
@@ -89,15 +101,30 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
   const mergedPositions = incoming.selected.positions.map((position) => {
     const old = previous.selected!.positions.find((item) => item.id === position.id);
     return { ...position, markValue: position.markValue ?? old?.markValue, exitValue: position.exitValue ?? old?.exitValue,
-      questionTitle: position.questionTitle || old?.questionTitle, outcome: position.outcome || old?.outcome,
+      questionTitle: position.questionTitle || old?.questionTitle,
+      outcome: position.outcome === null ? null : position.outcome || old?.outcome,
       tokenAddress: position.tokenAddress || old?.tokenAddress, tokenSymbol: position.tokenSymbol || old?.tokenSymbol,
       shareCount: position.shareCount ?? old?.shareCount, avgEntryPrice: position.avgEntryPrice ?? old?.avgEntryPrice,
       liveMarkPrice: position.liveMarkPrice ?? old?.liveMarkPrice, unrealizedPnl: position.unrealizedPnl ?? old?.unrealizedPnl,
       realizableExitValue: position.realizableExitValue ?? old?.realizableExitValue, assetName: position.assetName || old?.assetName,
       closesAt: position.closesAt ?? old?.closesAt };
   });
+  const openMarketQuestions = new Map(mergedPositions.filter((position) =>
+    position.targetChain === "POLYMARKET" && isOpenPosition(position))
+    .map((position) => [position.id, position.questionTitle || "Polymarket market"]));
+  const mergedEvents = [...oldEvents.values()].map((event) => {
+    const positionId = event.positionId || String(event.receipt.position_id || "");
+    const question = openMarketQuestions.get(positionId);
+    if (!question) return event;
+    const masked = withoutOutcomeLabels(event) as Event;
+    const receipt = { ...masked.receipt };
+    if ("asset_name" in receipt) receipt.asset_name = question;
+    if ("assetName" in receipt) receipt.assetName = question;
+    const notification = masked.notification && { ...masked.notification, asset_name: question };
+    return { ...masked, receipt, notification };
+  });
   return { ...incoming, selected: { ...incoming.selected,
-    events: [...oldEvents.values()].sort((a, b) => b.createdAt - a.createdAt),
+    events: mergedEvents.sort((a, b) => b.createdAt - a.createdAt),
     positions: mergedPositions,
     openPositions: mergedPositions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0),
     targetEvents: [...new Map([...previous.selected.targetEvents, ...incoming.selected.targetEvents]
@@ -173,7 +200,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
-  const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null);
+  const [receiptState, setReceiptState] = useState<{ domain: Domain; environment?: "mainnet" | "testnet";
+    selectedId: string; value: Record<string, unknown> } | null>(null);
   const [receiptCopyStatus, setReceiptCopyStatus] = useState("");
   const [radarSearch, setRadarSearch] = useState("");
   const [chainFilter, setChainFilter] = useState("ALL");
@@ -238,6 +266,11 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   }, [domain, environment, setData]);
 
   const selected = snapshot.data?.selected;
+  const receipt = receiptState && selected && receiptState.domain === domain
+    && receiptState.environment === environment && receiptState.selectedId === selected.id ? receiptState.value : null;
+  const setReceipt = (value: Record<string, unknown> | null) => {
+    setReceiptState(value && selected ? { domain, environment, selectedId: selected.id, value } : null);
+  };
   useEffect(() => {
     if (!selected) return;
     const scope = `${environment || "current"}:${domain}:${selected.id}`;
@@ -257,7 +290,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       const traderAddress = String(notification.trader_address || event.targetWallet || "");
       const txHash = String(notification.tx_hash || event.receipt.sourceTransaction || "");
       const explorerUrl = String(notification.explorer_url || "");
-      return { id: event.id, network: String(notification.network || event.targetChain || ""),
+      return { id: event.id, scope, positionId: event.positionId || String(event.receipt.position_id || ""),
+        network: String(notification.network || event.targetChain || ""),
         assetName: String(notification.asset_name || position?.assetName || position?.questionTitle
           || event.receipt.asset_id || "Asset"), traderAddress, txHash, explorerUrl,
         executedUsd: Number(notification.executed_usd || Number(event.receipt.notional || 0) / SCALE),
@@ -283,6 +317,19 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   useEffect(() => setSortMode(domain === "crypto" ? "active" : "pnl"), [domain]);
   const positions = selected?.positions || [];
   const openPositions = selected?.openPositions || positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0);
+  const openMarketQuestions = new Map(positions.filter((position) =>
+    position.targetChain === "POLYMARKET" && isOpenPosition(position))
+    .map((position) => [position.id, position.questionTitle || "Polymarket market"]));
+  const currentScope = `${environment || "current"}:${domain}:${selected?.id || "none"}`;
+  const visibleFillToasts = fillToasts.filter((notice) => notice.scope === currentScope).map((notice) => {
+    const question = openMarketQuestions.get(notice.positionId);
+    return question ? { ...notice, assetName: question } : notice;
+  });
+  const receiptPositionId = String(receipt?.position_id || "");
+  const receiptQuestion = openMarketQuestions.get(receiptPositionId);
+  const visibleReceipt = receipt && receiptQuestion
+    ? { ...(withoutOutcomeLabels(receipt) as Record<string, unknown>), market_question: receiptQuestion }
+    : receipt;
   const calculatedBasis = Number(selected?.cash || 0) + positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0)
     .reduce((total, position) => total + Number(position.cost), 0);
   const capitalBasis = Number(selected?.allocationBasis ?? calculatedBasis);
@@ -443,7 +490,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     }
   };
   const positionName = (position: Position) => position.targetChain === "POLYMARKET"
-    ? ["OPEN", "ILLIQUID"].includes(position.status)
+    ? isOpenPosition(position)
       ? position.questionTitle || "Polymarket market"
       : position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
     : position.assetName || `${position.tokenSymbol || shorten(position.tokenAddress || position.assetId.split(":").at(-1) || position.assetId)} · ${position.targetChain || ""}`;
@@ -455,16 +502,15 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     const countdown = remaining > 0 ? (() => {
       const seconds = Math.floor(remaining / 1000);
       const minutes = Math.floor(seconds / 60);
-      const hours = Math.floor(minutes / 60);
-      return `Reveals at Close (${hours ? `${hours}h ` : ""}${minutes % 60}m ${seconds % 60}s)`;
+      return `Reveals at Close (${minutes}m ${seconds % 60}s)`;
     })() : "";
     return <article className={styles.positionRow} key={position.id}>
       <strong>{positionName(position)}</strong>
       <span>{position.targetChain || position.chain} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
-      <span>Entry {position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : money(entry)} · Mark {mark == null ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : money(mark)}</span>
+      <span>{position.targetChain === "POLYMARKET" ? "Entry price" : "Entry"} {position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : money(entry)} · {position.targetChain === "POLYMARKET" ? "Live mark price" : "Mark"} {mark == null ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : money(mark)}</span>
       <span>{position.targetChain === "POLYMARKET" ? `${units(position.shares).toLocaleString()} shares` : `Size ${fmt(position.cost)}`} · Exit {position.exitValue == null ? "—" : fmt(position.exitValue)}</span>
-      {position.targetChain === "POLYMARKET" && ["OPEN", "ILLIQUID"].includes(position.status) && countdown && <span className={styles.countdownBadge}>{countdown}</span>}
-      <strong>{pnl == null ? "—" : fmt(String(pnl))}</strong>
+      {position.targetChain === "POLYMARKET" && isOpenPosition(position) && countdown && <span className={styles.countdownBadge}>{countdown}</span>}
+      <strong>{pnl == null ? "—" : position.targetChain === "POLYMARKET" ? `Live Unrealized PnL ${fmt(String(pnl))}` : fmt(String(pnl))}</strong>
     </article>;
   };
   const activeTargets = subscriptions.map((subscription) => {
@@ -482,15 +528,15 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const fillEvents = selected.events.filter((event) => event.kind === "FILL").slice(0, 12);
   const resolutionEvents = domain === "polymarket"
     ? selected.events.filter((event) => event.kind === "SETTLEMENT").slice(0, 12) : [];
-  const receiptHash = typeof receipt?.sourceTransaction === "string" ? receipt.sourceTransaction : "";
-  const receiptChain = typeof receipt?.sourceChain === "string" ? receipt.sourceChain : "";
+  const receiptHash = typeof visibleReceipt?.sourceTransaction === "string" ? visibleReceipt.sourceTransaction : "";
+  const receiptChain = typeof visibleReceipt?.sourceChain === "string" ? visibleReceipt.sourceChain : "";
   const explorer: Record<string, string> = { SOLANA: "https://solscan.io/tx/", BASE: "https://basescan.org/tx/",
     ETHEREUM: "https://etherscan.io/tx/", POLYGON: "https://polygonscan.com/tx/", POLYMARKET: "https://polygonscan.com/tx/" };
   const receiptLink = receiptHash && explorer[receiptChain] ? `${explorer[receiptChain]}${encodeURIComponent(receiptHash)}` : "";
-  const receiptShares = Number(receipt?.shares || 0);
-  const receiptNotional = Number(receipt?.notional || 0);
+  const receiptShares = Number(visibleReceipt?.shares || 0);
+  const receiptNotional = Number(visibleReceipt?.notional || 0);
   const receiptVwap = receiptShares > 0 ? receiptNotional / receiptShares : null;
-  const receiptFees = Number(receipt?.fee || 0) + Number(receipt?.gas || 0);
+  const receiptFees = Number(visibleReceipt?.fee || 0) + Number(visibleReceipt?.gas || 0);
   return <div className={styles.dashboard}>
     <section className={styles.allocationHeader} aria-label="Strategy allocation">
       <div className={styles.allocationStats}>
@@ -759,7 +805,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     </section>
     <div className={styles.fillToastStack} aria-live="polite" aria-relevant="additions">
       <AnimatePresence initial={false}>
-        {fillToasts.map((notice) => <motion.article key={notice.id} className={styles.fillToast} role="status"
+        {visibleFillToasts.map((notice) => <motion.article key={notice.id} className={styles.fillToast} role="status"
           initial={{ opacity: 0, y: reduceMotion ? 0 : 10, scale: reduceMotion ? 1 : 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
           transition={{ duration: reduceMotion ? 0.12 : 0.2, ease: [0.16, 1, 0.3, 1] }}>
@@ -774,19 +820,19 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       </AnimatePresence>
     </div>
     <AccessibleDialog open={Boolean(receipt)} label="Execution receipt" onClose={() => setReceipt(null)}>
-      {receipt && <><h2>Execution receipt</h2>
-      {typeof receipt.asset_id === "string" && <p><motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => {
-        void navigator.clipboard.writeText(String(receipt.asset_id)).then(() => setReceiptCopyStatus("Copied"), () => setReceiptCopyStatus("Copy failed"));
+      {visibleReceipt && <><h2>Execution receipt</h2>
+      {typeof visibleReceipt.asset_id === "string" && <p><motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => {
+        void navigator.clipboard.writeText(String(visibleReceipt.asset_id)).then(() => setReceiptCopyStatus("Copied"), () => setReceiptCopyStatus("Copy failed"));
       }}>Copy asset ID</motion.button> <small role="status">{receiptCopyStatus}</small></p>}
       <dl className={styles.receiptDetails}>
         <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || "—"}</dd>
-        <dt>Side</dt><dd>{String(receipt.side || "—")}</dd>
-        <dt>Latency Delta</dt><dd>{receipt.latencyMs == null ? "—" : `${Number(receipt.latencyMs)} ms`}</dd>
+        <dt>Side</dt><dd>{String(visibleReceipt.side || "—")}</dd>
+        <dt>Latency Delta</dt><dd>{visibleReceipt.latencyMs == null ? "—" : `${Number(visibleReceipt.latencyMs)} ms`}</dd>
         <dt>Execution VWAP</dt><dd>{receiptVwap == null ? "—" : money(receiptVwap)}</dd>
-        <dt>Slippage</dt><dd>{receipt.slippageBps == null ? "—" : `${(Number(receipt.slippageBps) / 100).toFixed(2)}%`}</dd>
-        <dt>Gas / Protocol Fees</dt><dd>{receipt?.fee != null || receipt?.gas != null ? fmt(String(receiptFees)) : "—"}</dd>
+        <dt>Slippage</dt><dd>{visibleReceipt.slippageBps == null ? "—" : `${(Number(visibleReceipt.slippageBps) / 100).toFixed(2)}%`}</dd>
+        <dt>Gas / Protocol Fees</dt><dd>{visibleReceipt.fee != null || visibleReceipt.gas != null ? fmt(String(receiptFees)) : "—"}</dd>
       </dl>
-      <details className={styles.rawReceipt}><summary>Raw JSON</summary><pre>{JSON.stringify(receipt, null, 2)}</pre></details></>}
+      <details className={styles.rawReceipt}><summary>Raw JSON</summary><pre>{JSON.stringify(visibleReceipt, null, 2)}</pre></details></>}
     </AccessibleDialog>
   </div>;
 }
