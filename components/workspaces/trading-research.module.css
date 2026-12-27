@@ -117,7 +117,7 @@
 
 .allocationStats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -142,13 +142,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.allocationNote {
-  margin: -4px 0 0;
-  color: var(--tp-supporting-text, #aeb4c0);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
 .huntStatus {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -163,10 +156,6 @@
 
 .huntEngaged {
   border-color: color-mix(in srgb, var(--tp-positive, #28c995) 42%, var(--border));
-}
-
-.huntPaused {
-  color: var(--tp-supporting-text, #aeb4c0);
 }
 
 .huntStatusDot {
@@ -195,106 +184,72 @@
   text-align: right;
 }
 
-.allocationControls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px 14px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--border, rgba(255, 255, 255, .12));
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--tp-surface-raised, #151b21) 52%, transparent);
-}
-
-.allocationControlsHeading {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-
-.allocationControlsHeading > div {
-  display: grid;
-  gap: 3px;
-}
-
-.allocationControlsHeading strong {
-  font-size: 13px;
-}
-
-.allocationControlsHeading small,
-.allocationControlsHeading > span {
-  color: var(--tp-supporting-text, #aeb4c0);
-  font-size: 11px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.allocationModeButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.allocationModeButtons button,
-.saveAllocationButton {
-  min-height: 38px;
-  padding: 8px 11px;
-  border: 1px solid var(--border, rgba(255, 255, 255, .16));
-  border-radius: 8px;
-  background: transparent;
-  color: var(--tp-text, #e6eaf2);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.allocationModeButtons button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--tp-accent, #e8b94f) 48%, var(--border));
-  background: color-mix(in srgb, var(--tp-accent, #e8b94f) 12%, transparent);
-  color: var(--tp-accent, #e8b94f);
-}
-
-.allocationModeButtons button:focus-visible,
-.saveAllocationButton:focus-visible,
-.positionCapField input:focus-visible,
 .fillToast > button:focus-visible {
   outline: 2px solid var(--tp-accent, #e8b94f);
   outline-offset: 2px;
 }
 
-.positionCapField {
-  display: grid;
-  gap: 5px;
+.allocationBreakdown {
   min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border, rgba(255, 255, 255, .12));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tp-surface-raised, #151b21) 52%, transparent);
 }
 
-.positionCapField > span {
+.allocationBreakdown summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 26px;
+  color: var(--tp-text, #e6eaf2);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.allocationBreakdown summary:focus-visible {
+  outline: 2px solid var(--tp-accent, #e8b94f);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.allocationBreakdown summary span,
+.allocationBreakdown p {
   color: var(--tp-supporting-text, #aeb4c0);
+  font-size: 11px;
+  font-weight: 450;
+}
+
+.allocationBreakdown ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 6px 14px;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, .1));
+  list-style: none;
+}
+
+.allocationBreakdown li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
   font-size: 11px;
 }
 
-.positionCapField input {
-  width: min(100%, 220px);
-  min-height: 40px;
-  padding: 8px 10px;
-  border: 1px solid var(--border, rgba(255, 255, 255, .16));
-  border-radius: 8px;
-  background: var(--tp-surface, #0d1116);
-  color: var(--tp-text, #e6eaf2);
-  font-variant-numeric: tabular-nums;
-}
-
-.positionCapField small {
+.allocationBreakdown li span {
+  min-width: 0;
   color: var(--tp-supporting-text, #aeb4c0);
-  font-size: 10px;
-  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-.saveAllocationButton {
-  border-color: color-mix(in srgb, var(--tp-accent, #e8b94f) 48%, var(--border));
-  background: color-mix(in srgb, var(--tp-accent, #e8b94f) 13%, transparent);
-  color: var(--tp-accent, #e8b94f);
+.allocationBreakdown li strong {
+  flex: 0 0 auto;
+  font-family: var(--font-jetbrains-mono), monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .profileScanLive,
@@ -1235,19 +1190,6 @@
 }
 
 @media (max-width: 620px) {
-  .allocationControls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .allocationModeButtons button,
-  .saveAllocationButton {
-    min-height: 42px;
-  }
-
-  .saveAllocationButton {
-    width: 100%;
-  }
-
   .huntStatus {
     grid-template-columns: auto minmax(0, 1fr);
   }
