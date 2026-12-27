@@ -967,6 +967,17 @@
   min-width: 0;
 }
 
+.telemetryList {
+  max-height: min(460px, 52vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border: 1px solid var(--border, rgba(255, 255, 255, .14));
+  border-radius: 12px;
+  scrollbar-color: var(--tp-accent, #5264d9) transparent;
+  scrollbar-width: thin;
+}
+
 .allocationAmount {
   display: flex;
   align-items: baseline;

@@ -458,6 +458,13 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       ? position.questionTitle || "Polymarket market"
       : position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
     : position.assetName || `${position.tokenSymbol || shorten(position.tokenAddress || position.assetId.split(":").at(-1) || position.assetId)} · ${position.targetChain || ""}`;
+  const safeFeedAssetName = (value: unknown) => {
+    const label = typeof value === "string" ? value.trim() : "";
+    if (!label || label.length > 48 || /^\d{20,}$/.test(label) || /^0x[\da-f]{20,}$/i.test(label)) {
+      return domain === "polymarket" ? "Polymarket market" : "Crypto asset";
+    }
+    return label;
+  };
   const positionCard = (position: Position) => {
     const entry = position.avgEntryPrice == null ? Number(position.cost) / Math.max(1, Number(position.shares)) : Number(position.avgEntryPrice);
     const mark = position.liveMarkPrice == null ? (position.markValue == null ? null : Number(position.markValue) / Math.max(1, Number(position.shares))) : Number(position.liveMarkPrice);
@@ -712,7 +719,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
               transition={{ duration: reduceMotion ? 0.12 : 0.22, ease: [0.16, 1, 0.3, 1] }}>
               <div><strong>{String(event.receipt.side || "TRADE")} · {fmt(event.cashDelta)}
                   <span className={event.receipt.copyKind === "AUTO-RELAY" ? styles.relayKind : styles.primaryKind}>{String(event.receipt.copyKind || "PRIMARY COPY")}</span></strong>
-                <span>{(() => { const position = positions.find((item) => item.id === event.receipt.position_id); return position ? positionName(position) : String(event.receipt.asset_id || "Asset"); })()}</span>
+                <span>{(() => {
+                  const position = positions.find((item) => item.id === (event.positionId || String(event.receipt.position_id || "")));
+                  return position ? positionName(position) : safeFeedAssetName(event.notification?.asset_name || event.receipt.asset_name);
+                })()}</span>
                 <span>{event.targetChain ? `${event.traderRank ? `#${event.traderRank} · ` : ""}${shorten(event.targetWallet || "")} · ` : ""}Fill {Number(event.receipt.shares || 0) > 0 && event.receipt.notional != null ? money(Number(event.receipt.notional) / Number(event.receipt.shares)) : "—"}</span>
                 <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
@@ -762,9 +772,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         void navigator.clipboard.writeText(String(visibleReceipt.asset_id)).then(() => setReceiptCopyStatus("Copied"), () => setReceiptCopyStatus("Copy failed"));
       }}>Copy asset ID</motion.button> <small role="status">{receiptCopyStatus}</small></p>}
       <dl className={styles.receiptDetails}>
-        <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || "—"}</dd>
+        <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source trade" : "—")}</dd>
         <dt>Side</dt><dd>{String(visibleReceipt.side || "—")}</dd>
-        <dt>Latency Delta</dt><dd>{visibleReceipt.latencyMs == null ? "—" : `${Number(visibleReceipt.latencyMs)} ms`}</dd>
+        <dt>Latency Delta</dt><dd>{visibleReceipt.latencyMs == null ? (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source timing" : "—") : `${Number(visibleReceipt.latencyMs)} ms`}</dd>
         <dt>Execution VWAP</dt><dd>{receiptVwap == null ? "—" : money(receiptVwap)}</dd>
         <dt>Slippage</dt><dd>{visibleReceipt.slippageBps == null ? "—" : `${(Number(visibleReceipt.slippageBps) / 100).toFixed(2)}%`}</dd>
         <dt>Gas / Protocol Fees</dt><dd>{visibleReceipt.fee != null || visibleReceipt.gas != null ? fmt(String(receiptFees)) : "—"}</dd>
