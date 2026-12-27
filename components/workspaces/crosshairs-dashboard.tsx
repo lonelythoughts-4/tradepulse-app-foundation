@@ -50,19 +50,19 @@ const units = (value: string | number) => Number(value) / SCALE;
 const fmt = (value: string | number) => money(units(value));
 const targetKey = (chain: string, wallet: string) => `${chain}:${wallet.toLowerCase()}`;
 const shorten = (wallet: string) => wallet.length > 12 ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}` : wallet;
+const isActive = (timestamp: unknown) => {
+  const age = Date.now() - Number(timestamp);
+  return Number.isFinite(age) && age >= 0 && age < 15 * 60_000;
+};
+const formatHold = (seconds: unknown) => {
+  if (seconds == null || !Number.isFinite(Number(seconds)) || Number(seconds) <= 0) return "—";
+  const minutes = Math.max(1, Math.round(Number(seconds) / 60));
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+};
 const intradayEligible = (profile: Record<string, unknown>) => {
   const trades = Number(profile.trades_24h || 0);
   const hold = Number(profile.avg_hold_duration_active_seconds ?? profile.avg_hold_duration_seconds);
   return trades >= 10 && Number.isFinite(hold) && hold >= 30 && hold <= 4 * 60 * 60;
-};
-const activityAge = (timestamp: unknown) => {
-  const value = Number(timestamp);
-  if (!Number.isFinite(value) || value <= 0) return "";
-  const seconds = Math.max(0, Math.floor((Date.now() - value) / 1000));
-  if (seconds < 60) return "Last active: now";
-  if (seconds < 3600) return `Last active: ${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `Last active: ${Math.floor(seconds / 3600)}h ago`;
-  return `Last active: ${Math.floor(seconds / 86400)}d ago`;
 };
 const elapsedAge = (milliseconds: number | null | undefined, missing = "No recent event") => {
   if (milliseconds == null) return missing;
@@ -638,27 +638,30 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 </span></header>
               {addressControls(trader.chain, trader.wallet)}
               <div className={styles.traderMetrics}>
-                <div><span>30D PnL</span><strong>{money(Number(trader.profile.realized_pnl_30d || 0))}</strong></div>
+                <div><span>30D Realized PnL</span><strong>{trader.profile.realized_pnl_30d == null
+                  ? "—" : money(Number(trader.profile.realized_pnl_30d))}</strong></div>
                 <div><span>Win rate</span><strong>{(Number(trader.profile.win_rate || 0) * 100).toFixed(1)}%</strong></div>
               </div>
-              {domain === "crypto" && <div className={styles.activityMeta}>
-                <span className={intradayEligible(trader.profile) ? styles.liveBadge : styles.recentBadge}>
-                  {intradayEligible(trader.profile) && <motion.span className={styles.liveDot} aria-hidden="true"
-                    animate={reduceMotion ? { opacity: 1, scale: 1 } : { opacity: [1, 0.65, 1], scale: [1, 0.82, 1] }}
-                    transition={{ duration: reduceMotion ? 0.15 : 1.5, repeat: reduceMotion ? 0 : Infinity, ease: "easeInOut" }} />}
-                  {intradayEligible(trader.profile) ? "LIVE" : "24H"} · {Number(trader.profile.trades_24h || 0)} {Number(trader.profile.trades_24h || 0) === 1 ? "trade" : "trades"}/24h
-                </span>
-                {activityAge(trader.profile.last_trade_at) && <span>{activityAge(trader.profile.last_trade_at)}</span>}
+              {domain === "crypto" && <div className={styles.cryptoMetrics}>
+                <div><span>Top Traded Tokens</span><strong>{Array.isArray(trader.profile.preferred_token_symbols) && trader.profile.preferred_token_symbols.length
+                  ? trader.profile.preferred_token_symbols.map((token) => `$${String(token).replace(/^\$/, "")}`).join(", ") : "—"}</strong></div>
+                <div><span>Avg Hold Time</span><strong>{formatHold(trader.profile.avg_hold_duration_seconds)}</strong></div>
+                <div><span>Live Status</span><strong className={isActive(trader.profile.last_trade_at) ? styles.liveBadge : styles.recentBadge}>
+                  {isActive(trader.profile.last_trade_at) ? "ACTIVE" : "IDLE"}</strong></div>
+                {trader.profile.pnl_basis === "solana_recent_24h_closed_pairs" && <div><span>24H Realized PnL</span>
+                  <strong>{money(Number(trader.profile.live_closed_pair_pnl_micros || 0) / SCALE)}</strong></div>}
+                {trader.profile.pnl_basis === "matched_sol_swaps" && <div><span>Realized swap profit</span>
+                  <strong>{Number(trader.profile.native_realized_sol || 0).toFixed(4)} SOL</strong></div>}
               </div>}
               {domain === "polymarket" && <div className={styles.activityMeta}>
                 <span>Avg Resolution: {trader.profile.avg_resolution_hours == null ? "—" : `${Number(trader.profile.avg_resolution_hours).toFixed(1)}h`}</span>
                 <span>Active Today: {Number(trader.profile.trades_24h || 0)} {Number(trader.profile.trades_24h || 0) === 1 ? "trade" : "trades"}</span>
               </div>}
-            <div className={styles.specialty}><span>Specialty</span><div className={styles.categoryBadges}>
+            {domain === "polymarket" && <div className={styles.specialty}><span>Specialty</span><div className={styles.categoryBadges}>
               {Array.isArray(trader.profile.preferred_categories) && trader.profile.preferred_categories.length > 0
                 ? trader.profile.preferred_categories.map((category) => <span className={styles.categoryBadge} key={String(category)}>{String(category)}</span>)
                 : <span>—</span>}
-            </div></div>
+            </div></div>}
             </motion.article>;
           })}
           </AnimatePresence>
