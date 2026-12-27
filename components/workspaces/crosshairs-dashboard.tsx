@@ -54,6 +54,11 @@ const isActive = (timestamp: unknown) => {
   const age = Date.now() - Number(timestamp);
   return Number.isFinite(age) && age >= 0 && age < 15 * 60_000;
 };
+const liveStatus = (timestamp: unknown) => {
+  const age = Date.now() - Number(timestamp);
+  return Number.isFinite(age) && age >= 0 && age < 15 * 60_000
+    ? `ACTIVE ${age < 60_000 ? "just now" : `${Math.floor(age / 60_000)}m ago`}` : "IDLE";
+};
 const formatHold = (seconds: unknown) => {
   if (seconds == null || !Number.isFinite(Number(seconds)) || Number(seconds) <= 0) return "—";
   const minutes = Math.max(1, Math.round(Number(seconds) / 60));
@@ -178,10 +183,15 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const [customWallet, setCustomWallet] = useState("");
   const [copyState, setCopyState] = useState<Record<string, string>>({});
   const [fillToasts, setFillToasts] = useState<FillToast[]>([]);
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [positionCapInput, setPositionCapInput] = useState("");
   const [allocationDraftMode, setAllocationDraftMode] = useState<"equal" | "custom">("equal");
   const seenFillEvents = useRef<{ scope: string; ids: Set<string> }>({ scope: "", ids: new Set() });
   const setData = snapshot.setData;
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     const run = async () => {
@@ -433,20 +443,27 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     }
   };
   const positionName = (position: Position) => position.targetChain === "POLYMARKET"
-    ? position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
+    ? ["OPEN", "ILLIQUID"].includes(position.status)
+      ? position.questionTitle || "Polymarket market"
+      : position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
     : position.assetName || `${position.tokenSymbol || shorten(position.tokenAddress || position.assetId.split(":").at(-1) || position.assetId)} · ${position.targetChain || ""}`;
   const positionCard = (position: Position) => {
     const entry = position.avgEntryPrice == null ? Number(position.cost) / Math.max(1, Number(position.shares)) : Number(position.avgEntryPrice);
     const mark = position.liveMarkPrice == null ? (position.markValue == null ? null : Number(position.markValue) / Math.max(1, Number(position.shares))) : Number(position.liveMarkPrice);
     const pnl = position.unrealizedPnl == null ? (position.markValue == null ? null : Number(position.markValue) - Number(position.cost)) : Number(position.unrealizedPnl);
-    const remaining = Number(position.closesAt || 0) - Date.now();
-    const countdown = remaining > 0 ? `Closes in ${Math.floor(remaining / 3_600_000)}h ${Math.floor((remaining % 3_600_000) / 60_000)}m` : "";
+    const remaining = Number(position.closesAt || 0) - clockNow;
+    const countdown = remaining > 0 ? (() => {
+      const seconds = Math.floor(remaining / 1000);
+      const minutes = Math.floor(seconds / 60);
+      const hours = Math.floor(minutes / 60);
+      return `Reveals at Close (${hours ? `${hours}h ` : ""}${minutes % 60}m ${seconds % 60}s)`;
+    })() : "";
     return <article className={styles.positionRow} key={position.id}>
       <strong>{positionName(position)}</strong>
       <span>{position.targetChain || position.chain} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
       <span>Entry {position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : money(entry)} · Mark {mark == null ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : money(mark)}</span>
       <span>{position.targetChain === "POLYMARKET" ? `${units(position.shares).toLocaleString()} shares` : `Size ${fmt(position.cost)}`} · Exit {position.exitValue == null ? "—" : fmt(position.exitValue)}</span>
-      {position.targetChain === "POLYMARKET" && countdown && <span className={styles.countdownBadge}>{countdown}</span>}
+      {position.targetChain === "POLYMARKET" && ["OPEN", "ILLIQUID"].includes(position.status) && countdown && <span className={styles.countdownBadge}>{countdown}</span>}
       <strong>{pnl == null ? "—" : fmt(String(pnl))}</strong>
     </article>;
   };
@@ -463,6 +480,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   });
 
   const fillEvents = selected.events.filter((event) => event.kind === "FILL").slice(0, 12);
+  const resolutionEvents = domain === "polymarket"
+    ? selected.events.filter((event) => event.kind === "SETTLEMENT").slice(0, 12) : [];
   const receiptHash = typeof receipt?.sourceTransaction === "string" ? receipt.sourceTransaction : "";
   const receiptChain = typeof receipt?.sourceChain === "string" ? receipt.sourceChain : "";
   const explorer: Record<string, string> = { SOLANA: "https://solscan.io/tx/", BASE: "https://basescan.org/tx/",
@@ -647,14 +666,14 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                   ? trader.profile.preferred_token_symbols.map((token) => `$${String(token).replace(/^\$/, "")}`).join(", ") : "—"}</strong></div>
                 <div><span>Avg Hold Time</span><strong>{formatHold(trader.profile.avg_hold_duration_seconds)}</strong></div>
                 <div><span>Live Status</span><strong className={isActive(trader.profile.last_trade_at) ? styles.liveBadge : styles.recentBadge}>
-                  {isActive(trader.profile.last_trade_at) ? "ACTIVE" : "IDLE"}</strong></div>
+                  {liveStatus(trader.profile.last_trade_at)}</strong></div>
                 {trader.profile.pnl_basis === "solana_recent_24h_closed_pairs" && <div><span>24H Realized PnL</span>
                   <strong>{money(Number(trader.profile.live_closed_pair_pnl_micros || 0) / SCALE)}</strong></div>}
                 {trader.profile.pnl_basis === "matched_sol_swaps" && <div><span>Realized swap profit</span>
                   <strong>{Number(trader.profile.native_realized_sol || 0).toFixed(4)} SOL</strong></div>}
               </div>}
               {domain === "polymarket" && <div className={styles.activityMeta}>
-                <span>Avg Resolution: {trader.profile.avg_resolution_hours == null ? "—" : `${Number(trader.profile.avg_resolution_hours).toFixed(1)}h`}</span>
+                <span>Avg Resolution Time: {trader.profile.avg_resolution_hours == null ? "—" : `${Number(trader.profile.avg_resolution_hours).toFixed(1)}h`}</span>
                 <span>Active Today: {Number(trader.profile.trades_24h || 0)} {Number(trader.profile.trades_24h || 0) === 1 ? "trade" : "trades"}</span>
               </div>}
             {domain === "polymarket" && <div className={styles.specialty}><span>Specialty</span><div className={styles.categoryBadges}>
@@ -715,12 +734,25 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
+            {resolutionEvents.map((event) => <motion.article key={event.id} className={styles.feedEntry} layout={!reduceMotion} {...itemMotion}>
+              <div><strong>Market resolved · {String(event.receipt.resolved_outcome || "Outcome")}</strong>
+                <span>{String(event.receipt.market_question || event.receipt.asset_id || "Polymarket market")}</span>
+                {(() => {
+                  const attribution = event.receipt.public_wallet_attribution;
+                  if (!attribution || typeof attribution !== "object") return null;
+                  const wallet = String((attribution as Record<string, unknown>).wallet_address || "");
+                  const hash = String((attribution as Record<string, unknown>).transaction_hash || "");
+                  return wallet || hash ? <span>Public holder {wallet ? shorten(wallet) : "—"} · Tx {hash ? shorten(hash) : "—"}</span> : null;
+                })()}
+                <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
+              <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
+            </motion.article>)}
             {selected.targetEvents.slice(0, 12).map((event) => <motion.article key={event.id} layout={!reduceMotion} {...itemMotion}>
               <div><strong>{paperEventLabel(event.kind, "Target updated")} · {event.chain}</strong><span>{event.traderRank ? `#${event.traderRank} · ` : ""}{shorten(event.wallet)}</span><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
           </AnimatePresence>
-            {fillEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Auto-Hunt fills and custom target activity will appear here.</p>}
+            {fillEvents.length === 0 && resolutionEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Auto-Hunt fills and custom target activity will appear here.</p>}
           </div>
         </section>
       </aside>
