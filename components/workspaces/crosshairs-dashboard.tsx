@@ -102,7 +102,8 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
     const old = previous.selected!.positions.find((item) => item.id === position.id);
     return { ...position, markValue: position.markValue ?? old?.markValue, exitValue: position.exitValue ?? old?.exitValue,
       questionTitle: position.questionTitle || old?.questionTitle,
-      outcome: position.outcome === null ? null : position.outcome || old?.outcome,
+      outcome: position.targetChain === "POLYMARKET" && isOpenPosition(position)
+        ? null : position.outcome === null ? null : position.outcome || old?.outcome,
       tokenAddress: position.tokenAddress || old?.tokenAddress, tokenSymbol: position.tokenSymbol || old?.tokenSymbol,
       shareCount: position.shareCount ?? old?.shareCount, avgEntryPrice: position.avgEntryPrice ?? old?.avgEntryPrice,
       liveMarkPrice: position.liveMarkPrice ?? old?.liveMarkPrice, unrealizedPnl: position.unrealizedPnl ?? old?.unrealizedPnl,
