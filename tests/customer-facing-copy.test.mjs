@@ -67,7 +67,7 @@ test("Protection shows credited rows only and Polymarket radar labels stay conci
   assert.match(protection, /Credits added after qualifying losses\./);
   assert.match(research, /"Polymarket Copy Trading"/);
   assert.ok(radar.includes('domain === "crypto" ? ` · ${trader.chain}` : ""'));
-  assert.match(radar, /domain === "polymarket"\s+\? profile \? `#\$\{profile\.rank\}` : "Target"/);
+  assert.match(radar, /domain === "polymarket" && <div className=\{styles\.specialty\}>/);
 });
 
 test("Memecoin positions use catalogue identity and logo data when available", async () => {
