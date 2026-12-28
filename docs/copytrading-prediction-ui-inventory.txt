@@ -2119,7 +2119,9 @@ open. Open position records expose live `markPrice` and `liveMarkPrice`,
 `targetWallet` when attribution is available. The copy-trading SSE stream sends
 snapshots on its one-second cadence so newly opened and closed positions move
 between the active list and Live Execution Feed promptly; the portfolio
-valuation refresh continues updating marks while positions remain open.
+valuation refresh continues updating marks while positions remain open. Live SSE
+snapshots copy `markPrice`, `unrealizedPnl`, `token_symbol`, and `copied_wallet`
+from the completed valuation into the selected position records.
 
 Total Equity, Deployed (In Positions), and Available USDC use spring-interpolated
 tabular-number counters. A balance change flashes green when it rises and red
