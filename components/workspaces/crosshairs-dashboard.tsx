@@ -13,6 +13,7 @@ import styles from "./trading-research.module.css";
 type Domain = CopyTradingDomain;
 type Trader = { chain: string; wallet: string; rank: number; profile: Record<string, unknown> };
 type Position = { id: string; assetId: string; shares: string; cost: string; realized: string; status: string;
+  tokenName?: string | null; sourceRoundTrip?: unknown;
   targetChain?: string | null; targetWallet?: string | null; markValue?: string | null; exitValue?: string | null;
   traderRank?: number | null;
   valuationStatus?: string; chain?: string; tokenAddress?: string; tokenSymbol?: string | null;
@@ -51,6 +52,33 @@ const units = (value: string | number) => Number(value) / SCALE;
 const fmt = (value: string | number) => money(units(value));
 const targetKey = (chain: string, wallet: string) => `${chain}:${wallet.toLowerCase()}`;
 const shorten = (wallet: string) => wallet.length > 12 ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}` : wallet;
+
+function benchmarkDetails(value: unknown, showName = false) {
+  if (!value || typeof value !== "object") return null;
+  const source = value as Record<string, unknown>;
+  const chain = String(source.chain || "");
+  if (chain !== "SOLANA" && chain !== "BASE") return null;
+  const wallet = String(source.copied_wallet || "");
+  const buy = String(source.entry_tx_hash || "");
+  const sell = String(source.exit_tx_hash || "");
+  const hashPattern = chain === "SOLANA" ? /^[1-9A-HJ-NP-Za-km-z]{64,88}$/ : /^0x[0-9a-fA-F]{64}$/;
+  const sells = (Array.isArray(source.exit_tx_hashes) ? source.exit_tx_hashes.map(String) : [sell]).filter(hash => hashPattern.test(hash));
+  const walletPattern = chain === "SOLANA" ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/ : /^0x[0-9a-fA-F]{40}$/;
+  const tx = chain === "SOLANA" ? "https://solscan.io/tx/" : "https://basescan.org/tx/";
+  const account = chain === "SOLANA" ? "https://solscan.io/account/" : "https://basescan.org/address/";
+  const pct = Number(source.benchmark_pct_return);
+  const deployed = Number(source.deployed_usd);
+  const exit = source.exit_usd == null ? null : Number(source.exit_usd);
+  return <span>
+    {showName && <>{String(source.token_name || "Crypto asset")} · ${String(source.token_symbol || "")} · </>}
+    {chain} ·{" "}
+    {walletPattern.test(wallet) && <>Source <a href={account + wallet} target="_blank" rel="noopener noreferrer" title={wallet}>{shorten(wallet)}</a> · </>}
+    {hashPattern.test(buy) && <a href={tx + buy} target="_blank" rel="noopener noreferrer">BUY</a>}
+    {sells.map((hash, index) => <span key={hash}> · <a href={tx + hash} target="_blank" rel="noopener noreferrer">SELL{sells.length > 1 ? ` ${index + 1}` : ""}</a></span>)}
+    {Number.isFinite(pct) && <> · Source {(pct * 100).toFixed(2)}%</>}
+    {Number.isFinite(deployed) && deployed > 0 && <> · {money(deployed)} → {exit == null ? "Open" : money(exit)}</>}
+  </span>;
+}
 const hiddenOutcomeFields = new Set(["outcome", "outcomename", "outcomelabel", "resolvedoutcome", "winningoutcome"]);
 const withoutOutcomeLabels = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(withoutOutcomeLabels);
@@ -493,8 +521,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         : `${minutes}m ${secondPart}s`;
     })() : "";
     return <article className={styles.positionRow} key={position.id}>
-      <strong>{positionName(position)}</strong>
-      {chain !== "POLYMARKET" && explorer && <span>Copied from {position.traderRank != null ? `#${position.traderRank} · ` : ""}
+      <strong>{domain === "crypto" && position.tokenName ? `${position.tokenName} · ${positionName(position)}` : positionName(position)}</strong>
+      {domain === "crypto" && benchmarkDetails(position.sourceRoundTrip)}
+      {chain !== "POLYMARKET" && explorer && !position.sourceRoundTrip && <span>Copied from {position.traderRank != null ? `#${position.traderRank} · ` : ""}
         <a href={explorer} target="_blank" rel="noopener noreferrer" title={wallet}
           aria-label={`View copied trader ${wallet} on explorer`}>{shorten(wallet)}</a></span>}
       {position.targetChain === "POLYMARKET" && isOpenPosition(position) && countdown && <time
@@ -749,6 +778,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                   return position ? positionName(position) : safeFeedAssetName(event.notification?.asset_name || event.receipt.asset_name);
                 })()}</span>
                 <span>{event.targetChain ? `${event.traderRank ? `#${event.traderRank} · ` : ""}${shorten(event.targetWallet || "")} · ` : ""}Fill {Number(event.receipt.shares || 0) > 0 && event.receipt.notional != null ? money(Number(event.receipt.notional) / Number(event.receipt.shares)) : "—"}</span>
+                {domain === "crypto" && benchmarkDetails(event.receipt.sourceRoundTrip, true)}
                 <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
@@ -797,6 +827,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         void navigator.clipboard.writeText(String(visibleReceipt.asset_id)).then(() => setReceiptCopyStatus("Copied"), () => setReceiptCopyStatus("Copy failed"));
       }}>Copy asset ID</motion.button> <small role="status">{receiptCopyStatus}</small></p>}
       <dl className={styles.receiptDetails}>
+        {domain === "crypto" && Boolean(visibleReceipt.sourceRoundTrip) && <><dt>Source benchmark</dt><dd>{benchmarkDetails(visibleReceipt.sourceRoundTrip, true)}</dd></>}
         <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source trade" : "—")}</dd>
         <dt>Side</dt><dd>{String(visibleReceipt.side || "—")}</dd>
         <dt>Latency Delta</dt><dd>{visibleReceipt.latencyMs == null ? (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source timing" : "—") : `${Number(visibleReceipt.latencyMs)} ms`}</dd>

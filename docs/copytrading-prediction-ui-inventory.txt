@@ -2098,3 +2098,14 @@ Production audit continuation — 2026-12-27 09:26 UTC
   Full source exits close the copied position without a BUY minimum-notional
   check; a partial SELL that rounds below one share is recorded as
   `SKIPPED_DUST_SELL`.
+
+Crypto benchmark positions and receipts
+  Crypto Auto-Hunt scans Solana and Base on a randomized 90–420 second cadence.
+  Completed source swaps are matched within 15 minutes and checked against
+  supported pools. Source BUY and SELL links identify benchmark transactions.
+  Virtual entries and exits use current DEX quotes and network fees. The
+  45–90 second holding window and source metadata survive worker restarts.
+  Crypto cards, execution feed rows, and receipts show the token, chain,
+  source wallet and transaction links, benchmark return, and virtual USD result.
+  Source losses are limited to three per rolling 24 hours. Actual virtual
+  returns can differ from source returns. Polymarket remains unchanged.
