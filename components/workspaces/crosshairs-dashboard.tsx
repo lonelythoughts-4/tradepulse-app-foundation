@@ -815,7 +815,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           <div className={styles.fillToastContent}>
             <strong>Trade filled · {notice.network}</strong>
             <span>{notice.assetName}</span>
-            <small title={notice.traderAddress}>Trader {shorten(notice.traderAddress)} · {money(notice.executedUsd)} at {notice.fillPrice > 0 ? money(notice.fillPrice) : "—"}</small>
+            <small title={notice.traderAddress}>Trader {shorten(notice.traderAddress)} · {money(notice.executedUsd)} at {notice.fillPrice > 0 ? (domain === "crypto" ? cryptoPrice : money)(notice.fillPrice) : "—"}</small>
             <a href={notice.explorerUrl} target="_blank" rel="noreferrer">Tx {shorten(notice.txHash)}</a>
           </div>
           <button type="button" aria-label="Dismiss fill notification" onClick={() => setFillToasts((current) => current.filter((item) => item.id !== notice.id))}>×</button>
