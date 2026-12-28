@@ -6,10 +6,10 @@ const workspace = await readFile(new URL("../components/workspaces/bots-workspac
 
 test("product top-ups report minimum, allocation availability, and success outcomes in a modal", () => {
   assert.match(workspace, /AVAILABLE FOR BOT ALLOCATION/);
-  assert.match(workspace, /<strong>\{money\(availableBalance\)\}<\/strong>/);
+  assert.match(workspace, /<strong>\{money\(totalBotFundingAvailable\)\}<\/strong>/);
   assert.match(workspace, /Number\(data\.min_bot_investment_usd\)/);
   assert.match(workspace, /topUpAmount < minimumTopUp/);
-  assert.match(workspace, /topUpAmount > availableBalance/);
+  assert.match(workspace, /topUpAmount > totalBotFundingAvailable/);
   assert.match(workspace, /disabled=\{isActionPending\(`bot:\$\{selected\.id\}:topup`\)\}/);
   assert.match(workspace, /action: "topup"/);
   assert.match(workspace, /className="account-modal topup-feedback-modal"/);
