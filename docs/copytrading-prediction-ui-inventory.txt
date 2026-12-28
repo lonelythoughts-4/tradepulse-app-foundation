@@ -439,6 +439,19 @@ realizable exit value, status, and unrealized PnL. Prices are dollars per
 token/share; monetary values retain the API's six-decimal integer-unit
 encoding. Missing live quotes remain null rather than being replaced with zero.
 
+Crypto positions with OPEN or ILLIQUID status and positive shares remain in
+selected.openPositions, including benchmark-scheduled positions persisted in
+the paper position store. A committed Crypto BUY or SELL wakes that player's
+SSE stream immediately; the stream also sends a fresh snapshot at least once
+per second. BUY moves the persisted position into Active Crypto Positions and
+SELL removes it after the position closes, while the fill stays in Live
+Execution Feed. The API resolves token_symbol when metadata is available and
+includes copied_wallet from the recorded target. A live mark and unrealized PnL
+are populated only when the DEX price or executable quote path returns a value;
+otherwise those fields remain null and the card shows a dash. No benchmark-
+specific mark interpolation source is currently recorded in the position
+snapshot.
+
 Unlock state change:
 
 - The UI posts to /api/targets/unlock with gameId, chain, and wallet.
