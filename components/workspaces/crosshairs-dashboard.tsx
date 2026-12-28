@@ -495,12 +495,13 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return <article className={styles.positionRow} key={position.id}>
       <strong>{positionName(position)}</strong>
       {chain !== "POLYMARKET" && explorer && <span>Copied from {position.traderRank != null ? `#${position.traderRank} · ` : ""}
-        <a href={explorer} target="_blank" rel="noopener noreferrer" aria-label={`View copied trader ${wallet} on explorer`}>{shorten(wallet)}</a></span>}
+        <a href={explorer} target="_blank" rel="noopener noreferrer" title={wallet}
+          aria-label={`View copied trader ${wallet} on explorer`}>{shorten(wallet)}</a></span>}
       {position.targetChain === "POLYMARKET" && isOpenPosition(position) && countdown && <time
         className={styles.countdownBadge} dateTime={new Date(Number(position.closesAt)).toISOString()}
         aria-label={`Market closes in ${countdown}`} aria-live="off">{countdown}</time>}
       <span>{position.targetChain || position.chain} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
-      <span>{position.targetChain === "POLYMARKET" ? "Entry price" : "Entry"} {position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : priceLabel(entry)} · {position.targetChain === "POLYMARKET" ? "Live mark price" : "Mark"} {mark == null ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : priceLabel(mark)}</span>
+      <span>{position.targetChain === "POLYMARKET" ? "Entry price" : "Entry"} {entry <= 0 ? "—" : position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : priceLabel(entry)} · {position.targetChain === "POLYMARKET" ? "Live mark price" : "Mark"} {mark == null || mark <= 0 ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : priceLabel(mark)}</span>
       <span>{position.targetChain === "POLYMARKET" ? `${units(position.shares).toLocaleString()} shares` : `Size ${fmt(position.cost)}`} · Exit {position.exitValue == null ? "—" : fmt(position.exitValue)}</span>
       <strong>{pnl == null ? "—" : position.targetChain === "POLYMARKET" ? `Live Unrealized PnL ${fmt(String(pnl))}` : fmt(String(pnl))}</strong>
     </article>;

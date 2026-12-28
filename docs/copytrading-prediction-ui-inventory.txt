@@ -1,0 +1,2098 @@
+TradeMemo Copy-Trading and Polymarket Radar
+Feature and UI Inventory
+State reviewed: 2026-12-28
+
+Latest annotation updates: 2026-12-28
+- Closing a funded Copy Trading or Prediction bot prevents pending buy quotes
+  from filling after the bot enters closing. Sell and settlement paths remain
+  available so the remaining allocation can be returned safely.
+- Crypto hold time starts at the first recorded buy fill, including when later
+  fills add to the position. Illiquid positions remain eligible for a fresh
+  executable exit quote. Pending guardrail sells are not duplicated.
+- The player snapshot recovers missing copied-wallet attribution from the
+  original source trade when available. Position cards link the wallet to its
+  explorer and show its recorded rank. Solana symbols use Jupiter metadata
+  with existing RPC metadata as a fallback. EVM symbols use existing token
+  metadata. A zero entry or mark is displayed as unpriced.
+- Auto-Hunt rotates its EVM scan budget across networks and rejects stale
+  candidates. Crypto buys require positive reference and live USD prices.
+  Source exits follow observed swaps through the quote and fee checks. An
+  already completed historical trade is never reported as a live fill.
+- Crypto positions enter the existing exit flow after 45 minutes, using a
+  current executable sell quote and the canonical fill ledger. A missing sell
+  route leaves the position open for another attempt. New Auto-Hunt buys
+  require verified profitable swap history, a pool with at least $25,000
+  liquidity, and a $500 or 10x order two-way quote within 2.5%. Source discovery
+  covers 30 minutes, with current price and execution checks still applied.
+- Crypto position cards show the copied wallet and its rank when recorded,
+  linking to the chain explorer. Token symbols come from batched metadata
+  lookups. Small unit prices retain significant digits. Source exits follow
+  observed transactions through the normal execution path with the existing
+  latency and fee checks. Historical exits are not recorded as live fills.
+- Auto-Hunt keeps its worker cadence active without a daily-loss pause. Copy
+  Trading and Polymarket Copy Trading now wait at least 30 minutes between new
+  entries within each domain, with a separate 30-minute cooldown after a
+  stop-loss exit. The four open-position cap per domain remains in force.
+- Crypto positions now use a 10% hard stop, arm a trailing profit lock at 18%,
+  exit after an 8% pullback from the high-water mark, and take full profit at
+  40%. Polymarket positions are excluded from these automatic exits; live CLOB
+  marks, hidden outcomes, and resolution settlement keep their existing paths.
+- Polymarket entries use 28¢–68¢ odds, wallet win rate of at least 60%, positive
+  30-day realized PnL, and the existing liquidity and positive-expectancy
+  checks. Crypto fresh-swap qualification still requires a $75 source swap and
+  verifies a two-way quote of at least $500 or 10x the order with no more than
+  2.5% round-trip impact.
+- Crypto Auto-Hunt's fresh live-swap path now accepts source swaps of at least
+  $75 and verifies a two-way DEX quote sized to at least $500 or 10x the
+  player's order, with no more than 2.5% round-trip impact. Crypto orders use a
+  $5.50 minimum when that much unreserved cash is available; otherwise sizing
+  stays within available cash. The four-position limit and duplicate-token
+  guard still apply.
+  Solana ingestion records successful Jupiter/Raydium swaps from parsed token
+  balance deltas and falls back from Helius to Alchemy for supported RPC reads.
+  If the primary USD token price is missing, Copy Trading can derive a current
+  price from a $5.50 live DEX route and only accept it when the round trip stays
+  within the same 2.5% bound. A missing price never becomes a zero valuation.
+- Polymarket active positions keep market question, entry price, live CLOB mark,
+  and unrealized PnL visible. YES/NO is masked in position cards, fill receipts,
+  and SSE snapshots until the position is settled. A one-second countdown reads
+  only the remaining time (for example `10h 33m 03s`) in a bordered timer above
+  the live price details. Settlement events reveal the resolved token outcome.
+  The settlement receipt may include a
+  public holder only when the Data API's current market-wide positions contain
+  that exact token and the public market trades contain a matching wallet and
+  transaction hash. Existing orderbook valuation, live mark updates, and
+  settlement payout math are unchanged.
+- The Crypto trader list has its own bounded scroll region with keyboard focus.
+  Its header and filters remain outside that list scroll. The shared dashboard
+  also filters profiles, subscriptions, positions, fills, and target events by
+  the selected domain before rendering, so a mixed response cannot show a
+  Polymarket row in Crypto Copy Trading or a Crypto row in Polymarket Copy
+  Trading. The active-position heading names the selected domain.
+- Crypto Auto-Hunt qualification accepts established wallets only with at
+  least one closed pair, positive realized net PnL, and at least 50% win rate.
+  Fresh live swappers with no closed pair require a source swap of at least
+  $75, then a two-way live quote for at least $500 or 10x the player's order
+  with no more than 2.5% round-trip price impact before the entry fill can
+  proceed. Crypto orders have a $5.50 minimum when unreserved cash permits,
+  with the four-position cap and duplicate-token guard applied to both paths.
+  Crypto trader cards show `ACTIVE just now` or `ACTIVE Xm ago` inside the 15-minute
+  window, then `IDLE`; Polymarket cards label the prediction metric `Avg
+  Resolution Time` and keep Specialty category pills.
+
+Latest annotation updates: 2026-12-26
+- Copy Trading and Prediction close lifecycle (deployed 2026-12-26 after
+  isolated production regression): Close first switches the
+  funded bot to `closing`, disables Auto-Hunt, custom subscriptions, target
+  locks, and relays, and expires any unfilled or partially filled entry
+  remainder. Existing open positions exit through the same live DEX quote or
+  Polymarket bid-book pipeline used by target liquidation. A no-route DEX sell
+  or empty Polymarket bid book settles at a realizable exit value of $0.00;
+  provider failures or unsettled positions keep the allocation protected and
+  the Close action available for another attempt. The worker applies every
+  canonical settlement receipt before the bot releases its remaining eligible
+  allocation. Reserved bonus credit is returned to its bonus record with its
+  original `expires_at`; closing and reallocating it does not restart its
+  expiry window. The existing visible profit-handling setting still applies to
+  each settled fill or market result before the remaining bot reserve returns.
+- Production reconciliation verification (2026-12-26): Three pending Prediction
+  settlement receipts for a previously closed bot were applied by the canonical
+  settlement worker after deployment. The bot had no bonus principal. The
+  receipts reconciled once; the regression test confirms bonus expiry and
+  allocation-start timestamps stay unchanged through close and reallocation.
+- Auto-Hunt reliability follow-up (already deployed before this update): the
+  worker now polls on a 20-second cadence with a 15-second global cycle floor,
+  scans at most five rotating wallets per network with two concurrent scans,
+  and bounds each RPC request to five seconds. Discovery fetches complete
+  before opening a batched profile write transaction. When ranked Crypto
+  wallets have no recorded swaps for two minutes, the worker samples recent
+  Solana program activity and EVM Swap logs from a 60-second window, checking
+  all stale networks with no more than two network discovery tasks
+  active concurrently and promoting the best separated candidates for the
+  normal quote and execution queue. Polymarket checks the
+  public v2 feed of 25 latest trades every 20 seconds and only promotes live
+  wallets when none match the stored top 50. SQLite-only stores use a 30-second
+  busy timeout and WAL. Production discovery currently has profiles on all
+  five domains. The latest public Polymarket scan returned 100 active markets
+  and 25 trades, none timestamped within the previous 60 seconds. No Crypto
+  fill was present in the active player's last 24-hour records; no fill is
+  claimed without a qualifying signal.
+- Admin visibility update: Copy Trading and Polymarket are hidden from non-admin
+  users across the Bots fleet, strategy creation, direct radar navigation, and
+  the customer dashboard response. Their bot creation/actions, target controls,
+  snapshots, and realtime stream endpoints require admin access. Existing
+  allocations, positions, and automated execution are left intact; admins can
+  continue to review and manage them.
+- Admin overview now shows one aggregate `Flashback customer losses` amount
+  from settled mainnet losses for normal customer accounts. Admin accounts and
+  AutoUsers are excluded, and no user-level rows or identifiers are returned.
+- Auto-Hunt runs on a funded administrator session and is enabled again whenever
+  the administrator saves Equal Split or Per-Position Cap allocation, or starts
+  a session with cash above zero. Each trigger enables Auto-Hunt and schedules
+  an immediate domain scan. New sessions default to enabled. The worker
+  scans the top 50 ranked wallets on SOLANA, BASE, ETHEREUM, POLYGON, or
+  POLYMARKET through a 20-second REST reconciliation pass, with bounded rotating
+  wallet batches and the existing outbound wallet and public Polymarket market
+  streams continuing alongside it.
+  Claimed fills use the normal allocation and execution queue and are deduped by
+  player, network, source transaction, and log index.
+- The Copy Trading and Prediction allocation headers now expose an Auto-Hunt
+  switch and status, plus Equal Split and Per-Position Cap sizing. Equal Split
+  resets the cap; Per-Position Cap saves a USD ceiling even before any custom
+  wallets are tracked. The allocator still limits open and pending positions to
+  six and respects available capital. Saving any allocation re-enables
+  Auto-Hunt and schedules an immediate network scan.
+- Discovery cards are scan-only Live Radar Leaderboards with no manual lock
+  controls. The admin API accepts manual locks only when Track a Custom Wallet
+  marks the request as a custom address. Custom wallets appear in Priority
+  Custom Targets with Unlock & Liquidate and copy alongside Auto-Hunt. The
+  Auto-Hunt status remains visible while the card list is being filtered.
+- Allocation controls remain available with zero custom wallets. Equal Split
+  divides active bankroll across up to six open/pending positions; Per-Position
+  Cap applies a saved USD ceiling to Auto-Hunt and custom-wallet entries. Both
+  save actions re-enable Auto-Hunt and request an immediate scan.
+- New fill events include the network, asset or market name, full and shortened
+  source wallet, transaction hash and explorer URL, executed USD, and fill
+  price. New fills arriving after the initial snapshot create a short
+  motion/react toast with an explorer link; the same fill is queued once for
+  Telegram delivery through the existing notification spool. Historical fills
+  in the initial snapshot do not replay as toasts.
+- Recent Auto-Hunt catch-up entries are limited to five minutes and require a
+  live price within 2.5% of the source entry. Fresh events use the normal
+  execution quote and slippage pipeline. Disabled Auto-Hunt stops new
+  leaderboard entries while positions already opened by Auto-Hunt retain their
+  source sell monitoring.
+- Added isolated regression coverage for Auto-Hunt claim idempotency,
+  no-manual-lock allocation, default activation, a custom position cap with
+  zero custom targets, and a fill-to-PnL snapshot without a manual target.
+  Existing integration cases cover reorg compensation, partial fill and
+  slippage cap, and zero-liquidity exits. These tests have not been run locally.
+- The prediction research title is "Polymarket Copy Trading" and its trader
+  panel is titled "Polymarket Trader Radar". Polymarket trader cards show
+  their rank without repeating POLYMARKET; Crypto cards continue to show rank
+  and chain.
+- Account Protection history queries and displays only rows whose status is
+  credited and whose credit amount is positive. A partial index supports that
+  exact account, environment, and newest-first lookup. Summary totals aggregate
+  qualifying credited rows, independent of the visible history page limit.
+- Backend verification: the ten-account isolated Synthetic dry-run and the
+  credited-history regression passed on the production host using temporary
+  stores. The backend update is active; the canonical API health endpoint
+  returns HTTP 200.
+- Latest Auto-Hunt web verification: commit e3b64ac is pushed to main. The
+  canonical www page returned HTTP 200 and its served JavaScript bundles
+  contain the Auto-Hunt status, Priority Custom Targets, and Live Crypto Radar
+  UI. The canonical `/api/health` endpoint returned HTTP 200.
+- Latest admin-only release: web commit `89cba38` is pushed to `main`; the
+  canonical www page and `/api/health` both returned HTTP 200. The API source
+  with the admin visibility gates and aggregate Flashback query is active on
+  the production API process.
+- Latest Auto-Hunt backend verification: 46 isolated integration tests passed
+  on the production host with temporary SQLite stores; no local build or local
+  runtime test was run. The backend API is active and its health endpoint
+  returned HTTP 200.
+- The latest protection refresh filters cached and newly received history to
+  positive credited rows only. Empty same-scope refreshes retain confirmed
+  credits and their last-good totals. The customer heading is `Wallet credits`.
+- Latest release verification before Auto-Hunt: web commit `013e2c5` was on
+  `main` and its Vercel deployment passed. Auto-Hunt UI is now verified at
+  `e3b64ac` as described above.
+
+PURPOSE
+
+This document describes the current administrator-facing Crypto Copy Trading
+and Polymarket Copy Trading sections: every screen control and displayed
+region, their API and backend wiring, and the state changes currently
+implemented. These sections are hidden from regular customers.
+
+
+1. ENTRY AND ROUTE FLOW
+
+Entry component: tradeapp/tradepulse-main/components/workspaces/bots-workspace.tsx
+Radar container: tradeapp/tradepulse-main/components/workspaces/trading-research-workspace.tsx
+Radar dashboard: tradeapp/tradepulse-main/components/workspaces/crosshairs-dashboard.tsx
+
+- The Bots workspace displays the Copy Trading and Polymarket product cards
+  only to administrators when it is not in the Flashback-only workspace:
+    - Crypto Copy Trading — EVM and Solana DEX traders.
+    - Polymarket Copy Trading — prediction trader radar.
+- Selecting an administrator-visible card stores the feature as either "copy"
+  or "prediction" and switches the workspace view to "research".
+- Non-admin dashboard responses omit Copy Trading and Prediction bots, and the
+  workspace filters those products from fleet cards and direct detail entry.
+  Copy/Prediction bot creation and actions plus radar, target, allocation, and
+  preference endpoints enforce administrator access at the API boundary.
+- Existing Copy Trading and Prediction positions and runtime state are not
+  modified by the visibility restriction.
+- The administrator research view contains a Fleet overview back button and a title that
+  names the selected product. Crypto Copy Trading keeps its radar title;
+  Prediction is titled Polymarket Copy Trading, with Polymarket Trader Radar
+  used for the discovery panel.
+- The selected feature maps to the API domain string "crypto" or
+  "polymarket". The dashboard component is keyed by that domain so changing
+  products remounts its polling and stream state under a separate resource
+  scope. Before rendering, a second client-side domain boundary filters the
+  returned traders, subscriptions, positions, open positions, fills, and target
+  events by chain. The Crypto and Polymarket active-position sections use
+  product-specific headings.
+- The Bots fleet heading shows active bot count, deployed allocation, and
+  used slots. The web summary is promoted to a readable secondary line; the
+  Telegram My Bots summary uses the same fleet values as a dedicated bold
+  block. Start strategy remains alongside the web summary.
+- Account owns Earn, Protection, and Settings navigation. Earn content is
+  directly visible on the Account page; Protection and Settings open their
+  existing account subpages. Protection and Settings now sit in a two-action
+  hub row above Earn on the Account overview, stacking only at narrow mobile
+  widths. The former Earn and Protection navigation entries
+  route into Account, and their existing API flows remain unchanged.
+- The radar now includes local search, chain/specialty filtering, sorting,
+  and a custom wallet lock input above the trader cards.
+- The research workspace no longer contains prediction market search, market
+  outcome selection, order-book preview, manual budget/share inputs, or a
+  manual BUY/SELL submit control. Both product cards open the copy radar.
+
+
+2. CRYPTO COPY-TRADING RADAR
+
+Data returned to this view is restricted to these profile chain values:
+SOLANA, BASE, ETHEREUM, and POLYGON. It does not return POLYMARKET profiles,
+target subscriptions, target-attributed positions, or target events to this
+view. The API also removes order, transition, and filtered-decision arrays from
+the player snapshot. Allocation, positions, and available cash are scoped to
+this funded Copy Trading strategy; the Prediction account and positions do not
+appear in this view.
+
+Trader card fields and controls:
+
+- Rank and chain, for example "#1 · BASE".
+- 30D PnL, rendered from profile.realized_pnl_30d.
+- Win rate, rendered as profile.win_rate multiplied by 100 and formatted to
+  one decimal place.
+- Active intraday sort is the default for Crypto and prioritizes profiles
+  with at least 10 trades in 24 hours and a non-noise average hold between
+  30 seconds and 4 hours. 30D PnL, Win Rate, and Rank remain available.
+- Crypto activity metadata shows the 24-hour trade count and last active age.
+  Profiles that meet the intraday threshold receive the green LIVE badge;
+  profiles below it retain a neutral 24H count so the badge does not imply a
+  live session that the discovery data does not support.
+- The LIVE badge includes a restrained status pulse. Reduced-motion preference
+  keeps the dot static. Active high-conviction entry checks now default to
+  0.75 times the target's average bet size; user-saved custom rules remain in
+  effect.
+- Specialty label and the preferred category strings from
+  profile.preferred_categories. If categories are absent, the card displays
+  an em dash. Category strings render as wrapping pill badges.
+- MONITORED badge while Auto-Hunt is active; RADAR badge while it is off.
+- Truncated wallet address, one-click Copy Address control, and an external
+  Solscan, Basescan, Etherscan, or Polygonscan address link.
+- No manual target mutation button is shown on discovery cards. The card
+  indicates scanning status; custom-wallet actions live in Priority Custom
+  Targets.
+
+The background Auto-Hunt worker scans the top 50 discovered traders per
+configured domain. Trader rank and profile values come from persisted
+discovery profile data; the browser does not calculate discovery PnL or win
+rate.
+If zero profiles are returned, the header shows a zero trader count and the
+grid contains a No traders found empty-state card.
+
+Radar controls:
+
+- Search matches wallet, chain, rank, and specialty text in the received list.
+- Chain pills are ALL, SOLANA, BASE, ETHEREUM, and POLYGON.
+- Sort choices are Active Now (24h Trades), 30D PnL, Win Rate, and Rank. The
+  active sort is the default for Crypto; Polymarket retains 30D PnL as default.
+- The custom wallet form accepts a selected chain and public wallet address.
+  It sends POST /api/targets/lock with customAddress=true, then reconciles the
+  snapshot. The API rejects manual locks without customAddress=true and
+  validates Solana addresses for SOLANA and EVM addresses for BASE, ETHEREUM,
+  POLYGON, or POLYMARKET before creating the target subscription and cursor.
+
+
+3. POLYMARKET COPY-TRADING RADAR
+
+Data returned to this view is restricted to the POLYMARKET chain. Its product
+selector is separate from the Crypto radar, while it uses the same dashboard
+layout and control implementation.
+
+Trader cards show:
+
+- Rank only; the active radar already identifies Polymarket as the chain.
+- 30D realized PnL from profile.realized_pnl_30d.
+- Win rate from profile.win_rate as a percentage.
+- Specialty categories from profile.preferred_categories, or an em dash when
+  no category list is available.
+- MONITORED or RADAR status; no manual lock controls.
+- Truncated wallet address, Copy Address control, and external Polymarket
+  profile link.
+- A per-card mutation result status when available.
+
+Radar controls include search, dynamic specialty pills from returned
+preferred_categories, and sorting by 30D PnL, Win Rate, or Rank. Auto-Hunt
+scans the top 50 discovered Polymarket traders. The custom wallet form pins a
+public Polymarket address to Priority Custom Targets through the authenticated
+target endpoint; this is the only manual lock path.
+
+This view does not show Polymarket market search, a market list, outcome
+prices, order-book previews, manual bet sizing, or manual order submission.
+
+
+4. FUNDED STRATEGY ALLOCATION AND PROFIT HANDLING
+
+Crypto Copy Trading and Polymarket each have their own funded bot and paper
+account. Each strategy requires a minimum allocation of $40 and is funded
+through the same wallet and bot-creation flow as the other funded strategies.
+Funding one does not fund the other.
+
+- Bot Allocation: `selected.startingCash` from the funded strategy's own
+  `paper_games.starting_cash` record.
+- In Positions: cost basis in currently open or illiquid positions for this
+  funded strategy.
+- Available: this strategy's `paper_accounts.cash`.
+- The allocation header provides Equal Split and Per-Position Cap controls
+  even when no custom wallets are tracked. Per-Position Cap accepts a USD
+  ceiling; both modes respect available cash and the six-position limit.
+  Saving either mode enables Auto-Hunt and immediately triggers a scan.
+- At narrow panel widths, the discovery and active-target panels stack into
+  one column, and trader cards keep a readable minimum width. Theme-aware pace
+  badge text uses the product's light and dark foreground token.
+- Allocation mode and position cap are loaded from the selected funded
+  strategy's snapshot. Saving a sizing mode applies its response immediately,
+  and background reconciliation refreshes the snapshot.
+- The Daily Pace and product-specific market preference controls remain in
+  this header. Each mutation has its own pending state. Auto-Active Pace now
+  checks for twenty minutes of primary-target inactivity while the trailing
+  24-hour successful-fill count is below eight.
+
+The allocator partitions this strategy's cash plus the cost basis of its open
+positions across up to six positions. Auto-Hunt signals need no manually
+locked leaderboard target. Priority custom wallets receive allocation
+alongside Auto-Hunt. Unlock & Liquidate removes a custom wallet from future
+entry signals and routes its open positions through the normal exit path.
+
+Profit handling is visible both while creating a Copy Trading or Prediction
+strategy and in its funded bot detail view. The selection is 0%, 50%, or 100%
+and saves through `POST /v1/bots/{id}/actions` with `action=compound`. The
+detail control remains available and shows the persisted bot setting.
+
+Settlement state: a realized Copy Trading sell fill or Polymarket resolution
+creates a durable outbox item in the same paper-store transaction as its
+position and cash update. `ShadowExecutionEngine` submits it once through
+`Store.settle_trading_result`, which applies the user's configured high-water
+mark fee and 0/50/100 split. Released net profit is credited to available
+wallet balance; the compounded portion stays in that bot's capital. The
+paper strategy balance removes both the released amount and fee, leaving only
+the retained bot capital. An event key makes retries idempotent.
+
+Reorg state: a source-backed realized sell waits for source finalization
+before the outbox can settle. If that source is reverted first, the paper
+position and cash are restored and its pending settlement is cancelled. A
+reverted event therefore cannot leave a profit credit in the funded bot.
+Polymarket resolution settlement is recorded once per position and resolution.
+
+
+5. ACTIVE TARGETS PANEL
+
+The activity panel contains Priority Custom Targets, Active Crypto Positions or
+Active Polymarket Positions, and Live Execution Feed as separately bounded
+sections.
+
+Each active target card shows:
+
+- Chain and truncated address for a player-added custom wallet.
+- An Unlock & Liquidate button. It is disabled only while that target's
+  unlock/liquidation mutation is pending.
+- A PRIORITY CUSTOM or AUTO-RELAY badge. Temporary relay targets also show the
+  animated crosshair reticle used by the radar's active target state.
+- The automatic target exposure share in dollars and as a percentage of the
+  allocator basis. There is no manual cap control.
+- Number of open positions attributed to the target.
+- Truncated wallet address, Copy Address control, and the chain-specific
+  address explorer or Polymarket profile link.
+- Realized PnL summed from the target's positions.
+- Unrealized PnL, computed as mark value minus cost across open positions. If
+  any open target position has no mark value, the displayed unrealized value
+  is an em dash. A target with no open positions has a known zero unrealized
+  sum.
+- An expandable Positions disclosure lists open positions attributed to
+  that target, with token/market name, chain, entry and mark, position size or
+  shares, realizable exit value, status, and unrealized PnL.
+
+The active-position list appears directly below Active Targets and names its
+selected product in the section heading. Crypto rows show chain and token
+address, entry versus mark, cost size, exit value, and unrealized PnL.
+Polymarket rows show the exact market question, entry and live odds in cents,
+shares, exit value, and unrealized PnL. The YES/NO outcome is hidden while a
+position is open and appears after settlement. Open Polymarket rows show a
+bordered numeric countdown to market close above the live price details. The
+API attaches Polymarket question/outcome metadata from Gamma market metadata
+and executable book marks. DEX rows retain the token address where existing
+metadata has no ticker symbol.
+
+The player snapshot exposes selected.openPositions as a distinct array after
+domain filtering and portfolio valuation. Each open row contains its position
+and asset identifiers, chain/target identity, token address or market question
+and outcome, share count, average entry price, live mark price, mark value,
+realizable exit value, status, and unrealized PnL. Prices are dollars per
+token/share; monetary values retain the API's six-decimal integer-unit
+encoding. Missing live quotes remain null rather than being replaced with zero.
+
+Unlock state change:
+
+- The UI posts to /api/targets/unlock with gameId, chain, and wallet.
+- The API checks the authenticated player's ownership of the selected game,
+  then calls ShadowExecutionEngine.unlock_target.
+- The copy service deactivates the subscription and target lock before
+  submitting exit orders, so new entry signals stop for that target.
+- Existing open target positions are routed through the configured
+  Polymarket book or DEX exit path. Completed exit proceeds are recorded back
+  into the paper account ledger. The engine returns liquidation details and
+  records a target event, including TARGET_UNLOCKED_LIQUIDATED where exits
+  complete.
+- The unlock endpoint response is used immediately for a readable Target
+  unlocked status and the first liquidation's VWAP, slippage, and realized
+  PnL. The internal eventName code is not displayed. The later snapshot
+  refresh is reconciliation only and cannot delay or replace that result.
+- A target not present in the top-30 profiles can still be unlocked from the
+  Active Targets list using its stored chain and wallet identity.
+
+Lock state change:
+
+- Discovered trader cards do not expose a lock action. Auto-Hunt claims
+  qualifying signals from the discovery worker and active network streams.
+- Track a Custom Wallet posts to /api/targets/lock with gameId, chain, wallet,
+  and customAddress=true. The API rejects manual lock calls without that flag,
+  verifies game ownership, and creates the subscription and ingestion cursor.
+- The UI reconciles the saved custom wallet into Priority Custom Targets.
+- Allocation save or a funded session start sets auto_hunt_enabled=true and
+  immediately triggers a scan for the selected domain. State moves to engaged
+  and network connectivity is reflected in the Auto-Hunt status badge.
+
+
+6. LIVE EXECUTION FEED AND RECEIPT DRAWER
+
+- The feed shows up to 12 recent FILL events and up to 12 recent target events
+  for the current domain. The client filters both collections to the selected
+  Crypto or Polymarket chain before rendering.
+- Fill rows show the asset or market/outcome name, event time, side, cash
+  delta, PRIMARY COPY or AUTO-RELAY provenance, triggering trader rank and
+  shortened address, and fill price derived from notional / shares. New fills
+  enter with a short motion slide and accent wash. Each has a View receipt
+  button. A new FILL also creates a 6.5-second motion/react toast with network,
+  asset, shortened trader, executed USD, fill price, and a clickable explorer
+  link. The initial snapshot seeds event IDs so old fills do not replay.
+- Target event rows show time, a readable event label, chain, rank when the
+  wallet has a discovered profile, and shortened target address. Internal
+  event codes such as TARGET_UNLOCKED_LIQUIDATED are shown as Target unlocked.
+  Each row has a View receipt button.
+- The feed first filters the event array to FILL events. The empty message is
+  "Execution activity will appear here." when there are no renderable FILL
+  events and no target events.
+- The same canonical fill notification is queued once for Telegram delivery
+  when the player's Telegram chat is linked; it includes network, trader,
+  asset, executed amount, entry price, and the explorer transaction link.
+- View receipt opens the shared accessible dialog titled Execution receipt.
+  Its structured fields are Whale Tx Hash (linked to the matching Solana,
+  Base, Ethereum, or Polygon block explorer when a source hash exists), Side,
+  Latency Delta in milliseconds, Execution VWAP derived from notional / shares,
+  Slippage as a percentage derived from basis points, and combined Gas /
+  Protocol Fees (including a true zero fee). If receipt.asset_id exists, the dialog exposes Copy asset ID
+  and a status line that changes to Copied or Copy failed after the clipboard
+  operation. Raw JSON is behind an expandable disclosure.
+- The receipt dialog closes through the accessible dialog close interaction.
+- Opening a different receipt clears the prior clipboard status string.
+
+
+7. POLLING, SSE, MERGING, AND RECONNECT STATE
+
+Client data owner: useResourcePoller in
+tradeapp/tradepulse-main/components/workspaces/use-resource-poller.ts.
+
+- Snapshot GET: /api/v1/copytrading?domain=crypto or ?domain=polymarket.
+- The resource key includes domain and environment, preventing the last-good
+  snapshot for one radar from being reused for the other.
+- Poll interval: 30 seconds.
+- Live stream: /api/v1/copytrading/stream?domain=... with Telegram initData
+  or launch data forwarded in X-Telegram-Init-Data and the selected
+  environment header where present.
+- The API stream emits a snapshot every three seconds when its payload
+  changes, otherwise a heartbeat. Each server stream runs for approximately
+  twenty seconds before closing.
+- The client reconnects after a three-second delay. Stream errors are silent;
+  last confirmed values stay visible.
+- The selected player snapshot carries `streamHealth` and direct
+  `ws_connected`, `last_event_ms_ago`, and `blocks_scanned` fields. The stream
+  status panel shows listening, reconnecting, or idle from the active target
+  subscriptions, plus source event age and scanned block count. The runtime
+  reports engine heartbeat age for API diagnostics.
+- `copyTelemetry` reports 24-hour Copy Fidelity (`100% - average adverse
+  slippage drift`), average bot reaction latency, and slippage sample count.
+  Values derive from persisted fills and update through both snapshot and SSE
+  paths.
+- The Vercel platform API proxy explicitly passes the copy-trading
+  text/event-stream response through instead of trying to parse it as JSON.
+- Snapshot merging rejects older asOf values. Fill events and target events
+  are merged by stable event id and sorted newest first. Same-id incoming
+  events replace older versions. Position mark and exit values retain their
+  previous same-position values when a new snapshot omits them. Portfolio mark
+  and exit values retain their previous values when omitted.
+- Initial state: while selected data is null, the dashboard displays a
+  skeleton matching the allocation header, radar grid, active-target panel,
+  and execution feed. It uses aria-busy and respects reduced-motion settings.
+- Mutation state is local to each exact target or allocation action key. A
+  target action does not disable other target cards.
+- Lock, unlock, and allocation failures display an inline role=alert message
+  scoped to the affected target or allocation control. The responseMessage is
+  shown when present; otherwise a concise retry message appears. A snapshot
+  reconciliation is requested after failure.
+
+
+8. API AND BACKEND IMPLEMENTATION MAP
+
+Frontend:
+
+- components/workspaces/bots-workspace.tsx — player entry cards, feature
+  selection, research view routing, and access condition.
+- components/workspaces/trading-research-workspace.tsx — back action, product
+  selector, domain mapping, shared radar mount. Manual prediction order UI was
+  removed from this component.
+- components/workspaces/crosshairs-dashboard.tsx — snapshot resource, SSE
+  client, radar cards, automatic allocation summary, active targets, per-target
+  PnL, telemetry, receipts, and target/allocation mutations.
+- components/workspaces/trading-research.module.css — dashboard zones, card
+  grids, responsive reflow, control wrapping, and mobile layout rules.
+- lib/platform-api.ts — first-party proxy and SSE pass-through for the
+  player copy-trading stream.
+- tsconfig.json — ES2020 target required to typecheck existing BigInt
+  exponentiation in the quote math; no quote code or math was altered.
+- app/api/[...path]/route.ts — catch-all forwarding used by /api/targets/* and
+  /api/v1/copytrading paths.
+
+Backend:
+
+- web_api.py — authenticated player target lock/unlock and legacy allocation
+  endpoints; player snapshot and SSE; strict chain/domain filters; starting
+  strategy allocation and automatic exposure-share fields.
+- paper_copy_service.py — lock/unlock subscription operations and allocation
+  persistence; order execution and market resolution.
+- bot_allocator.py — entry qualification and exposure math, plus the
+  temporary relay's equal bankroll slice. Relay orders use the same exposure
+  cap, delay, quote walk, slippage limit, and fee path as other target orders.
+- paper_admin_service.py — reads stored profiles, positions, events,
+  subscriptions, the funded strategy binding, and starting allocation.
+- paper_trading_store.py — durable funded-bot bindings and settlement outbox;
+  finalized sell/reorg checks; idempotent account reconciliation.
+- paper_runtime.py — ShadowExecutionEngine target operations, due-order
+  execution, and delivery of realized Copy Trading and Prediction results to
+  the canonical bot settlement method.
+- bot.py — `trading_engine_runs` persists exact compound and release amounts
+  so a retry after a committed wallet settlement reconciles the paper account
+  with the same split.
+- trader_discovery.py and discovery workers — maintain stored trader profiles;
+  the radar reads the persisted profile fields returned by the API.
+- Funded paper bot bindings and the settlement outbox are new operational
+  tables. Canonical execution, fee, and HWM math remains in
+  `Store.settle_trading_result`; no duplicate settlement projection is added.
+- Player snapshots now include per-position mark and executable exit values,
+  token address or Polymarket question/outcome metadata, and fill-to-target
+  attribution. The event and position arrays continue to be filtered by the
+  selected domain.
+
+
+9. CURRENT DOMAIN AND ALLOCATION BOUNDARIES
+
+- Crypto response chains: SOLANA, BASE, ETHEREUM, POLYGON.
+- Polymarket response chain: POLYMARKET.
+- Trader list: rank <= 30 per returned profile chain.
+- Target subscriptions, target-attributed positions, target events, and
+  position-linked ledger events in each response are filtered to that same
+  chain set. Order and internal transition arrays are omitted from this
+  player response.
+- Crypto Copy Trading and Polymarket use separate funded bots, paper games,
+  and allocations. Each strategy's target partitions are scoped to its own
+  game and active roster.
+- The allocation summary shows that strategy's starting allocation, cash in
+  positions, and available cash. Active target cards show each automatic
+  exposure share and that target's realized/unrealized PnL.
+- Trader addresses, target-attributed positions, fill attribution, and market
+  names remain scoped to the selected domain in the API response. Address
+  links use the selected chain explorer; Polymarket uses its public profile.
+
+
+10. DEPLOYMENT AND VERIFICATION STATE
+
+- Web repository: tradeapp/tradepulse-main, branch main.
+- Latest web commit: d72ffb3 (pushed to main).
+- The Crypto radar defaults to Active Now (24h Trades), and preserves 30D PnL,
+  Win Rate, and Rank sorting. Active profiles require 10+ trades per day and
+  a 30-second to 4-hour average hold after excluding sub-10-second durations
+  from the active-hold average.
+- Crypto trader cards show trades_24h, Last active age, and a green live pulse
+  only for profiles meeting the active threshold. Reduced-motion preference
+  leaves the pulse dot static.
+- BotAllocator and discovery defaults now use a 0.75 high-conviction bet-size
+  multiplier. The admin control's new-session default is also 0.75; saved
+  custom rule values remain unchanged.
+- Compounding remains visible when creating either funded Copy Trading product
+  and in the funded bot detail. `updateCompound` accepts both product types and
+  persists the chosen 0%, 50%, or 100% value through the existing bot action.
+- Each realized DEX sell or Polymarket resolution queues one settlement. The
+  canonical wallet settlement stores its exact compound/release split, applies
+  the configured performance fee, and can safely retry before the paper cash
+  projection is marked applied. Profitable sells and winning predictions both
+  retain the configured fraction in their originating bot; the released share
+  returns to available balance. Reverted source trades cancel unsettled profit.
+- The radar now shows only strategy allocation, deployed position cost, and
+  available strategy cash. Automatic target sizing stays visible on each card;
+  the manual allocation mode and cap slider are removed. Narrow radar panels
+  stack and trader cards reflow at readable widths. Theme-aware badge text is
+  legible in light and dark modes, and the desktop sidebar control aligns with
+  its brand mark.
+- Verification on the production server: all 85 paper, discovery, execution,
+  stream, and store tests passed. Copy bot funding, selected-compounding
+  creation, and API startup migration regression tests passed. The isolated
+  10-account Synthetic test passed with zero violations; all five Arbitrage
+  isolated tests and all four Memecoin settlement recovery tests passed.
+  Backend modules syntax-compiled.
+- Backend files were backed up to
+  `/home/deploy/tradepulse/source-sync-backups/copycompounding-20261223-1654`,
+  copied to `/home/deploy/tradepulse`, and activated by restarting the bot and
+  web API. The startup migration guard fix was backed up separately to
+  `/home/deploy/tradepulse/source-sync-backups/startup-migration-20261223-1709`;
+  the API was restarted again. `/api/health` returned HTTP 200.
+- The compounding setter now accepts funded Copy Trading and Prediction bots.
+  Its production action regression saved 0%, 50%, and 100% for both products;
+  the candidate also passed the isolated ten-account Synthetic simulation with
+  zero violations. Production bot.py was backed up to
+  `/home/deploy/tradepulse/source-sync-backups/copy-compounding-20261223-1912`,
+  syntax-compiled, and activated by restarting `tradepulse` and
+  `tradepulse-web-api`.
+- Web commits `67c483b` and `d72ffb3` were pushed to `main`. GitHub Verify passed
+  for both. The canonical Vercel project reports the latest deployment
+  complete; the page and `/api/health` returned HTTP 200. Delivered script
+  assets contain the domain-specific radar title, Total Equity, pace helper,
+  and revised empty-feed copy. The separate duplicate Vercel integration is
+  account-blocked.
+- Impeccable captured 390x844 and 1440x900 screenshots, but both showed only
+  the saved-session check because the isolated browser had no authenticated
+  Telegram session. This did not verify the signed-in radar itself. No local
+  build, package install, or local typecheck was run; GitHub Verify passed.
+- The isolated browser session remained on the saved-session check after a
+  reload, so the latest visual check used the delivered page bundle and the
+  user's supplied signed-in screenshots rather than a new signed-in capture.
+
+11. ACTIVE PACE AND SHORT-HORIZON DISCOVERY
+
+- The allocation header displays canonical FILL events from the trailing 24
+  hours as X / 8 fills. It counts successful fills, not detected or filtered
+  signals.
+- Auto-Active Pace is on by default and can be switched off per funded game.
+  Once at least one primary target is locked, if fewer than eight fills
+  occurred in the trailing day and every primary target has been quiet for
+  twenty minutes, the worker temporarily adds the hottest eligible trader as
+  AUTO-RELAY. Eligible Crypto candidates are verified SOLANA or BASE profiles
+  with a trade within five minutes. Eligible Polymarket candidates have a
+  verified trade within 24 hours and recent activity on a market closing
+  within 48 hours. Relay exposure is an equal slice of available cash plus
+  open cost across primary targets plus one relay, capped by the strategy's
+  100-basis-point maximum slippage. The relay uses the normal AUTO
+  subscription and execution queue.
+- The relay ends when a primary target emits a new trade, the player disables
+  Auto-Active Pace, the eight-fill pace target is reached, or the relay has
+  itself been quiet for twenty minutes. Release disables the relay
+  subscription, rejects queued unfilled relay orders, and writes a durable
+  target event. Filled positions remain in their strategy and keep their
+  ordinary settlement path. A new primary trade is still dispatched through
+  the player's regular target lock.
+- Stream watchdog state is process-local and follows the actual Helius,
+  Alchemy/Polygon, and Polymarket CLOB WebSocket lifecycles. RPC replay and live
+  notifications update blocks scanned; the queue worker updates the engine
+  heartbeat. The UI distinguishes idle (no target), listening, and reconnecting.
+- Polymarket Closing Soon (< 48h) is on by default and can be changed from the
+  Prediction Radar header. With the filter on, new BUY fills require Gamma
+  market end metadata within the next 48 hours; missing or stale end metadata
+  rejects the order. SELL orders remain available. The chosen state is stored
+  per game and player in paper_market_preferences.
+- Polymarket trader profiles include 24-hour and seven-day trade counts and
+  average closed-market resolution duration when timestamps and Gamma market
+  metadata are available. Ranking prioritizes profiles with recent trades on
+  an actively closing market and known <=48-hour average resolution, then
+  24-hour/seven-day activity, win rate, and 30-day realized PnL.
+- Polymarket open positions show a countdown to Gamma end_date_iso/endDate as
+  Closes in Xh Xm. The countdown refreshes with the existing SSE snapshot.
+- Solana profile discovery enumerates the recent Helius signatures for the
+  Jupiter and Raydium programs, batches signatures through Helius Enhanced
+  Transactions, extracts successful SWAP feePayer addresses, then scores
+  their wallet histories using the existing 30-second to four-hour hold and
+  ten-trades-per-day eligibility thresholds. No provider key was added.
+- Copy qualification and newly-created admin pattern forms use a 0.5x average
+  bet multiplier. Existing saved rule values are retained.
+- Motion is imported from `motion/react` across existing motion surfaces. The
+  Crosshairs HUD uses spring-interpolated tabular values, brief positive or
+  negative tick highlights, a 420/28 crosshair lock reticle, and 150–250ms
+  layout/feed transitions. Reduced-motion preference removes the pulse and
+  positional movement and jumps counters to their current values.
+- Deployment: web commit f88bbf9 was pushed to main; the delivered Vercel
+  bundle contains both Daily Pace and Closing Soon. Backend source was deployed
+  to /home/deploy/tradepulse after a backup; Python syntax compilation passed,
+  and 66 focused server-side paper discovery, execution, store, admin, and
+  market-stream tests passed. The production API health endpoint and canonical
+  page both returned HTTP 200.
+
+12. RADAR AND ACTIVITY PANEL VISUAL HIERARCHY
+
+- The selected page title identifies the product: Crypto Copy-Trading Radar or
+  Polymarket Copy Trading. The inner trader panels are Crypto DEX Trader Radar
+  and Polymarket Trader Radar respectively. The BOTS eyebrow was removed as
+  redundant navigation context.
+- The allocation summary shows Total Equity, Bot Allocation, In Positions,
+  Available, and aggregate Unrealized PnL. Total Equity is the API's current marked portfolio value (cash
+  plus live position marks); position rows separately show realizable exit
+  value. The metrics use the project's JetBrains Mono data face and tabular
+  numerals. They use a balanced two-column grid at container widths up to
+  660px and five columns on wider layouts.
+- The separately ruled Execution Pace area separates the read-only 24-hour fill
+  count from the two preferences. The 24h fills badge reports canonical fills
+  against the pace target of eight. Auto-Active Pace and Closing Soon are
+  separate full-row controls that reflow within their panel, rather than a
+  wrapping row of equal-looking pills. Each retains its own pending state,
+  exposes Saving while the action is pending, and then shows its saved On/Off
+  state. Helper text states the auto-target conditions and the 48-hour new-buy
+  limit; sells remain available with Closing Soon enabled.
+- The page's empty feed explains that locking a trader produces target changes,
+  fills, and receipts. Same-scope partial snapshots retain the last confirmed
+  total equity and exit values.
+- Radar search and sort are dedicated fields in the first toolbar row. The
+  selected chain or specialty pills have a visible group label and occupy
+  their own row; selected filter state and sorting behavior are unchanged.
+- Custom wallet tracking has its own heading and a separate row containing
+  chain, address, and Track address controls. It still posts through the
+  existing authenticated custom target lock flow.
+- Active Targets, Active Crypto Positions or Active Polymarket Positions, and
+  Live Execution Feed are three sibling sections inside the existing activity
+  panel. Theme-aware divider rules and spacing distinguish them without
+  nesting new cards. The Crypto trader grid has its own keyboard-scrollable
+  boundary; its heading and filters stay visible outside the scroll region.
+- The allocation header includes Copy execution telemetry for fidelity,
+  reaction latency, source activity age, and blocks scanned. The Auto-Relay
+  status explains the twenty-minute condition and shows Off, Watching Targets,
+  Active · chain, or Lock a Target. It does not route into Flashback or another
+  strategy workspace.
+- At narrow panel widths, the radar fields and custom wallet controls reflow
+  into one column. Controls retain 44px minimum touch targets and existing
+  keyboard focus treatments.
+- Funded Copy Trading and Prediction detail pages show Close bot in the bottom
+  detail-actions area, alongside the other strategy actions. The same location
+  and control applies to both products. It opens a close review naming the
+  funded strategy and remaining allocation, then uses the bot-specific pending
+  state and existing close endpoint.
+- Detail-page profit handling for Copy Trading and Prediction saves through
+  POST /v1/bots/{id}/actions with action=compound. The bot setting endpoint
+  accepts both funded product types and returns the updated bot, including the
+  persisted compound_percent. The 0%, 50%, and 100% actions are covered for
+  both Copy Trading and Prediction. Settled copy fills and Polymarket
+  resolutions continue to use that persisted percentage in the canonical
+  settlement path. A failed save restores the prior selected value and shows
+  the existing confirmation error; a confirmed save keeps the chosen value.
+- Close placement changes only the detail-page action location. Compounding
+  extends the existing bot setting action to both products; it does not change
+  allocation math, target state transitions, position valuation, feed
+  ordering, or settlement calculations.
+- Deployment: backend setter and regression test were copied to the production
+  server after backing up bot.py to
+  /home/deploy/tradepulse/source-sync-backups/copy-compounding-20261223-1912;
+  tradepulse and tradepulse-web-api restarted, the server-side regression passed,
+  and https://www.tradememo.space/api/health returned HTTP 200. UI commits
+  67c483b and d72ffb3 were pushed to main. GitHub Verify passed for both;
+  the canonical Vercel project reports the d72ffb3 deployment complete. The
+  deployed www page and /api/health returned HTTP 200, and its script assets
+  contain the domain title, Total Equity, pace helper, and revised empty-feed
+  copy. The separate duplicate Vercel integration remains account-blocked.
+
+13. ZERO-IDLE AUTO-RELAY AND COPY-FIDELITY HUD
+
+- The funded Copy Trading and Prediction workers inspect active target locks
+  every ten seconds. A relay can start only after every primary target is quiet
+  for at least twenty minutes and the strategy has fewer than eight successful
+  fills in the trailing 24 hours.
+- The background discovery worker keeps its existing full 30-day profile scan
+  on the 30-minute cadence and refreshes recent activity for already-ranked
+  SOLANA, BASE, and POLYMARKET profiles every 60 seconds. The relay requires a
+  successful activity check within two minutes, a trade within five minutes
+  for SOLANA/BASE (within 24 hours for Polymarket), and a closing-soon
+  Polymarket market. Candidate order is recent 5-minute trade count, latest
+  trade time, then discovery rank. The activity refresh uses the configured
+  existing Helius/Alchemy credentials or public Polymarket API and does not
+  run the full PnL scoring scan.
+- State transitions: no relay → AUTO-RELAY active after the idle, pace, and
+  candidate checks; active → released on a primary target trade, Auto-Active
+  Pace being switched off, reaching eight fills, or twenty minutes without a
+  relay trade. Release turns off the relay subscription and target lock,
+  rejects queued relay orders before the execution claim can fill them, and
+  writes a durable RELAY_RELEASED target event. Positions from already
+  completed relay fills remain in the same funded strategy and settle through
+  the normal DEX/CLOB path. Relay orders use the same bankroll allocator,
+  execution delay, fees, and configured slippage ceiling as primary targets.
+- The API snapshot and SSE payload expose `ws_connected`,
+  `last_event_ms_ago`, `blocks_scanned`, `engine_heartbeat_ms_ago`,
+  `streamHealth`, `copyTelemetry`, and `paceStatus`. The HUD reports the engine
+  heartbeat and marks the stream as listening only while both the subscribed
+  websocket and worker heartbeat (15 seconds) are fresh. Runtime telemetry
+  derives Copy Fidelity from mean adverse slippage drift and reaction latency
+  from persisted source-to-fill times.
+- The player HUD animates Total Equity, allocation, deployed cost, available
+  cash, aggregate/per-target Unrealized PnL, and pace counters with tabular
+  numerals and direction-aware green/red flashes on value changes. The reticle
+  enters on locked cards with a 420/28 spring and pulses only when motion is
+  allowed. New fill rows use `motion/react` layout and entrance transitions and
+  identify PRIMARY COPY versus AUTO-RELAY provenance. Rows slide in by 14px
+  while the accent wash fades over 220ms. Telemetry uses four columns at wide
+  widths and two columns below 660px / 520px. Reduced motion disables movement
+  and pulsing and snaps numeric values to their latest API result.
+- Integration verification: the isolated server-side
+  `tests/test_paper_integration.py` suite passed all 40 tests using temporary
+  SQLite stores. The regression run did not access production financial data.
+- Deployment verification: web commit `2d2cc09` was pushed to `main`; GitHub
+  Verify passed. The canonical Vercel page and API health endpoint returned
+  HTTP 200, and the page served the Copy execution telemetry / Auto-Relay HUD
+  bundle with the engine heartbeat metric and tabular number styles. The API
+  runtime files were backed up under
+  `/home/deploy/tradepulse/source-sync-backups/copy-auto-relay-20261223-1798061885740`,
+  deployed, and `tradepulse-web-api` restarted online. The API health endpoint
+  remained HTTP 200. Relay checks run every ten seconds to keep the 20-minute
+  trigger within that threshold. The cadence update was separately backed up
+  under `/home/deploy/tradepulse/source-sync-backups/copy-auto-relay-cadence-20261223-1798062734234`
+  before its API restart. No new environment variables were added; the
+  feature uses the existing Helius, Alchemy, Jupiter, 0x, and unauthenticated
+  Polymarket settings. Flashback and Versus remain outside this flow.
+- There is no versus comparison or Flashback shortcut in these two product
+  pages. Relay activity and all fills stay within each player's selected
+  funded strategy and normal execution pipeline.
+
+14. INSTANT CATCH-UP SYNC AND TARGET DIAGNOSTICS
+
+- Locking a Crosshairs target runs a bounded source-history check before the
+  lock response returns. Crypto checks the latest ten Helius/Alchemy
+  transactions and Polymarket requests
+  `data-api.polymarket.com/trades?user=<wallet>&limit=10`. The sync considers
+  only a recent BUY still present in the source wallet: up to 15 minutes for
+  Crypto and 60 minutes for Polymarket. It skips assets the player's target
+  position already holds.
+- Catch-up compares the current executable DEX/CLOB price with the source
+  transaction's entry. EVM and Solana stablecoin spends provide the exact USD
+  source notional when the transaction has one unambiguous token leg. Other
+  crypto entries use the existing Alchemy historical token-price endpoint at
+  five-minute resolution. Current spot is never substituted for an unavailable
+  source entry. If the historical entry cannot be resolved, no catch-up BUY is
+  planned and live diagnostics explain that the original entry price is
+  unavailable. Polymarket uses the original public trade price.
+- An eligible catch-up enters the same allocator, pattern filters, DEX/CLOB
+  execution, fee, and position projection path as a live copy. Its order is
+  ready immediately, stores `entry_reason=CATCH_UP_SYNC`, and applies a
+  250-basis-point maximum slippage ceiling, further limited by the strategy's
+  configured ceiling. Slippage is measured from the source entry price. The
+  source event remains idempotent by chain, transaction hash, and log index. A
+  source BUY outside the cap is rejected and surfaces a readable last-skip
+  reason.
+- New active target locks and Auto-Relay attachments enter the running
+  Solana/EVM wallet WebSocket subscriptions without restarting PM2. The stream
+  refreshes its subscription list every five seconds and replays each new
+  subscription from its durable checkpoint. The worker also polls Helius
+  signatures and Alchemy asset transfers for active wallets and Polymarket
+  `/trades` every ten seconds. Polymarket CLOB books receive a REST resync every
+  ten seconds alongside the existing live market socket. The worker also
+  retries a failed lock-time history sync every ten seconds until the bounded
+  history read succeeds; the same event and order idempotency keys prevent
+  duplicate fills.
+- The existing Copy execution telemetry panel now shows the active wallet
+  subscription count, age of the latest raw target event, and latest skip
+  reason. The API scopes these values to the selected product's active target
+  list. The HUD reflows to two columns at narrow panel widths and one column
+  at 520px or below; its existing reduced-motion and theme behavior is retained.
+- The Prediction page heading reads `Polymarket Copy Trading`; its radar panel
+  reads `Polymarket Trader Radar`. Prediction trader cards show rank without
+  repeating the POLYMARKET domain label.
+- Order metadata adds `entry_reason` and optional `slippage_cap_bps` through an
+  additive startup migration. The PostgreSQL-compatible path checks
+  `information_schema.columns` before adding either field. Position and ledger
+  schemas and fill math are unchanged. No new environment variables are
+  required.
+- Regression coverage added for immediate catch-up fill, duplicate-lock
+  idempotency, the 250-basis-point ceiling, EVM/Solana source-entry pricing,
+  Alchemy historical prices, public Polymarket trade request shape,
+  target-scoped telemetry, and Helius/Alchemy fallback probes. All 96
+  paper integration, discovery, quote, book, store, and wallet transport tests
+  passed on the production host using temporary SQLite stores. The test run
+  used `DATABASE_BACKEND=sqlite` and a temporary database path, with no access
+  to production financial data.
+- Backend deployment: source was backed up to
+  `/home/deploy/tradepulse/source-sync-backups/copy-catchup-entry-price-20261224`
+  before updating the API file. `tradepulse-web-api` restarted online and
+  `https://www.tradememo.space/api/health` returned HTTP 200.
+- Web deployment: commit `013e2c5` was pushed directly to `main`. GitHub Verify
+  passed the test, typecheck, lint, and CI build jobs. Vercel reports the
+  production deployment complete for the same commit; the canonical page and
+  API health endpoint returned HTTP 200.
+
+15. AUTONOMOUS MULTI-CHAIN AUTO-HUNT
+
+- Auto-Hunt is on for new Copy Trading and Prediction sessions. Starting a
+  session with cash above zero enables it and triggers an immediate hunt for
+  that player and domain. Saving either Equal Split or Per-Position Cap through
+  POST /api/targets/allocation also saves the allocation, enables Auto-Hunt,
+  and triggers an immediate hunt. The Auto-Hunt switch in the allocation
+  header can pause or resume new discovery entries independently.
+- Crypto Auto-Hunt covers SOLANA, BASE, ETHEREUM, and POLYGON. Prediction
+  Auto-Hunt covers POLYMARKET. The worker scans the top 50 persisted trader
+  profiles for the active domain, consumes the existing wallet/market
+  WebSocket streams, and reconciles with REST every ten seconds. The status
+  panel shows engaged/paused state and the number of live networks. The radar
+  cards show 30D PnL, win rate, 24-hour activity, specialty, address, and
+  explorer/profile link with MONITORED or RADAR status; they have no
+  LOCK TARGET or ACTIVE TARGET action.
+- Auto-Hunt considers a fresh qualifying signal and recent catch-up signals
+  from the last five minutes when current price remains within 2.5% of source
+  entry. The allocator applies the saved Equal Split or Per-Position Cap,
+  available balance, and six open/pending position limit. The order then uses
+  the normal execution delay, live DEX quote or Polymarket book walk, slippage,
+  fee, and settlement pipeline.
+- Signal claims are unique by player, chain, transaction hash, and log index.
+  Duplicate stream and REST deliveries therefore resolve to one player order.
+  A fill or partial fill is projected once into the positions list and the
+  live execution feed. Its structured notification carries network, asset or
+  market name, full trader address, transaction hash and explorer URL,
+  executed USD, and fill price.
+- A new fill event after the initial snapshot creates a corner toast with
+  asset, network, shortened trader address, executed amount, fill price, and a
+  clickable transaction link. The toast auto-expires and can be dismissed.
+  A fill event with a linked Telegram chat is enqueued once to the existing
+  Telegram notification spool with the same transaction link and trade fields.
+- Custom wallet entry is the only manual target action. Track a Custom Wallet
+  sends `customAddress=true`; the API rejects discovered-trader lock requests
+  without that flag. A valid custom wallet is pinned to Priority Custom
+  Targets, receives priority allocation alongside Auto-Hunt, and offers
+  Unlock & Liquidate to stop its future entries and submit exits for its open
+  positions.
+- State transitions: new funded session → Auto-Hunt enabled → immediate scan →
+  network monitoring → qualifying signal claimed → allocation reserved →
+  FILL/PARTIAL_FILL → open position, feed event, toast, and Telegram enqueue.
+  Pausing Auto-Hunt stops new discovered entries while existing positions keep
+  their normal source exits. Unlocking a custom wallet deactivates its entry
+  subscription before liquidation; any completed proceeds return to the
+  strategy's available balance through the existing ledger path.
+- Regression coverage includes default and allocation-triggered activation,
+  custom sizing with no tracked wallets, duplicate claims, signal-to-fill-to-
+  PnL without a manual target, reorg rollback, partial fill/slippage cap, and
+  zero-sell-liquidity behavior. The full server-side isolated integration
+  suite passed 46 tests using temporary SQLite stores. No local npm install,
+  build, typecheck, or runtime test was run.
+- Backend files are active in `/home/deploy/tradepulse`; the API process is
+  online and `/api/health` returned HTTP 200. No additional provider
+  environment variables were introduced; the implementation uses the existing
+  `HELIUSAPI`, `ALCHEMYAPI`, `JUPITERAPI`, and `OXAPI` configuration plus public
+  Polymarket APIs.
+- Web commit `e3b64ac` is pushed to `main`. The canonical www page returned
+  HTTP 200, and its served bundles contain the Auto-Hunt status, Priority
+  Custom Targets, and Live Crypto Radar UI. `/api/health` returned HTTP 200.
+
+2026-12-24 backend behavior update (no UI changes):
+- The background Auto-Hunt worker refreshes Polymarket market priority from
+  Gamma's active/open markets ordered by earliest end date. It scans markets
+  ending in 5–60 minutes first, then falls back to the existing markets ending
+  within 48 hours. No new controls or labels were added.
+- Auto-Hunt now recognizes a same-asset BUY followed by a SELL within five
+  minutes. It processes the pair in timestamp order, gives each leg a 1.5
+  second execution latency, and routes each due leg through the existing live
+  quote/order-book execution and fee pipeline before advancing to the next leg.
+- Resolution reconciliation polls the public Data and Gamma endpoints without
+  holding a database transaction open. It settles open and illiquid Polymarket
+  positions from a final outcome, or from an ended-market mark at or above
+  99.9 cents or at or below 0.1 cents. The `market_resolved` WebSocket handler
+  continues to settle immediately through the same canonical settlement path.
+- Static Python AST parsing passed for the changed backend modules. No local
+  build, runtime test, or package install was run. These latest backend changes
+  are not production-verified or deployed: the canonical `/api/health` returned
+  HTTP 200, but SSH to the configured production host timed out on port 22 and
+  this workspace root has no Git metadata. No new environment variables were
+  introduced.
+
+2026-12-25 backend load-control update (production pending):
+- Ranked traders remain on their outbound WebSocket subscriptions. Auto-Hunt's
+  REST safety scan stays bounded to its rotating five-wallet-per-network batch
+  and 20-second cycle.
+- The general REST fallback now rotates at most three manually followed or
+  position-managed wallets per network every 15 seconds. It no longer probes
+  and rescans every stored top-50 trader; custom-wallet and open-position
+  sources continue to receive WebSocket monitoring and periodic REST recovery.
+- The 5-minute leaderboard activity refresh now aggregates already-ingested
+  source events and batches profile updates. Polymarket closing-soon metadata
+  is fetched once for the small set of recently traded market tokens. It no
+  longer issues a separate provider history request for every ranked wallet.
+- The historical 30-day discovery pass now waits 60 seconds after API startup,
+  then processes Polymarket, EVM, and Solana feeds sequentially; EVM networks
+  are also processed one at a time. This limits concurrent history windows
+  while leaving the 20-second live Auto-Hunt cycle available from startup.
+- Runtime verification found that recent EVM Auto-Hunt discovery sent one
+  `eth_getLogs` request wider than Alchemy's 10-block range limit. Base,
+  Ethereum, and Polygon returned HTTP 400 while their block-number requests
+  succeeded. The recent-swap window is now split into inclusive 10-block
+  requests and combined before trader scoring; the Crypto Radar controls and
+  state transitions are unchanged.
+- The load-control changes were deployed to production and the API health
+  endpoint returned HTTP 200. Production traces confirmed a Solana partial
+  fill and Polymarket fills persisted through the existing execution pipeline.
+  A later bounded cycle found no new source events, so no fill is attributed to
+  that later cycle. EVM Auto-Hunt now decodes recent Uniswap V2/V3 pool Swap
+  logs into bounded live candidate trade rows when Alchemy's wallet-transfer
+  index omits the wallet's router trade. The highest-priority recent event per
+  EVM network enters the existing normalized source, allocation, quote, fee,
+  and execution path. Candidate execution prefers recent BUYs and attempts at
+  most two trader candidates per EVM network per cycle. Portfolio valuation
+  retains priced token balances when a separate token has no USD price, and
+  still requires a positive valued portfolio. Replayed source identities
+  retain the first price and portfolio snapshot when those volatile snapshots
+  drift, while rejecting changes to wallet, venue, asset, side, or token
+  quantity. EVM candidate failures now identify their processing stage without
+  logging wallet addresses, provider URLs, or credentials. No local builds or
+  runtime tests were run.
+
+2026-12-25 EVM Auto-Hunt integration follow-up (production):
+- The production trace showed decoded pool swaps were passed to
+  `normalize_evm_swap` with `logIndex` embedded in the row, while the
+  normalizer requires a separate `log_index` argument. The ingestion call now
+  passes the decoded pool/transfer index through that interface. Source event
+  identity and deduplication remain unchanged.
+- A candidate is now considered accepted only when Auto-Hunt actually creates
+  a live/planned order. A source event that records but rounds its proportional
+  copy amount to zero no longer consumes that network's bounded candidate slot.
+  The worker still tests no more than two EVM candidate wallets per network in
+  each 20-second cycle.
+- Production account inspection confirmed Auto-Hunt enabled for player
+  `7623727266` in the active mainnet Crypto game
+  `b28f76e6-8298-5ef0-8d1a-c5e8b108e99d` and Prediction game
+  `4016438b-1292-5996-b906-4781de5b8d94`; both had positive cash. In the
+  observed EVM window, Ethereum and Polygon sources reached the copy decision
+  path but were skipped because their proportional copied amounts rounded to
+  zero. No fresh Crypto fill was persisted in that window. The older persisted
+  Solana partial fill remains evidence of the existing Crypto execution path,
+  not a fill from the latest cycle.
+- A Polymarket fill persisted after the EVM normalization fix:
+  tx `0x173b03fa3cf4561047a25fb98495d65df9b2792ec59946bbaa06043d547e987a`,
+  asset `588673696435647111842911462550993777465024369851137933066266428992672235521`,
+  executed `$0.297479` at `$0.006` per share, `49.579833` shares. Its paper
+  order is settled. This fill was observed before the later candidate-slot
+  follow-up restart; no post-restart Crypto fill was observed.
+- The canonical page and `/api/health` returned HTTP 200. Production datastore
+  health was `ok`; available host memory was 769 MiB in the final check.
+  The API stayed online and no new DB `OperationalError` appeared in the latest
+  logs. No new provider variables were added.
+- Gamma 5–60 minute market priority, the existing under-48-hour fallback,
+  paired recent Polymarket entry/exit execution, and 0/100¢ resolution
+  settlement remain server-side with the existing UI unchanged. Their local
+  and production file hashes matched during this verification.
+
+2026-12-25 Gamma terminal empty-book settlement follow-up (deployed):
+- Gamma markets explicitly marked `closed` or `resolved` now settle an asset at
+  $0 when its valid CLOB book has no positive-size bids and Gamma did not
+  publish a definitive 0/100¢ outcome. A definitive Gamma winner/outcome still
+  takes precedence. An ended market without a terminal Gamma flag still needs
+  a valid mark at or below 0.1¢ or at or above 99.9¢; malformed book responses
+  never trigger settlement.
+- Added regression coverage for both terminal flags and for malformed book
+  data, plus fast-market priority and the under-48-hour fallback. The focused
+  market-stream suite passed on the production server's isolated Python
+  environment: 6 tests, 0 failures, with fake HTTP responses
+  and no financial database access.
+- Deployed `paper_market_stream.py` and the focused test file to
+  `/home/deploy/tradepulse`; the API was restarted once. The deployed source
+  SHA-256 is
+  `9d83f6f04e3e3eca3beb8700efc520265ca6d560d1b18cf4b526f2d9853fd5d9`.
+  The test file SHA-256 is
+  `af24eb9b2f6909d69b4824c903acc50faa8529fa2ec3bb1fec4ee1606db14845`.
+  PM2 reports `tradepulse-web-api` online, the canonical `/api/health` and
+  homepage both return HTTP 200, and available memory after restart was 975 MiB.
+  No UI, provider configuration, or other service changed.
+- The round-trip integration test exposed and fixed an exit-filter defect:
+  entry pattern filters now apply to BUY orders only, so a qualifying SELL for
+  an open Auto-Hunt position is planned and executed through the normal CLOB
+  book and fee path. `tests/test_paper_integration.py` verifies
+  BUY and SELL each waited 1.5 seconds, both filled at the book's 50¢ price,
+  both incurred fees, and the position closed using an isolated temporary
+  SQLite store on the production server. The deployed
+  `paper_copy_service.py` SHA-256 is
+  `90fa6afeffeb12017ea1e3322293c7693fce11bedfc24cae976228136ee2bcb2`.
+  The API was restarted after deployment and remained healthy; available host
+  memory was 1,043 MiB at the final check. The existing isolated canonical
+  settlement test also passed: one test confirmed the resolved-position cash
+  credit and settled order state.
+
+2026-12-25 Auto-Hunt profitability and position guardrails (backend only):
+- Gamma market discovery keeps the `endDate` ascending request, prioritizes
+  active markets ending in 5–60 minutes, and uses markets ending in under 48
+  hours only when no fast-ending markets are available. Priority refreshes
+  every 20 seconds with a 5 second request timeout. Gamma and CLOB resolution
+  checks settle at the existing 99.9¢ / 0.1¢ outcome thresholds or a
+  definitive published result.
+- Auto-Hunt pairs recent same-asset source BUY and SELL activity within five
+  minutes. Before an entry is dispatched, it estimates the completed pair net
+  after 1.5 second entry/exit latency, each leg's 250 bps quote cap, and a 100
+  bps per-leg venue/network fee reserve. Only a strictly positive estimate is
+  admitted. Actual DEX network fees and Polymarket taker fees remain deducted
+  from execution fills. A rejected BUY does not prevent a SELL signal from
+  closing an already-open position.
+- Recent Helius Solana candidates keep exact transaction stablecoin pricing;
+  native-SOL pairs use the existing Jupiter SOL spot quote and do not depend on
+  Alchemy historical-price responses. This keeps the live candidate path
+  available when Alchemy historical pricing times out or rate-limits.
+- JSON-RPC requests are paced per network. Solana requests share a 500 ms
+  minimum interval across wallet-history clients in one process; Alchemy
+  transfer and log calls retain their separate 600 ms and 300 ms intervals.
+  Per-call timeouts remain capped at five seconds.
+- Auto-Hunt and custom-target entries require a trader profile with at least
+  58% win rate and positive 30-day realized PnL. Polymarket entries must be
+  between 18¢ and 78¢ inclusive. Profiles without verified outcomes do not
+  qualify.
+- The runtime checks CLOB best bids on book updates and checks DEX marks on a
+  10 second maintenance cycle. A 20% drop from cost triggers a STOP_LOSS sell.
+  A 30% gain arms the trailing take-profit; the sell triggers at a 30% pullback
+  from the high-water mark, with a minimum +30% exit floor. Every exit uses the
+  normal DEX/CLOB quote, slippage, fee, position, and ledger fill path.
+- High-water and armed state are stored in `paper_position_guardrails`, a
+  separate indexed runtime table. Terminal positions clear the sidecar state;
+  ledger and execution math are unchanged. UI controls, labels, layouts, and
+  environment variables are unchanged.
+- Production verification: runtime files are deployed under
+  `/home/deploy/tradepulse`; the API was restarted as `tradepulse-web-api`.
+  Server syntax compilation and 16 focused isolated integration tests passed.
+  Local `/health` and canonical `https://www.tradememo.space/api/health` both
+  returned HTTP 200 after restart. SHA-256 checks matched for every deployed
+  source, test, and inventory file.
+
+2026-12-25 Auto-Hunt shared RPC pacing and live fallback completion (backend
+source update; production deployment pending):
+- JSON-RPC spacing is now coordinated across local worker processes with a
+  small advisory lock file, so one-shot diagnostics and the API worker share
+  the same per-network request pace. Direct Helius transaction-history REST
+  requests use that same gate and keep a five-second request timeout.
+- A hunt cycle now observes its 15-second minimum even when requested as a
+  forced one-off pass. The normal background cadence remains 20 seconds.
+- Reverted source records no longer count as proof of recent ranked-wallet
+  activity, so a reorg cannot suppress the 60-second live discovery fallback.
+- If catch-up first stores a source trade without its completed-round-trip
+  annotation, the normal scan can enrich that durable source row later and
+  retry the filtered Auto-Hunt decision. The normalized trade identity remains
+  unchanged.
+- Fresh Polymarket and DEX fallback profiles score separated completed round
+  trips after the existing latency, quote-cap, and fee reserve. Both stored and
+  live-fallback profiles must clear the 58% win-rate and positive realized-PnL
+  gates; a live fallback derives these metrics from its completed-pair sample.
+- Recent EVM pool candidates now retain side, token quantity, and quote price.
+  The worker aggregates partial exits until an entire source entry closes,
+  pairs same-token trades inside five minutes, excludes sub-10-second exits,
+  and sends all legs only when the total net outcome is positive. The wallet
+  history path applies the same complete-entry and partial-exit aggregation.
+  The live win rate and cumulative net PnL are retained when the candidate
+  already has a cached profile.
+- Cross-process RPC pacing uses one shared request schedule on Linux, with the
+  in-process schedule reserved for environments without file locking. The
+  shared schedule avoids out-of-order reservations that could bunch calls.
+- Crypto direct-discovery fallback is suppressed only when a non-reverted
+  source event exists for a stored top-50 profile in the last two minutes.
+  Activity from a custom or otherwise unranked target no longer masks an idle
+  ranked leaderboard. The fallback remains throttled per network to two-minute
+  intervals; Polymarket's public 25-trade scan remains on its 20-second cycle.
+  Polymarket's candidate window is five minutes so an otherwise recent 1–5
+  minute completed pair can qualify without increasing request frequency.
+  Initial Auto-Hunt target scans are clamped to five minutes; continuing scans
+  retain the existing two-minute overlap.
+- Added focused coverage for live fallback profitability and EVM completed
+  pair filtering including split exits; added Gamma fast-market priority,
+  binary terminal outcome, cached-profile metric retention, delayed
+  Polymarket round-trip, ranked-only fallback gating, direct-feed event count,
+  initial five-minute Auto-Hunt cursor bounds, and late completed-pair
+  enrichment coverage. The production one-cycle
+  diagnostic now includes raw global fallback counts and emits provider error
+  classes/statuses without printing exception URLs that could contain keys.
+  No UI controls, text, labels, or environment variables changed. Deployment
+  and post-deployment traces are not yet
+  verified: the most recent crypto probe still received Helius HTTP 429, SSH
+  to the production host remains unreachable on port 22, and the canonical
+  health endpoint continues to return HTTP 530. Direct checks found server
+  ports 22, 80, 443, and 8820 closed from the workspace network. On the latest
+  retry, the canonical health endpoint returned HTTP 530 and SSH port 22 timed
+  out again. The public unauthenticated Polymarket `/v2/trades?limit=25` and
+  Gamma active-market requests both returned HTTP 200 from the workspace; this
+  confirms those feeds are reachable here, but does not verify production
+  ingestion. The sampled 25-trade page had no event in the last 60 seconds;
+  its newest row was about 102 seconds old, which is covered by the new
+  five-minute Polymarket candidate window. No production restart or fresh
+  per-domain hunt trace was possible.
+
+2026-12-25 local follow-up:
+- Auto-Hunt live-discovery fallback now applies the same minimum 58% observed
+  win rate and positive realized-PnL gate as stored profiles. The fallback
+  keeps stored 30-day metrics when present; a new profile derives its gate
+  from completed, latency/fee-adjusted source pairs. An isolated profitable
+  entry is not accepted without a closed-pair sample.
+- No UI controls, labels, or page layout changed. This local backend update has
+  not been syntax-compiled or deployed; production verification is still
+  pending the SSH/API recovery described above.
+- Auto-Hunt's 15-second cycle throttle is now tracked per domain so an
+  immediate Crypto cycle cannot suppress a separately requested Prediction
+  cycle. A focused regression case covers same-domain throttling, cross-domain
+  execution, and the explicit forced-cycle path.
+
+2026-12-26 local follow-up:
+- The $50 bot-start bonus is held in the bot-allocation bonus source and does
+  not add to the available wallet balance used by Flashback. Grant expiry is
+  24 hours after bot start unless a bot allocation starts a fresh 24-hour
+  window. The unused amount becomes unavailable at expiry; principal already
+  tied to an open bot trade is removed after that trade closes, while trading
+  profit remains.
+- Added isolated regression coverage for expiry timing, retained bot profit,
+  and Flashback rejection of bonus-only funds. No UI changed. Server-side
+  staging syntax compilation passed; the ten-account Arbitrage and Synthetic
+  dry-runs, all 63 paper integration tests, all six Polymarket market-stream
+  tests, and the four bonus-specific tests passed against temporary stores.
+  The broader daily-check-in module still
+  reports a separate Telegram cleanup failure when its notification store is
+  unavailable in the isolated harness; Telegram behavior was not changed here.
+  Production deployment remains pending: the API's configured database port
+  `55432` has no listener, the API is restarting, and the bot service is
+  inactive.
+
+2026-12-26 bonus allocation visibility follow-up:
+- The wallet snapshot now exposes `bot_bonus_available` separately from
+  `wallet.available`. The wallet balance remains the cash amount used by
+  Flashback, withdrawals, and other wallet-only actions.
+- Wallet shows the bot bonus as its own balance row. Bot creation and bot
+  top-ups show wallet cash, eligible bonus, and the combined maximum; both
+  actions accept an amount up to that combined limit. The server remains the
+  source of truth and reserves active bonus principal through its existing
+  bot-bonus source path.
+- The `$50` bot-start bonus is available to bot allocations only, never
+  Flashback or withdrawals. Its 24-hour grant window and fresh 24-hour
+  allocation window remain in effect. Expiry removes unused bonus principal;
+  already-earned bot profit remains.
+- Copy Trading and Prediction retain their `$40` minimum allocation and
+  existing admin role gate. No manual target or Auto-Hunt behavior changed.
+- Bonus wording now says: “Your $50.00 bot bonus can fund bot allocations.
+  Allocate it within 24 hours of the grant to start a new 24-hour expiry
+  period. It cannot be withdrawn or used for Flashback.” The allocation screen
+  uses the live bonus amount with the same terms.
+- Added isolated coverage for bonus-funded bot creation with `$0` wallet cash,
+  the resulting remaining bonus, and hiding bonus availability outside
+  mainnet. Bonus-only top-up, partial wallet-plus-bonus funding, expiry, and
+  Flashback exclusion also passed isolated server-side checks.
+- Deployed backend on 2026-12-26. `tradepulse`, `tradepulse-web-api`, and
+  `tradepulse-synthetic-engine` are online; the public API reports HTTP 200
+  and SQL, Synthetic, Memecoin, and Admin Stats stores ready. Read-only pings
+  also confirmed the Synthetic feed, Arbitrage, and notification Mongo stores
+  reachable. The web update is on `main` commit `d04ffaf`; Vercel serves the
+  new bonus allocation controls.
+
+2026-12-26 bonus wording and runtime audit:
+- Bonus copy now reads: “Your $50.00 bot bonus can fund bot allocations.
+  Allocate it within 24 hours of the grant to start a new 24-hour expiry
+  period. It cannot be withdrawn or used for Flashback.” The allocation UI
+  uses the user's actual bonus amount and the same terms.
+- The UI copy is on `main` commit `7b32ccc`. The canonical Vercel page returned
+  HTTP 200 and its served JavaScript bundles contain the new wording and not
+  the previous wording. `/api/health` and `/api/health/datastores` both
+  returned HTTP 200 after restart.
+- The live API uses a different `bot.py` revision from this workspace, so the
+  production copy was updated as a guarded one-string patch. The resulting
+  server source compiled before the bot, API, and maintenance worker restarted.
+- Postgres health is ready. Direct Mongo pings succeeded for Synthetic
+  authoritative storage, Synthetic feed, Memecoin, Admin Stats, Notifications,
+  and Arbitrage.
+- PM2 reports `tradepulse`, `tradepulse-web-api`,
+  `tradepulse-synthetic-engine`, `tradepulse-background`,
+  `tradememo-api-tunnel`, and `pm2-logrotate` online. In-process maintenance
+  is disabled in the polling bot, so scheduled work and broadcast delivery
+  run once in `tradepulse-background`.
+- Broadcast queue samples show active processing: delivered rows increased
+  from 300,744 to 304,324 during the audit, and two campaigns were in delivery
+  at the later sample. That sample still showed 8,356 pending, 1,100 staging,
+  and 6,033 failed delivery rows; the worker is online, but that backlog is
+  not fully cleared.
+
+2026-12-26 allocation copy refinement:
+- When a bot bonus is available, the allocation panel shows only: “Unused
+  start bonus expires after 24 hours. Allocating it within that window starts
+  a fresh 24-hour window.” The additional bonus-use sentence was removed.
+- Copy Trading and Prediction funding math, bonus eligibility, expiry timing,
+  and Flashback exclusion are unchanged. UI deployment is on `main` commit
+  `d4a0858`; the canonical page serves the updated bundle after deployment.
+
+2026-12-26 dashboard bot-bonus balance visibility:
+- The dashboard balance card now shows a separate `BOT BONUS` amount prefixed
+  with `+` whenever the scoped wallet snapshot reports a finite amount above
+  zero. The row is omitted when the bonus is zero or expired.
+- The bonus remains separate from `AVAILABLE`, so dashboard cash does not
+  imply that bonus funds can be withdrawn or used by Flashback. The row uses
+  the existing scoped dashboard resource and balance visibility presentation;
+  no second poller was added.
+- Deployed on `main` commit `468707a`. The canonical page returned HTTP 200,
+  and its served Next.js bundle contains both the bonus label and field binding.
+  `/api/health` returned HTTP 200 after the web release.
+
+2026-12-26 Auto-Hunt profitability and settlement guardrails:
+- Gamma market discovery requests active, open markets ordered by earliest
+  `endDate`. Markets ending in 5–60 minutes are prioritized; when that set is
+  empty, active markets inside 48 hours are used. The public market stream
+  refreshes resolution state and applies terminal $1.00/$0.00 settlement only
+  after market end or an authoritative closed/resolved result, with the
+  99.9¢/0.1¢ mark thresholds as the fallback.
+- Auto-Hunt copies completed entry/exit pairs only when the conservative net
+  estimate is positive after a 1.5-second latency allowance per leg, the
+  existing slippage cap, and fee reserve. The normal DEX/CLOB execution path
+  still applies its live quote, book-walking, gas, and taker-fee results to
+  actual fills. Pairs under 10 seconds and non-positive pairs are rejected.
+- New live Polymarket candidates are enriched from public closed-position
+  history covering the preceding 30 days. At most five candidates per
+  discovery pass are enriched, with two concurrent requests. A candidate with
+  missing/incomplete 30-day results cannot pass entry checks. Entries require
+  at least 58% 30-day win rate, positive 30-day realized PnL, and a 18¢–78¢
+  Polymarket price. Live position checks route a 20% stop loss and a trailing
+  take-profit armed at 30% through the standard sell pipeline.
+- Copy Trading and Prediction UI did not change. The UI inventory was updated
+  to record the backend behavior and state gates.
+- Server verification: syntax compilation passed for the five runtime modules
+  and integration test file. All 63 isolated paper integration tests passed
+  in both a server staging directory and the production checkout. The
+  production web API was restarted; canonical `/api/health` and
+  `/api/health/datastores` returned HTTP 200. PM2 listed the API, bot,
+  background worker, synthetic engine, API tunnel, and deposit worker online;
+  the deposit worker remains configured for the existing 2328 provider.
+- The existing `$50` bot-start grant reconciliation remains in force: all
+  9,262 eligible human bot starters have one grant and one ledger entry. The
+  unused 24-hour expiry, fresh allocation window, and Flashback/withdrawal
+  exclusions were not changed in this Auto-Hunt update.
+
+2026-12-26 production audit corrections (deployed; production API healthy):
+- Polymarket's public Data, CLOB, and Gamma requests now identify TradeMemo with
+  an application User-Agent and request JSON. Production probes showed the
+  default Python User-Agent received Cloudflare HTTP 403 (1010), while the
+  TradeMemo User-Agent received HTTP 200. CLOB books, v2 trades, token
+  resolution, and trader-history requests use the same headers.
+- Gamma market discovery now sends `end_date_min=now` before sorting by the
+  earliest end date. The prior query returned expired markets first; discovery
+  could then filter out the whole 100-market page. The active scan still uses
+  the existing 5–60 minute priority and 48-hour fallback windows.
+- Auto-Hunt accepts a fresh BUY from a trader with a qualifying profitable
+  30-day profile without requiring a completed round trip. A live-only profile
+  still needs an unexpired recent score, at least one profitable separated
+  pair, the existing 58% win-rate floor, and positive pair PnL. Existing 30-day
+  profitability, prediction odds, minimum order, six-position cap, quote,
+  slippage, gas, and fee checks remain active.
+- Helius recent-swap discovery tolerates the production wallet-stream revision
+  that does not export the shared pacing helper; its direct enhanced-transaction
+  requests remain paced and bounded. Failed funded settlements retry after 30
+  seconds instead of flooding the API loop and logs; no financial receipt,
+  balance, ledger, bot bonus, or bonus expiry is changed by the retry delay.
+- The unused bot bonus continues to retain its original expiry through close
+  and reallocation; this audit does not restart its expiry clock.
+- A production trace found ten pending Polymarket orders whose tokens were
+  already resolved. The public token-resolution API returned authoritative
+  final prices, but resolution had only settled positions and left zero-fill
+  orders in DELAYED/ROUTING, causing repeated CLOB 404 polling. The resolution
+  transition now rejects pending orders for that asset with `MARKET_RESOLVED`
+  before settling any positions. Production verification confirmed those
+  resolved assets no longer remain in the pending CLOB queue. This leaves fill
+  events, balances, and bonus expiry unchanged.
+- Production also contained two active Crypto game records for the same player
+  and product, while the API selected the newer funded bot. Auto-Hunt and source
+  dispatch now route new entries only to the newest active bot game for that
+  player, product, and environment. Sell signals still reach any older game
+  with an open position, and unbound admin games keep their existing routing.
+- The stored ranking cache contained 81 SOLANA, 18 BASE, 722 ETHEREUM, 69
+  POLYGON, and 97 POLYMARKET rows because live candidate rows can share ranks
+  1–5. The worker now selects at most the newest 50 profiles per network with
+  a stable rank/time/wallet order, so a shared rank cannot expand a cycle into
+  hundreds of RPC/API scans.
+- DEX price requests now share one paced Alchemy quota across BASE, ETHEREUM,
+  and POLYGON, with a five-second request timeout and one bounded HTTP 429 retry.
+  This reduces provider bursts without changing quote, slippage, fee, or fill
+  math. Auto-Hunt BUY orders now expire five minutes after detection; a stale
+  order becomes REJECTED and frees its pending slot while any completed partial
+  fill remains intact. A one-micro-unit residual is closed as DUST_REMAINDER
+  without inventing a fill or moving cash. The background due-order selector
+  now revisits PARTIAL_FILL orders after process restart so those expiry and
+  dust rules actually run. Direct EVM fallback decodes at most two recent
+  transactions and two logs per transaction per network cycle, scans EVM
+  chains one at a time against the shared Alchemy quota, and retains any raw
+  log count if candidate decoding times out. Bonus expiry behavior is unchanged.
+
+Latest production audit update: 2026-12-27
+- Auto-Hunt live fallback discovery now runs as a bounded background task so
+  slow public RPC discovery cannot hold up the ranked-wallet scan loop. EVM
+  discovery remains serialized against the shared Alchemy quota. The loop
+  keeps a 20-second start cadence, and its state response includes a cycle
+  heartbeat, in-progress state, last completion time, duration, and error
+  class. Provider requests finish before candidate rows are persisted.
+- Funded Auto-Hunt and wallet monitoring now ignore stale bindings to scuttled
+  or non-running bots while preserving open-position sell reconciliation.
+  An unheld source SELL is recorded as `SKIPPED_NO_POSITION`; it no longer
+  appears as a minimum-size rejection.
+- Polymarket live fallback enriches only four high-activity wallets at once,
+  with a four-second per-wallet bound, so closed-position history cannot hold
+  the API worker past the live scan window.
+- Wallet ingestion now applies the same stable per-network top-50 row-number
+  cap as the Auto-Hunt profile scan. Duplicate live-candidate ranks no longer
+  turn into hundreds of outbound wallet scans per network. Newly discovered
+  Solana candidates (up to two per fallback pass) and Polymarket candidates
+  (up to one) enter through the existing recent-trade catch-up and normal
+  execution path, with the existing profitability, freshness, allocation,
+  slippage, and idempotency gates still applied.
+- The ranked scan no longer runs a separate history catch-up immediately
+  before the same wallet's bounded scan. That scan already reads the recent
+  Auto-Hunt window, so removing the duplicate RPC/REST pass keeps new-cycle
+  processing within the intended cadence without dropping eligible entries.
+- The unused bot bonus retains its existing `expires_at` through close and
+  reallocation. Starting an allocation continues to preserve the established
+  grant expiry; this audit adds no expiry reset.
+- Production API and datastore health both returned HTTP 200. All seven
+  expected PM2 services were online. The latest 150-line API log sample had no
+  traceback, PostgreSQL `OperationalError`, or HTTP 400/401/429. It contained
+  four `TimeoutError` lines: one Base live-fallback timeout at its former
+  15-second network budget and three Synthetic preference requests. EVM
+  discovery now has a 20-second network budget while each RPC call remains
+  capped at five seconds. Earlier
+  full traces tied the background service timeouts to Synthetic alert requests,
+  not Copy Trading or Prediction providers. The newest read-only provider sample
+  fetched 92 Solana, 44 Base, 161 Ethereum, 133 Polygon, and 25 Polymarket raw
+  rows. Gamma returned 100 active markets; all 100 were due to close within
+  60 minutes and 48 hours (the inspected page is capped at 100). The Polymarket
+  trades page had 25 valid rows in the last 5 minutes and 0 in the last minute.
+  Candidate scoring found 36 Solana, 0 Base, 0 Ethereum, 0 Polygon, and 2
+  Polymarket wallets. None of the fresh Crypto candidates had positive 30-day
+  PnL or a positive separated live pair. Of the 2 fresh Polymarket candidates,
+  1 passed the 58% profile floor and both passed at 55% with positive 30-day
+  PnL. Two Polymarket closed-position enrichment requests timed out; the
+  provider error summary was otherwise empty.
+- The active player's newest Crypto game was bound to running bot 153 and had
+  Auto-Hunt enabled, $28.75 cash, and 3 open positions. The active Prediction
+  game was bound to running bot 143 and had Auto-Hunt enabled, $109.92 cash,
+  and 1 open position. A prior Crypto game remains bound to scuttled bot 140
+  and is excluded from new-entry routing while its existing positions remain
+  available for reconciliation. In the newest games, Polymarket had 2 fills
+  over 24 hours and Crypto had 0. Stored top-50 profitability checks had 1
+  qualified Base profile, 1 Polygon profile, 0 Solana/Ethereum profiles, and
+  13 Polymarket profiles. The Crypto fill count remains zero because the
+  sampled live Crypto candidates did not pass the profitability gate; no
+  threshold was weakened to manufacture a fill. At the latest DB sample, source
+  trades in the prior 24 hours were 83 Solana, 1 Base, 1 Ethereum, 0 Polygon,
+  and 713 Polymarket; none were detected in the prior 60 seconds. The current
+  active Crypto game recorded 19 pattern rejections, 42 below-minimum-size
+  decisions, 8 full-position-cap decisions, and 16 missing-position decisions
+  in the displayed per-chain totals (the cap count is split across Base,
+  Ethereum, and Solana). Prediction recorded 586 pattern rejections, 77
+  below-minimum-size decisions, 27 delayed orders, 8 missed timeouts, 3
+  full-position-cap decisions, and 12 missing-position decisions. The schema
+  stores `FILTERED_OUT_PATTERN` as one outcome and does not persist the finer
+  sub-reason, so more specific live skip counts cannot be reported from this
+  production data. Stored trader profile totals were 400 Solana, 106 Base, 791
+  Ethereum, 4 Polygon, and 114 Polymarket; the active scan roster selected
+  50/50/50/4/50 respectively. Read-only heartbeat samples confirmed both
+  funded Auto-Hunt domains active; per-chain cursor timestamps advanced across
+  consecutive samples. The latest observed cursor ages were 6–27 seconds. This
+  confirms worker progress, but does not prove a 15-second per-network cadence.
+  Authenticated
+  `GET /api/v1/copytrading?domain=crypto` and `?domain=polymarket` snapshots were
+  not queried because the available signed Telegram session belonged to a
+  different account; no player identity or signature was substituted.
+- The isolated production paper integration suite passed 76 tests after the
+  live-candidate handoff and per-network scan cap. The suite ran against
+  temporary stores and did not modify customer balances, positions, ledgers,
+  or bonus expiry.
+
+2026-12-27 production audit follow-up:
+- The Auto-Hunt stored-profile and live-pair win-rate floor is now 55% (down
+  from 58%). It still requires positive 30-day realized PnL or a positive
+  completed live pair, and all existing quote, slippage, fee, freshness,
+  allocation, odds, and position gates still apply. The latest live sample
+  shows one additional profitable Polymarket candidate at 55%; no fresh Crypto
+  candidate passes profitability at either 58% or 55%, so no Crypto fill was
+  forced or fabricated.
+- One production Base live-fallback pass exceeded its former 15-second
+  per-network budget. Its isolated discovery task now has a 20-second EVM
+  network budget; each Alchemy RPC call remains capped at five seconds. The
+  fallback still runs outside the ranked-wallet cycle and persists candidate
+  results only after provider requests finish.
+- Added regression coverage for the 55% stored/live-pair boundary and the
+  20-second EVM network budget. The bot bonus retains its original expiry
+  timestamp through close and reallocation.
+
+2026-12-27 final post-deploy production funnel sample:
+- All seven expected PM2 processes were online. `/health` and
+  `/health/datastores` both returned HTTP 200 on the final sample. The last 150
+  API log lines had zero tracebacks, PostgreSQL `OperationalError`, and HTTP
+  400/401/429 matches. One timeout remained; no Auto-Hunt or live-fallback
+  deferred event appeared in that sample. Five deferred `ValueError` warnings
+  were logged by target catch-up/order processing, but those log lines retain
+  only the exception class, so the exact sub-reason is not present in the
+  production record. No active orders were pending at the DB sample.
+- The canonical Vercel web root and its `/api/health` proxy both returned HTTP
+  200.
+- The worker had two active Auto-Hunt players and ranked scan rosters of
+  SOLANA 50, BASE 50, ETHEREUM 50, POLYGON 4, and POLYMARKET 50. Two heartbeat
+  reads 16.6 seconds apart showed cursor movement for SOLANA and BASE; the
+  other three cursor rows did not move during that short interval. This
+  confirms active scanning, but not an exact 15-second cadence for every
+  network.
+- Live provider discovery fetched 82 SOLANA, 61 BASE, 168 ETHEREUM, 109
+  POLYGON, and 25 POLYMARKET raw rows. It scored 31 SOLANA and 3 POLYMARKET
+  candidate wallets; BASE, ETHEREUM, and POLYGON had no candidate wallet in
+  that sample. None of the 31 SOLANA candidates had positive 30-day PnL or a
+  profitable completed live pair. Two of the 3 POLYMARKET candidates had
+  positive 30-day PnL and cleared both the 58% and 55% win-rate floors; no
+  profitable live pair was present in that sample. The provider error summary
+  was empty. Polymarket v2 returned 25 valid trades: 0 timestamped within 60
+  seconds and 25 within 5 minutes. Gamma returned 100 active markets in the
+  inspected page; all 100 were due within both 60 minutes and 48 hours. The
+  Gamma page is capped at 100. One Polymarket closed-position history
+  enrichment timed out, while live trade collection and the rest of the
+  provider sample completed.
+- Stored source-trade rows at the later DB sample were 94 SOLANA, 1 BASE, 1
+  ETHEREUM, 0 POLYGON, and 758 POLYMARKET within 24 hours; within 60 seconds
+  the persisted counts were 0, 0, 0, 0, and 4 respectively.
+- At the later DB sample, stored profiles were SOLANA 438, BASE 108, ETHEREUM
+  791, POLYGON 4, and POLYMARKET 115. The active top-50 roster contained 50,
+  50, 50, 4, and 50 profiles respectively. At the existing 58% profitability
+  check, zero SOLANA/BASE/ETHEREUM top-50 profiles passed, 1 of 4 POLYGON
+  profiles passed, and 14 of 50 POLYMARKET profiles passed. All 50 top-ranked
+  SOLANA, BASE, and ETHEREUM profiles had nonpositive 30-day PnL and were below
+  the 58% win-rate floor.
+- The active player's Crypto game is `817f3824-61cb-5b0f-a8ea-f42c47dab14b`,
+  bound to running bot 153, with Auto-Hunt on, $28.75 cash, a $6.67 position
+  cap, 3 open positions, and 0 persisted `FILL` events in 24 hours. Recorded
+  Crypto decisions were 22 pattern-filtered, 42 below minimum size, 8 at the
+  concurrent-position cap, and 32 with no held position (the cap and no-position
+  totals include the Base/Ethereum/Solana rows shown by chain). No active
+  Crypto order was pending during the sample.
+- The active Prediction game is `4016438b-1292-5996-b906-4781de5b8d94`, bound
+  to running bot 143, with Auto-Hunt on, $106.42 cash, an $18.92 position cap,
+  1 open position, and 4 persisted `FILL` events in 24 hours. Its recorded
+  decisions were 630 pattern-filtered, 77 below minimum size, 28 delayed, 8
+  missed timeouts, 3 at the concurrent-position cap, and 12 with no held
+  position. No active Prediction order was pending during the sample. The
+  newest Prediction orders included 2 `FILLED` Auto-Hunt sync orders, 1 filled
+  position-guardrail order, 1 settled Auto-Hunt sync order, 25 rejected orders,
+  and 8 missed-timeout orders. Rejection sub-reasons are not stored on
+  `paper_orders`; they cannot be reconstructed from this production schema.
+- The older Crypto game remains bound to scuttled bot 140 and stays excluded
+  from new-entry routing while its open position remains eligible for
+  reconciliation. Authenticated per-domain snapshot requests were not made:
+  the available signed Telegram session belonged to another account. No signed
+  identity was substituted. The bot bonus keeps its original expiry timestamp
+  through close and reallocation.
+- Solana live fallback no longer treats Helius program fee-payers as profitable
+  trader profiles. It now rotates through at most eight wallets observed in
+  recent successful Jupiter/Raydium swap transactions, reads one bounded page
+  of each wallet's last 24 hours of swap history, reconstructs FIFO completed
+  pairs and holding durations, excludes holds under ten seconds, requires at
+  least ten trades/24h, 30-second-to-four-hour active average hold, a profitable
+  completed-pair rate meeting the 55% floor, positive net pair PnL, and activity
+  within two minutes. The short history sample is explicitly not labelled as
+  30-day realized PnL. Per-wallet histories use a four-request concurrency cap;
+  each Helius RPC remains bounded at five seconds and Solana discovery has a
+  25-second network timeout. Added isolated regression coverage for the scoring
+  window and Helius page bound. Production paper integration suite passed 79
+  tests before API restart. Live post-restart profitability and fill results
+  remain to be verified.
+- Live Auto-Hunt candidate persistence no longer assigns a high live-activity
+  score as a better 30-day leaderboard rank. Existing profiles keep their rank;
+  new discovery-only candidates are appended after the ranked set and still
+  receive the immediate normal catch-up path. On the first worker cycle after
+  process start, a bounded DB-only rank repair compacts legacy duplicate ranks,
+  orders verified profitable historical/live profiles first, then active
+  profiles, and assigns unique per-network ranks. This repairs earlier tied
+  rank-1 candidate rows that had crowded established profiles out of the
+  worker's top-50 selection. Isolated tests cover rank preservation, append
+  placement, and repair of tied legacy ranks.
+- The last live Solana funnel sample after the candidate fix fetched 90
+  successful Jupiter/Raydium program transactions; 54 rows passed raw-swap
+  normalization across 37 fee-payer wallets. Eight wallet histories were
+  inspected (153 decoded 24-hour swaps total). Five wallets had fewer than ten
+  usable daily swaps; three had completed pairs whose conservative net PnL was
+  not positive. None met the requested active, profitable scalper rules. The
+  same sample found two Base and no Ethereum/Polygon candidates; the two Base
+  wallets each had one recent decoded swap and therefore no completed pair.
+  Polymarket returned three candidates with positive 30-day PnL but only one
+  live trade each. The provider error map was empty; one closed-position
+  enrichment request timed out.
+- The latest DB funnel sample before rank repair still had zero Crypto fills
+  and 7 Polymarket fills in the active games. A stale historical Base profile
+  met the stored profitability gate but had no trade in its profile's last
+  24-hour count and its last trade was about 39 hours old. It was outside the
+  selected top 50 because of tied rank rows. The new rank repair will surface
+  it in the ranked scan, but it cannot produce a fill without a new qualifying
+  trader event. Polymarket had 44 stored profiles satisfying the 55% plus
+  positive-30-day-PnL gate, 26 of them in the top 50.
+- The combined production-isolated Copy Trading integration and wallet
+  transport suite passed 94 tests after these changes. API restart and
+  post-repair ranking/health checks remain to be verified. No real orders were
+  submitted by the audit. No bot bonus fields were changed; the original bonus
+  expiry remains in force through close and reallocation.
+- Post-repair production DB read confirmed unique ranking now surfaces the
+  single profitable Base profile in the top 50 and all 44 stored Polymarket
+  profiles that meet the 55% plus positive-30-day-PnL gate in its top 50. The
+  active player still had 0 Crypto fills and 10 Polymarket fills at that sample;
+  no orders were pending. All seven PM2 processes were online, datastore and
+  API health returned HTTP 200, canonical site and proxy health returned 200,
+  and the API log sample had no traceback, OperationalError, or HTTP 400/401/429.
+- Polymarket history enrichment had a four-second outer timeout that canceled
+  calls before the existing five-second public request timeout. The live
+  enrichment timeout is now 5.5 seconds, with its Polymarket discovery task
+  budget increased to 15 seconds for up to four candidates at concurrency two.
+  Each individual HTTP request remains capped at five seconds. The 95-test
+  combined production-isolated integration and wallet-transport suite passed.
+  The API restart and post-change Polymarket timeout rate remain to be verified.
+
+Production audit closeout — 2026-12-27 (supersedes earlier audit snapshots)
+- EVM recent-swap discovery now checks resolved block timestamps against the
+  configured 150-second scan window before requesting transaction details or
+  decoding swaps. Its funnel records `unique_swap_transactions_in_window` and
+  the exact `outside_scan_window` count. This removed unnecessary detail calls
+  for stale Base/Polygon log samples without changing trade qualification,
+  slippage, quote, or profitability rules.
+- The final read-only provider probe fetched 96 recent Solana program
+  transactions, 166 Base pool logs, 486 Ethereum pool logs, 291 Polygon pool
+  logs, and 25 Polymarket trades. Solana normalized 36 recent swaps across 22
+  wallets and inspected 8 bounded wallet histories (336 rows); 0 qualified.
+  Exact Solana skips: 2 below 10 usable swaps/24h, 1 below 10 qualifying
+  non-arbitrage trades/24h, 1 completed-pair win rate below 55%, and 4 with
+  nonpositive completed-pair PnL.
+- Base: 166 logs, 148 unique transactions, 4 sampled, 2 block timestamps
+  resolved, 0 inside the 150-second window, 0 transaction detail requests, 0
+  decoded, 0 candidates; 4 skipped as `outside_scan_window`. Ethereum: 486
+  logs, 262 unique, 4 sampled, 1 block timestamp resolved, 4 inside-window,
+  2 transaction details read and decoded, 2 candidates; the other 2 skipped
+  as `no_supported_stable_paired_swap`. Polygon: 291 logs, 186 unique, 4
+  sampled, 2 timestamps resolved, 0 inside-window, 0 detail requests, 0
+  decoded, 0 candidates; 4 skipped as `outside_scan_window`. The provider
+  error map was empty. No live-fallback timeout appeared in the post-restart
+  API log sample.
+- Polymarket v2 returned 25 trades with valid timestamps: 0 within 60 seconds
+  and 25 within five minutes. Four live candidates had positive 30-day PnL,
+  but each had only one observed trade and no completed live pair. Gamma
+  returned 100 active markets in the inspected page; all 100 ended within 60
+  minutes and 48 hours. This endpoint page is capped at 100, so these are page
+  counts, not global market totals.
+- At the final DB sample, stored trader profiles were SOLANA 488, BASE 187,
+  ETHEREUM 807, POLYGON 4, and POLYMARKET 180. Top-50 profiles meeting the
+  current 55% win-rate plus positive 30-day PnL gate: SOLANA 0, BASE 1,
+  ETHEREUM 0, POLYGON 1, POLYMARKET 50. The profitable Base profile had 0
+  trades in its 24-hour profile window; the qualifying Polygon profile's last
+  trade was about 18.7 hours old. Neither was active inside the 150-second
+  live scan window.
+- The active Crypto game had Auto-Hunt enabled, $28.75 cash, a $6.67 position
+  cap, 3 open positions, no pending orders, and 0 persisted FILL events in the
+  previous 24 hours. Its recorded decisions included 53 pattern-filtered, 42
+  below minimum size, 6 at the concurrent-position cap, and 189 with no held
+  position. The active Prediction game had Auto-Hunt enabled, $75.50 cash, a
+  $14.96 position cap, 2 open positions, no pending orders, and 32 persisted
+  Polymarket FILL events in the previous 24 hours. The 24-hour source-trade
+  counts were SOLANA 290, BASE 1, ETHEREUM 1, POLYGON 0, and POLYMARKET 1,205;
+  all five had 0 persisted source trades in the last 60 seconds at that DB
+  sample.
+- All seven expected PM2 processes were online. API and datastore health were
+  HTTP 200; the canonical Vercel root and `/api/health` proxy were HTTP 200.
+  The final 150-line API log scan contained 0 tracebacks, 0 OperationalError,
+  0 HTTP 400/401/429, 0 Auto-Hunt deferred events, and 0 live-fallback
+  deferred events. It contained one unrelated Synthetic-preferences timeout.
+  Durable network cursor ages were 6.9 seconds (Base), 5.9 (Ethereum), 22.3
+  (Polygon), 18.7 (Polymarket), and 15.5 (Solana), confirming recent worker
+  scan activity; this is not a direct read of the in-memory heartbeat API.
+- Production-isolated suites passed after the final code change: 18 discovery,
+  84 paper integration, and 12 wallet transport tests (114 total). The
+  integration suite includes the close/reallocation regression proving the
+  trading bonus retains its original expiry timestamp; bonus state was not
+  changed by this audit.
+- The active-player copytrading snapshots were not queried because the
+  endpoint requires that player's signed Telegram identity, which was not
+  available for this audit. No identity was substituted and no real order or
+  ledger-mutating hunt was submitted. Production API listens on port 8820;
+  port 2328 had no listener on this host. The healthy canonical web/API route
+  is currently reaching the 8820 process.
+
+Final follow-up after Base workload cap and Solana live threshold — 2026-12-27
+- Base now samples at most 2 recent transactions per live fallback cycle;
+  Ethereum and Polygon remain capped at 4. Solana live-only profiles require
+  at least 50% completed-pair wins plus positive fee/slippage-adjusted net
+  pair PnL, 10 qualifying trades in 24 hours, 30-second-to-four-hour average
+  holds, and recent activity. Stored profile entry qualification and the
+  other networks retain the 55% win-rate floor.
+- Production discovery, integration, and wallet-transport suites passed 18,
+  86, and 12 tests respectively (116 total). These include the Base sample
+  cap, stale EVM scan-window filtering, 50% Solana live-only qualification,
+  and the bonus-expiry retention regression.
+- The post-restart read-only provider probe fetched 48 Solana program
+  transactions, 167 Base pool logs, 388 Ethereum pool logs, 324 Polygon pool
+  logs, and 25 Polymarket trades. Solana: 48 successful transactions, 14
+  valid swaps, 12 fee-payer wallets, 8 histories/296 rows; 0 qualified. Exact
+  skips: 2 nonpositive completed-pair PnL, 4 raw trades below 10/24h, 1
+  average hold below 30 seconds, 1 completed-pair win rate below 50%, and 1
+  qualifying non-arbitrage trade count below 10/24h. A preceding bounded
+  sample measured one otherwise eligible wallet at 23.73% pair wins with
+  positive net pair PnL; it remains below the live floor.
+- Base: 167 logs, 150 unique transactions, 2 sampled, 1 block timestamp
+  resolved, 0 inside the 150-second window, 0 detail reads/decodes/candidates;
+  2 `outside_scan_window`. Ethereum: 388 logs, 291 unique, 4 sampled, 1 block
+  timestamp resolved, 0 in-window/detail reads/decodes/candidates; 4
+  `outside_scan_window`. Polygon: 324 logs, 196 unique, 4 sampled, 2 block
+  timestamps resolved, 0 in-window/detail reads/decodes/candidates; 4
+  `outside_scan_window`. The provider error map was empty.
+- Polymarket again returned 25 valid-timestamp trades: 0 within 60 seconds and
+  25 within five minutes. The on-the-fly scan found 4 candidates with positive
+  30-day PnL but one observed trade each and no completed live pairs. Gamma's
+  inspected page returned 100 markets, all 100 due within 60 minutes and 48
+  hours; page limit remains 100.
+- The final DB sample had 0 Crypto FILL events and 33 Polymarket FILL events
+  over 24 hours. The active Crypto game had Auto-Hunt on, 3 open positions,
+  $28.75 cash, a $6.67 cap, and no pending orders. The active Prediction game
+  had Auto-Hunt on, 1 open position, $76.84 cash, a $14.40 cap, and no pending
+  orders. Profile counts were SOLANA 490, BASE 188, ETHEREUM 807, POLYGON 4,
+  and POLYMARKET 195. At the stored 55% plus positive-30-day-PnL gate, the
+  top-50 qualifying counts were 0, 1, 0, 1, and 50 respectively. The one
+  profitable stored Base profile had 0 trades in its last-24-hour profile
+  count; the one Polygon profile's last activity was about 18.7 hours old.
+- All seven expected PM2 processes were online after the final API restart.
+  API/datastore health and the canonical Vercel root and `/api/health` proxy
+  returned HTTP 200. The final API log sample contained 0 tracebacks, 0
+  OperationalError, 0 HTTP 400/401/429, 0 Auto-Hunt deferred, and 0 EVM live
+  fallback deferred events; its 8 timeout lines were all Synthetic preference
+  work. Final durable cursor ages were 6.8 seconds (Base), 3.4 (Ethereum),
+  20.7 (Polygon), 14.8 (Polymarket), and 13.0 (Solana).
+- No real order or ledger-mutating hunt was submitted. The active-player
+  authenticated copytrading snapshots remain unverified because a matching
+  signed Telegram identity was unavailable. The trading bonus's original
+  expiry timestamp remains unchanged through close and reallocation.
+- Continuation audit at 2026-12-27 07:53:26Z: all seven PM2 services remained
+  online, API/datastore health stayed HTTP 200, and the current 150-line API
+  log sample still had 0 tracebacks, 0 OperationalError, 0 HTTP 400/401/429,
+  0 Auto-Hunt deferred, and 0 EVM fallback deferred. Durable cursor ages were
+  4.8s Base, 25.8s Ethereum, 17.0s Polygon, 13.3s Polymarket, and 12.6s
+  Solana. The unauthenticated public GETs for both `/api/v1/copytrading`
+  domains returned HTTP 401 as expected from the admin gate; no signed active-
+  player identity was available, so authorized HTTP 200 snapshots are still
+  unverified.
+- Latest active-player DB sample: Crypto remained at 0 FILL events/24h with
+  3 open positions, $28.75 cash, and $6.67 cap; Prediction remained at 33
+  Polymarket FILL events/24h with 1 open position, $76.84 cash, and $14.40
+  cap. Both had no pending orders. Current stored profile counts were SOLANA
+  490, BASE 193, ETHEREUM 807, POLYGON 4, and POLYMARKET 198. The latest
+  Solana-only provider sample fetched 89 successful program transactions and
+  45 valid swaps across 30 wallets, sampled 8 histories/291 rows, and found 0
+  qualified candidates; skips were 3 nonpositive pair-PnL, 4 raw trades below
+  10/24h, 1 average hold above four hours, and 1 qualifying non-arbitrage
+  trade count below 10/24h.
+- A subsequent 150-line timeout scan showed the remaining timeout warnings
+  were Synthetic dashboard/activity/execution preference requests; no
+  Copy-Trading or Polymarket fallback timeout was present.
+
+Production audit continuation — 2026-12-27 08:27 UTC
+- After the owner's threshold approval, Solana live-fallback pair-win
+  qualification is 20%. Stored leaderboard qualification remains at 55%;
+  positive fee/slippage-adjusted completed-pair PnL, ten non-arbitrage trades
+  per day, 30-second-to-four-hour holds, and freshness checks remain required.
+- Crypto live discovery now requests the preceding 60 seconds (previously 150)
+  to limit Base RPC work. The 15-second per-domain hunt throttle and 20-second
+  worker polling cadence are unchanged. Production discovery, integration,
+  and wallet-transport suites passed 18, 87, and 12 tests (117 total).
+- Final read-only provider funnel: Solana 98 successful program transactions,
+  25 normalized swaps, 13 recent fee-payer wallets, 8 sampled histories/135
+  rows, 0 qualified. Exact skips: 5 raw histories below 10 trades/24h, 2
+  nonpositive completed-pair PnL, and 1 below 10 qualifying non-arbitrage
+  trades/24h. Base 136 logs/116 unique transactions/2 sampled/1 block time
+  resolved/0 in-window; 2 `outside_scan_window`. Ethereum 429/267/4/1/0;
+  4 `outside_scan_window`. Polygon 195/129/4/2/0; 4 `outside_scan_window`.
+  The full 60-second scan had no provider errors. A prior 150-second Base
+  probe hit its outer timeout at block-timestamp resolution; after reducing
+  the live window, both the Base-only and full-network probes completed.
+- Polymarket's v2 API returned 25 rows with valid timestamps when measured
+  against response time: 0 within 60 seconds and 25 within five minutes. The
+  on-the-fly sample had 4 wallets, 3 with positive 30-day PnL, one recent
+  trade each, and no completed profitable live pair. Gamma returned 100 rows
+  in its inspected page; all 100 were active markets ending within 60 minutes
+  and 48 hours. The page cap is 100.
+- Final database sample: running Crypto game had Auto-Hunt enabled, 3 open
+  positions, $28.75 cash, $6.67 position cap, and 0 FILL events/24h. Running
+  Prediction game had Auto-Hunt enabled, 1 open position, $58.98 cash, $11.42
+  position cap, and 38 Polymarket FILL events/24h. Stored profile counts were
+  SOLANA 493, BASE 196, ETHEREUM 807, POLYGON 4, and POLYMARKET 206. Stored
+  top-50 profiles with win rate >=55% and positive 30-day PnL numbered 0, 1,
+  0, 1, and 50 respectively. The Crypto fill gap therefore had no qualifying
+  source in the final 60-second scan; no fill was fabricated or forced.
+- At 08:27 UTC all seven expected PM2 services were online. `/health` and
+  `/health/datastores` returned HTTP 200; SQL/Postgres, Synthetic, Memecoin,
+  and admin-stats readiness checks were all true. The last 150 API log lines
+  had 0 tracebacks, 0 `OperationalError`, 0 HTTP 400/401/429, 6 timeout
+  warnings (all Synthetic preference reads), and 1 generic live-fallback
+  deferred match. A later filtered log pass found no matching deferred line.
+- The canonical site and `/api/health` both returned HTTP 200. Unauthenticated
+  `/api/v1/copytrading` requests for both domains returned HTTP 401 as
+  expected. A signed Telegram Mini App session was visible, but Codex browser
+  access was unavailable, so authenticated API JSON responses and the in-app
+  Auto-Hunt heartbeat snapshot remain unverified. No hunt that could mutate
+  orders or ledger entries was submitted.
+
+Production audit continuation — 2026-12-27 09:17 UTC
+- Fixed the trader snapshot's global `LIMIT 300` truncation. The admin snapshot
+  now selects the top 50 profiles per chain before returning data, so Base and
+  Ethereum rows cannot crowd out Solana, Polygon, or Polymarket. The signed
+  Polymarket dashboard was observed showing 50 traders after the API restart.
+- Fixed Auto-Hunt health reporting: every successful wallet scan now advances
+  its network scan timestamp even when it finds no new event, and the network
+  live window matches the existing 45-second worker heartbeat window rather
+  than expiring at 30 seconds. Regression coverage includes a successful empty
+  scan and the 45-second boundary.
+- Corrected stale test fixtures to match production contracts: the isolated
+  paper dispatch fixture now supplies the shared `bots` table, and Polymarket
+  HTTP fakes accept request headers. The focused production suite passed 151
+  tests across the eight paper store, discovery, execution, integration, and
+  transport modules. General `unittest discover -s tests` remains blocked by
+  duplicate root and `tests/` copies of `test_autouser_hardening.py`; pytest is
+  not installed on the server.
+- Latest read-only database snapshot: stored profiles SOLANA 496, BASE 201,
+  ETHEREUM 807, POLYGON 4, POLYMARKET 220. At 09:12 UTC, recent ingestion
+  cursors covered 4–5 of each top-50 roster in the preceding 45 seconds
+  (all 4 Polygon profiles); newest scan timestamps were 9–38 seconds old.
+  This confirms the Auto-Hunt scanner was advancing after restart.
+- The running Crypto game remained Auto-Hunt enabled with 3 open positions
+  and 0 persisted FILL events in 24 hours. The running Prediction game was
+  Auto-Hunt enabled with 1 open position and 80 persisted `paper_events` FILL
+  events in 24 hours. This corrects the earlier source-joined audit count of
+  38, which excluded fills without a linked source row. No trade was forced.
+- The last bounded 60-second live discovery funnel remains: SOLANA 98 raw
+  program transactions, 25 normalized swaps, 13 fee-payer wallets, 8 sampled
+  histories / 135 rows, 0 qualified; skips 5 histories below 10 trades/day,
+  2 nonpositive completed-pair PnL, 1 below 10 qualifying non-arbitrage
+  trades/day. BASE 136 logs / 116 unique transactions / 2 sampled / 1 block
+  timestamp resolved / 0 in-window (2 `outside_scan_window`). ETHEREUM
+  429 / 267 / 4 / 1 / 0 (4 `outside_scan_window`). POLYGON 195 / 129 / 4 / 2
+  / 0 (4 `outside_scan_window`). These Crypto zero-fill results came from no
+  qualified recent source trades in the scan window, not a quote failure.
+- Polymarket's last scan returned 25 valid v2 trade rows (0 within 60 seconds,
+  25 within five minutes), four candidate wallets, three with positive 30-day
+  PnL, and no complete profitable live pair. The inspected Gamma page had 100
+  active markets, all within both the 60-minute and 48-hour windows. A fresh
+  lightweight provider probe returned HTTP 200 with 25 rows from both the
+  Polymarket v2 trades and Gamma endpoints.
+- After the final restart, all seven PM2 services were online. Server `/health`
+  and `/health/datastores` returned HTTP 200; SQL/Postgres, Synthetic,
+  Memecoin, and admin-stats readiness were all true. The final 150-line log
+  review had no traceback, `OperationalError`, or HTTP 400/401/429. Four
+  transient live-fallback `ConnectionError` warnings were observed (Solana,
+  Base `eth_get_logs`, and Ethereum/Polygon `block_tip`); a subsequent bounded
+  RPC probe succeeded on all four chains. The canonical site and `/api/health`
+  both returned HTTP 200.
+- Authenticated raw JSON for both domain GETs was not captured: the local
+  Codex browser connector remained unavailable. The signed Telegram Mini App
+  did return the Polymarket snapshot and displayed 50 traders. Unauthenticated
+  GETs remain HTTP 401 by design. No mutating `hunt-now` cycle was run.
+
+Production audit continuation — 2026-12-27 09:26 UTC
+- Rechecked the live process manager: all seven PM2 processes were online,
+  including the bot, web API, Auto-Hunt host, deposit worker, synthetic engine,
+  and API tunnel. API `/health` and `/health/datastores` both returned HTTP
+  200; Postgres, Synthetic, Memecoin, and admin-stats readiness all returned
+  true. The canonical Vercel page and its `/api/health` proxy both returned
+  HTTP 200.
+- A status-anchored read of the latest 150 API log lines found 0 tracebacks,
+  0 `OperationalError`, 0 HTTP 400, 0 HTTP 401, 0 HTTP 429, and 0 deferred
+  Auto-Hunt matches. The literal `429` substrings seen in a broader count
+  were response-byte sizes such as `200 4291`, not HTTP status codes.
+- Rechecked local/server SHA-256 equality for `paper_admin_service.py`,
+  `auto_hunt_worker.py`, the four focused regression files, and this inventory;
+  all seven deployed copies matched.
+- The latest direct event-count snapshot remains 0 Crypto FILL events and 80
+  Polymarket FILL events in 24 hours. Current active-game cash was $28.751812
+  for Crypto and $37.761248 for Prediction. These values supersede the older
+  08:27 cash snapshot recorded above.
+- Authenticated raw JSON for both copy-trading domain GETs is still not
+  verified. The user confirmed a signed session is open, but the Codex browser
+  connector reports local browser access unavailable; no session data was
+  copied or exposed. Unauthenticated API checks return 401 by design, and no
+  mutating `hunt-now` cycle was run.
+
+2026-12-27 production audit and runtime repairs
+- The EVM live scanner compared blocks against the time captured before the
+  network calls. A production trace found Base, Ethereum and Polygon block
+  timestamps 948–12,948 ms after that time, so all sampled swaps were rejected.
+  Discovery now advances its observation time as requests complete. The
+  handoff uses the updated time and accepts ranked open BUYs for the existing
+  allocator checks. A regression covers blocks produced during the scan.
+- EVM decoding could exceed the network deadline and discard every result.
+  Log requests now use a concurrency limit of two and decoding retains finished
+  results before the 20-second deadline. A regression covers a slow decode.
+  New EVM candidates can obtain complete, bounded stable-pair transfer history
+  for the active token. Incomplete history is rejected. History reads have a
+  12-second total budget and at most two concurrent reads. The existing win
+  rate, net profitability, freshness, quote, fee and allocation checks still
+  determine whether a BUY is eligible.
+- Polymarket discovery no longer discards a whole page when one wallet is
+  already ranked. The live funnel records valid rows, known wallets, history
+  requests and rejection counts. A regression covers mixed ranked and new
+  wallets on the same page.
+- The scheduler now ticks every 15 seconds. Slow wallet scans run in bounded
+  background tasks, with two concurrent scans and at most one batch per chain.
+  It logs cycle start, completion, duration and pending scan count. Four live
+  heartbeat starts were 15,003, 15,000 and 15,002 ms apart, with no cycle error.
+  Scans can take longer than a heartbeat. A regression covers nonblocking
+  scheduling and duplicate prevention.
+- Read-only scan after the clock and decode fixes: SOLANA 91 program
+  transactions, 36 swaps, 21 fee payers, 8 histories/339 rows, 0 qualified
+  (3 nonpositive pair PnL, 3 below qualifying 24h activity, 2 below raw 24h
+  activity). BASE 103 logs, 2 sampled in-window, 2 decode timeouts. ETHEREUM
+  129 logs, 4 sampled in-window, 2 decoded and 2 decode timeouts. POLYGON 82
+  logs, 4 sampled in-window, 4 decoded. POLYMARKET 25 valid rows, 24 candidate
+  wallets, 4 histories and 4 enriched profiles. Gamma returned HTTP 200 with
+  100 rows ending within 48h and 0 within 60m in that page.
+- A later read-only EVM history check found 1 Base, 1 Ethereum and 2 Polygon
+  candidates. Zero passed the live net-profit and 55% win-rate floor. One
+  Polygon candidate had a complete pair. No trade was forced. The active
+  Crypto game had 3 open positions and 0 fills in 24h. Prediction had 0 open
+  positions and 90 fills in 24h at the latest database sample. Profile totals
+  were SOLANA 506, BASE 26, ETHEREUM 820, POLYGON 9, POLYMARKET 255.
+- The isolated production regression suite passed 92 integration tests and
+  20 discovery tests. All seven PM2 processes were online after the API
+  restart. Server health and datastore health returned HTTP 200 with all
+  stores ready. The canonical page and `/api/health` returned HTTP 200.
+  The latest 150 API log lines had 0 tracebacks, 0 OperationalError, 0
+  deferred hunt passes, and one HTTP 429 at 11:04 UTC. The provider was not
+  identifiable from that line. One live history read was deferred with
+  ValueError. Authenticated raw domain GET responses remain unverified.
+- A subsequent read-only call to the deployed snapshot service built both
+  active game payloads. Crypto contained 139 ranked profiles (Solana 50, Base
+  27, Ethereum 50, Polygon 12), 3 open positions and 3 fills in the latest
+  200 events. Polymarket contained 50 ranked profiles, 0 open positions and
+  116 fills in the latest 200 events. This check did not call the HTTP route
+  or refresh valuations, which can write position state.
+- EVM live-history enrichment stops at the 30-day boundary on each descending
+  transfer stream. Older activity no longer exhausts the page limit after the
+  requested window has been read. Histories that exceed the limit within the
+  window remain unqualified. A regression covers both transfer directions.
+- EVM live discovery retains the newest transaction and rotates the remaining
+  bounded sample across the observed window. This reduces repeated sampling of
+  unsupported swaps without increasing the RPC or decode budget. The same
+  profitability and execution gates remain in force.
+- A targeted Base history read hit the former 200-transfer limit before the
+  30-day boundary. Live enrichment now uses the existing 1,000-transfer page
+  size with the same two-page and 12-second limits. Incomplete histories remain
+  ineligible for execution.
+- Historical Solana discovery now derives USD prices from transaction-level
+  stablecoin deltas. It excludes unpriced native pairs and sub-10-second
+  realizations, and rejects incomplete histories. The background refresh samples
+  at most 24 wallets and four pages per wallet. Live discovery remains separate.
+- When Helius returns HTTP 429, Solana read-only RPC calls can use the existing
+  Alchemy key for a bounded 120-second interval. Full transaction pages are
+  capped at 100 on that endpoint. Enhanced-endpoint throttling switches program
+  discovery to bounded raw transaction reads, requiring swap logs and opposing
+  wallet balance changes. Qualification, allocation, and execution gates remain
+  unchanged. This changes no player controls or state transitions.
+- Crosshairs changes in this workspace separate Crypto trader metrics from
+  Polymarket specialty and resolution metrics. Crypto cards show resolved token
+  symbols, hold time, 15-minute activity status and realized performance. An
+  unpriced USD history is shown as unknown; matched SOL profit is labeled SOL.
+- Copy entry planning limits pending plus open positions to four per domain,
+  sizes conservatively against cash, rejects duplicate assets and applies a
+  ten-minute cooldown after a stop-loss fill. Polymarket admission checks odds,
+  win rate, realized PnL, liquidity and estimated costs. Prediction exits use
+  +25% take profit and -15% stop loss. The stream publishes durable snapshots
+  independently of background portfolio valuation.
+- Recent Solana profile scoring uses transaction-quoted SOL profit when USD
+  pricing is missing, with positive net profit and at least 55% winning matched
+  pairs required. It leaves 30-day USD P&L unknown. Polymarket candidate
+  enrichment rejects truncated closed-position histories rather than presenting
+  a partial sample as 30-day performance. Neither change alters entry controls.
+- Auto-Hunt owns one global discovery pass per 15 minutes. Solana program
+  discovery uses a bounded RPC batch, and EVM discovery limits each network to
+  one ten-block log window. Verified candidates are ranked across each domain
+  and cached for the 30-second, eight-wallet activity poll. History enrichment
+  is separately bounded. Network providers require separate requests. Older
+  profiles remain available for display, and inactive profiles are excluded
+  from polling. Live EVM buys still pass receipt, quote and allocation checks.
+- Polymarket public API reads share a process and host rate gate. Closed-position
+  scoring reads at most four pages for each of four newly active candidates and
+  rejects truncated samples. Existing feed cards and controls are unchanged.
+- Polymarket's global trade page is checked for time coverage. When a busy page
+  cannot cover the previous poll interval, the stream and durable replay cursor
+  remain responsible for trades outside the page. The eight-wallet poll still
+  reads and scans one shared page instead of issuing one HTTP history request
+  per wallet.
+- Production SSE audit found that an already-running copy strategy whose
+  capital had fallen below the $40 first-allocation minimum returned HTTP 500
+  before the stream opened. Existing strategy sessions now remain readable and
+  reconcile to current capital; the $40 minimum still applies when creating a
+  new session. The regression covers both Crypto and Polymarket sessions at
+  $108-to-$35 and rejects a new sub-$40 session. The backend fix was synced,
+  syntax-compiled, regression-tested on the production server, and activated by
+  restarting `tradepulse-web-api`; the canonical `/api/health` returned HTTP
+  200 afterward. Recent authenticated Polymarket SSE requests returned HTTP
+  200, followed by authenticated Crypto SSE requests returning HTTP 200. Both
+  snapshot routes also returned HTTP 200 with nonempty payloads. A read-only
+  five-minute aggregate had no new fills and seven open DEX positions across
+  active accounts; no trade was forced when no qualifying fill was present.
+- Polymarket open positions keep live CLOB marks and unrealized PnL unchanged.
+  The API now recursively removes outcome fields from every event, receipt, and
+  notification tied to an open position. The browser merge also clears an
+  explicit masked outcome, sanitizes retained event receipts and fill notices,
+  and scopes an open receipt to its domain, environment, and selected game.
+  Position rows show the market question, entry price, live mark price, live
+  unrealized PnL, and a minutes/seconds reveal countdown. Settlement rows keep
+  the resolved side visible.
+- Settlement attribution now reads exact-token holders and trades from
+  Polymarket Data API v2 using the condition ID, then requires the same public
+  wallet and a valid transaction hash in both responses before attaching the
+  receipt. The v1 `market` parameter is retired; v2 uses `condition`.
+- Fresh Crypto qualification still requires a $250 source swap, recent live
+  source activity, and a two-way $50,000 quote within the 2% round-trip bound.
+  The accepted `AUTO_HUNT_FRESH` reason is now permitted by order persistence,
+  allowing the quote-validated order to move through the existing routing and
+  fill persistence path. Existing position count, equity sizing, and duplicate
+  token checks continue to run before entry.
+- Copy Trading and Polymarket Copy Trading now initialize funded sessions with
+  `allocation_mode=equal`, no custom position cap, and Auto-Hunt enabled. Every
+  session load normalizes legacy custom caps and disabled Auto-Hunt state. The
+  worker no longer filters funded sessions by the retired Auto-Hunt switch.
+  Subscription allocation breakdowns are calculated within the selected
+  domain; entry sizing uses the equal target partition and remains bounded to
+  four concurrent open/pending positions per domain and 12% of equity per
+  position. The API rejects custom allocation mode requests.
+- Crosshairs removes allocation-mode buttons and the custom per-position input.
+  The allocation header now shows Total Equity, Allocation Cap, Deployed (In
+  Positions), Available USDC, Daily Pace, an Auto-Hunt Active badge, and an
+  expandable equal-allocation breakdown. Auto-Active Pace and Polymarket
+  Closing Soon controls remain available below the header. The Active Targets
+  panel displays each target's automatic equal share without a manual sizing
+  control.
+- The Live Execution Feed stays inside a bordered, independently scrollable
+  panel. Feed rows use a safe asset label instead of exposing a long numeric
+  asset identifier when no position or approved name is available. Execution
+  receipts identify when a custom-target action has no linked source trade or
+  source timing; available values continue to come from the event record.
+- Auto-Hunt now checks the global Polymarket public trade page on each worker
+  cadence and filters the feed to active short-horizon markets and 22¢–78¢
+  entries. For Crypto, it starts a bounded live swap discovery pass when a
+  chain's ranked top-20 profiles have no source activity in five minutes,
+  covering the most recent two minutes of Solana and EVM swap activity. New
+  profiles still pass the established qualification, liquidity, impact,
+  duplicate-token, position-count, equity-size, and execution quote gates.
+  EVM swap profiles from this firehose carry explicit fresh-live provenance,
+  so new wallets reach the fresh-swap gate without fabricated closed-pair
+  history. Funded Crypto Auto-Hunt scans and catch-up use the observed swap
+  notional and the player's bounded equal allocation without requiring an
+  unrelated source-wallet portfolio quote; unbound proportional subscriptions
+  retain that valuation requirement. Fresh Crypto source swaps
+  use a $75 minimum. The round-trip liquidity check quotes ten times the
+  player's order at up to 3% impact. Solana discovery filters failed
+  transactions and falls back from Helius to Alchemy for standard Solana
+  transaction, token-account, balance, block, and fee RPC reads after HTTP 429.
+  A successful,
+  balance-verified live Solana swap can enter the fresh-wallet path without
+  closed-pair history; the source size and quote gates still decide admission.
+  Full source exits close the copied position without a BUY minimum-notional
+  check; a partial SELL that rounds below one share is recorded as
+  `SKIPPED_DUST_SELL`.
