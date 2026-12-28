@@ -502,17 +502,26 @@
 .valueFlashUp,
 .valueFlashDown {
   border-radius: 3px;
-  transition: color 220ms ease, background-color 220ms ease;
+  transition: color 220ms ease, background-color 220ms ease, text-shadow 220ms ease;
 }
 
 .valueFlashUp {
   background-color: color-mix(in srgb, var(--tp-positive) 13%, transparent);
   color: var(--tp-positive);
+  text-shadow: 0 0 9px color-mix(in srgb, var(--tp-positive) 48%, transparent);
 }
 
 .valueFlashDown {
   background-color: color-mix(in srgb, var(--tp-negative) 13%, transparent);
   color: var(--tp-negative);
+  text-shadow: 0 0 9px color-mix(in srgb, var(--tp-negative) 48%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .valueFlashUp,
+  .valueFlashDown {
+    transition: none;
+  }
 }
 
 .paceHeader {

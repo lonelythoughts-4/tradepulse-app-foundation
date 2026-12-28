@@ -16,6 +16,7 @@ type Position = { id: string; assetId: string; shares: string; cost: string; rea
   tokenName?: string | null; sourceRoundTrip?: unknown;
   targetChain?: string | null; targetWallet?: string | null; markValue?: string | null; exitValue?: string | null;
   traderRank?: number | null;
+  copied_wallet?: string | null; token_symbol?: string | null; markPrice?: string | null;
   valuationStatus?: string; chain?: string; tokenAddress?: string; tokenSymbol?: string | null;
   questionTitle?: string; outcome?: string | null; shareCount?: string; avgEntryPrice?: string | null;
   liveMarkPrice?: string | null; unrealizedPnl?: string | null; realizableExitValue?: string | null; assetName?: string;
@@ -177,8 +178,8 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
   } };
 }
 
-function AnimatedValue({ value, format, reduceMotion, label }: { value: number | null;
-  format: (value: number) => string; reduceMotion: boolean; label: string }) {
+function AnimatedValue({ value, format, reduceMotion, label, flashOnChange }: { value: number | null;
+  format: (value: number) => string; reduceMotion: boolean; label: string; flashOnChange?: boolean }) {
   const spring = useSpring(value ?? 0, { stiffness: 420, damping: 28 });
   const [displayValue, setDisplayValue] = useState<number | null>(value);
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
@@ -199,11 +200,11 @@ function AnimatedValue({ value, format, reduceMotion, label }: { value: number |
   useEffect(() => {
     const previous = previousValue.current;
     previousValue.current = value;
-    if (value === null || previous === null || value === previous) return;
+    if (!flashOnChange || value === null || previous === null || value === previous) return;
     setFlash(value > previous ? "up" : "down");
     const timer = window.setTimeout(() => setFlash(null), 220);
     return () => window.clearTimeout(timer);
-  }, [value]);
+  }, [flashOnChange, value]);
   return <motion.span className={`${styles.animatedValue} ${flash === "up" ? styles.valueFlashUp : flash === "down" ? styles.valueFlashDown : ""}`}
     aria-label={label}>{displayValue === null ? "—" : format(displayValue)}</motion.span>;
 }
@@ -492,7 +493,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     ? isOpenPosition(position)
       ? position.questionTitle || "Polymarket market"
       : position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
-    : position.tokenSymbol ? `$${position.tokenSymbol.replace(/^\$/, "")}` : "Crypto asset";
+    : position.tokenSymbol || position.token_symbol
+      ? `$${String(position.tokenSymbol || position.token_symbol).replace(/^\$/, "")}` : "Crypto asset";
   const safeFeedAssetName = (value: unknown) => {
     const label = typeof value === "string" ? value.trim() : "";
     if (!label || label.length > 48 || /^\d{20,}$/.test(label) || /^0x[\da-f]{20,}$/i.test(label)) {
@@ -501,15 +503,16 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return label;
   };
   const positionCard = (position: Position) => {
-    const chain = position.targetChain || position.chain || "";
-    const wallet = position.targetWallet || "";
+    const chain = position.targetChain || position.chain || position.assetId.split(":", 1)[0] || "";
+    const wallet = position.targetWallet || position.copied_wallet || "";
     const explorers: Record<string, string> = { SOLANA: "https://solscan.io/account/", BASE: "https://basescan.org/address/",
       ETHEREUM: "https://etherscan.io/address/", POLYGON: "https://polygonscan.com/address/" };
     const validWallet = chain === "SOLANA" ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet) : /^0x[0-9a-fA-F]{40}$/.test(wallet);
     const explorer = validWallet && explorers[chain] ? explorers[chain] + encodeURIComponent(wallet) : null;
     const priceLabel = cryptoPrice;
     const entry = position.avgEntryPrice == null ? Number(position.cost) / Math.max(1, Number(position.shares)) : Number(position.avgEntryPrice);
-    const mark = position.liveMarkPrice == null ? (position.markValue == null ? null : Number(position.markValue) / Math.max(1, Number(position.shares))) : Number(position.liveMarkPrice);
+    const markValue = position.liveMarkPrice ?? position.markPrice;
+    const mark = markValue == null ? (position.markValue == null ? null : Number(position.markValue) / Math.max(1, Number(position.shares))) : Number(markValue);
     const pnl = position.unrealizedPnl == null ? (position.markValue == null ? null : Number(position.markValue) - Number(position.cost)) : Number(position.unrealizedPnl);
     const remaining = Number(position.closesAt || 0) - clockNow;
     const countdown = remaining > 0 ? (() => {
@@ -530,7 +533,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       {position.targetChain === "POLYMARKET" && isOpenPosition(position) && countdown && <time
         className={styles.countdownBadge} dateTime={new Date(Number(position.closesAt)).toISOString()}
         aria-label={`Market closes in ${countdown}`} aria-live="off">{countdown}</time>}
-      <span>{position.targetChain || position.chain} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
+      <span>{position.targetChain || position.chain || position.assetId.split(":", 1)[0]} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
       <span>{position.targetChain === "POLYMARKET" ? "Entry price" : "Entry"} {entry <= 0 ? "—" : position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : priceLabel(entry)} · {position.targetChain === "POLYMARKET" ? "Live mark price" : "Mark"} {mark == null || mark <= 0 ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : priceLabel(mark)}</span>
       <span>{position.targetChain === "POLYMARKET" ? `${units(position.shares).toLocaleString()} shares` : `Size ${fmt(position.cost)}`} · Exit {position.exitValue == null ? "—" : fmt(position.exitValue)}</span>
       <strong>{pnl == null ? "—" : position.targetChain === "POLYMARKET" ? `Live Unrealized PnL ${fmt(String(pnl))}` : fmt(String(pnl))}</strong>
@@ -565,14 +568,14 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       <div className={styles.allocationStats}>
         <div><span>Total Equity</span><strong><AnimatedValue key={`${selected.id}:equity`}
           value={units(selected.portfolio?.markValue ?? capitalBasis)}
-          format={money} reduceMotion={reduceMotion} label="Total equity" /></strong></div>
+          format={money} reduceMotion={reduceMotion} label="Total equity" flashOnChange /></strong></div>
         <div><span>Allocation Cap · 12%</span><strong><AnimatedValue key={`${selected.id}:allocation-cap`}
           value={units(String(allocationCap))} format={money} reduceMotion={reduceMotion}
           label="Maximum per-position allocation" /></strong></div>
         <div><span>Deployed (In Positions)</span><strong><AnimatedValue key={`${selected.id}:deployed`}
-          value={units(deployedCapital)} format={money} reduceMotion={reduceMotion} label="Capital in positions" /></strong></div>
+          value={units(deployedCapital)} format={money} reduceMotion={reduceMotion} label="Capital in positions" flashOnChange /></strong></div>
         <div><span>Available USDC</span><strong><AnimatedValue key={`${selected.id}:available`}
-          value={units(selected.cash)} format={money} reduceMotion={reduceMotion} label="Available USDC" /></strong></div>
+          value={units(selected.cash)} format={money} reduceMotion={reduceMotion} label="Available USDC" flashOnChange /></strong></div>
         <div><span>Daily Pace</span><strong><AnimatedValue key={`${selected.id}:fills`}
           value={paceCount} format={(value) => `${Math.round(value)} / ${paceTarget}`}
           reduceMotion={reduceMotion} label={`Fills in the last 24 hours: ${paceCount} of ${paceTarget}`} /></strong></div>

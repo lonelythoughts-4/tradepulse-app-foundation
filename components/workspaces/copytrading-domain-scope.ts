@@ -1,6 +1,6 @@
 export type CopyTradingDomain = "crypto" | "polymarket";
 
-type DomainPosition = { id: string; targetChain?: string | null };
+type DomainPosition = { id: string; targetChain?: string | null; chain?: string | null; assetId?: string | null };
 type DomainEvent = {
   positionId?: string | null;
   targetChain?: string | null;
@@ -24,6 +24,8 @@ const DOMAIN_CHAINS: Record<CopyTradingDomain, ReadonlySet<string>> = {
 };
 
 const chainName = (value: unknown) => String(value || "").trim().toUpperCase();
+const positionChain = (position: DomainPosition) => chainName(position.targetChain || position.chain
+  || String(position.assetId || "").split(":", 1)[0]);
 
 export function scopeCopySelectionToDomain<Selection extends CopySelectionLike>(
   selection: Selection,
@@ -31,12 +33,12 @@ export function scopeCopySelectionToDomain<Selection extends CopySelectionLike>(
 ): Selection {
   const chains = DOMAIN_CHAINS[domain];
   const allPositionChains = new Map<string, string>(selection.positions.map((position) =>
-    [position.id, chainName(position.targetChain)] as const));
-  const positions = selection.positions.filter((position) => chains.has(chainName(position.targetChain)));
+    [position.id, positionChain(position)] as const));
+  const positions = selection.positions.filter((position) => chains.has(positionChain(position)));
   const positionIds = new Set(positions.map((position) => position.id));
   const openPositionIds = new Set(
     (selection.openPositions || positions).filter((position) =>
-      chains.has(chainName(position.targetChain)) && positionIds.has(position.id))
+      chains.has(positionChain(position)) && positionIds.has(position.id))
       .map((position) => position.id),
   );
   const subscriptions = selection.subscriptions.filter((row) => chains.has(chainName(row.chain)));

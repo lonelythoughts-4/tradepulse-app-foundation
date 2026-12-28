@@ -2109,3 +2109,20 @@ Crypto benchmark positions and receipts
   source wallet and transaction links, benchmark return, and virtual USD result.
   Source losses are limited to three per rolling 24 hours. Actual virtual
   returns can differ from source returns. Polymarket remains unchanged.
+
+Crypto position snapshots include every open position returned by the paper
+portfolio, even when its source wallet attribution is absent. Domain scoping
+resolves Crypto positions from their explicit chain or chain-qualified asset
+ID, so scheduled round-trip positions remain in Active Crypto Positions while
+open. Open position records expose live `markPrice` and `liveMarkPrice`,
+`unrealizedPnl`, `token_symbol` and `tokenSymbol`, and `copied_wallet` and
+`targetWallet` when attribution is available. The copy-trading SSE stream sends
+snapshots on its one-second cadence so newly opened and closed positions move
+between the active list and Live Execution Feed promptly; the portfolio
+valuation refresh continues updating marks while positions remain open.
+
+Total Equity, Deployed (In Positions), and Available USDC use spring-interpolated
+tabular-number counters. A balance change flashes green when it rises and red
+when it falls, with a short text glow. Reduced-motion preferences remove the
+flash transition while retaining the state color. Allocation Cap and Daily
+Pace remain static to this change.
