@@ -2124,7 +2124,29 @@ Crypto benchmark positions and receipts
   Crypto cards, execution feed rows, and receipts show the token, chain,
   source wallet and transaction links, benchmark return, and virtual USD result.
   Source losses are limited to three per rolling 24 hours. Actual virtual
-  returns can differ from source returns. Polymarket remains unchanged.
+  returns can differ from source returns.
+
+Polymarket Auto-Hunt entry qualification
+  No Copy Trading or Prediction controls, page structure, or Mystery Reveal
+  rendering changed. Auto-Hunt BUYs are eligible only when the copied trader's
+  entry reference is 30¢–70¢ and the market closes in 5–60 minutes; 15–60
+  minute markets lead discovery priority. The copied trader must have positive
+  30-day realized PnL and at least a 65% win rate, plus the existing liquidity
+  and profitability checks. Immediately before every Auto-Hunt fill, the API
+  requires a fresh CLOB book, a valid two-sided midpoint at least 2¢ above the
+  trader's entry, and a remaining close window still within 5–60 minutes. The
+  normal execution slippage cap is measured from that confirmed live midpoint.
+
+  The qualification reads Polymarket loss settlements from the
+  funded Prediction environment over the rolling prior 24 hours. At two or
+  more losses, Auto-Hunt remains active and raises the wallet win-rate minimum
+  to 75% and the CLOB confirmation minimum to 6¢ above the trader's entry.
+  Delayed orders recheck the current profile, loss count, close window, and
+  CLOB midpoint immediately before filling. Rejected entries do not open a
+  position; existing sells and settlements keep their current routes. This
+  filter does not guarantee a daily profit or a maximum number of losses.
+  Open outcomes remain masked and resolve only at close; settlement keeps the
+  existing verified wallet attribution path.
 
 Crypto position snapshots include every open position returned by the paper
 portfolio, even when its source wallet attribution is absent. Domain scoping
