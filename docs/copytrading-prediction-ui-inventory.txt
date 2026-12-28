@@ -2137,10 +2137,10 @@ Polymarket Auto-Hunt entry qualification
   trader's entry, and a remaining close window still within 5–60 minutes. The
   normal execution slippage cap is measured from that confirmed live midpoint.
 
-  The qualification reads Polymarket loss settlements from the
-  funded Prediction environment over the rolling prior 24 hours. At two or
-  more losses, Auto-Hunt remains active and raises the wallet win-rate minimum
-  to 75% and the CLOB confirmation minimum to 6¢ above the trader's entry.
+  The qualification reads Polymarket loss settlements and realized losing
+  closes from the funded Prediction environment over the rolling prior 24
+  hours. At two or more losses, Auto-Hunt remains active and raises the
+  win-rate minimum to 75% and the CLOB confirmation minimum to 6¢ above entry.
   Delayed orders recheck the current profile, loss count, close window, and
   CLOB midpoint immediately before filling. Rejected entries do not open a
   position; existing sells and settlements keep their current routes. This
