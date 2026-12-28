@@ -50,6 +50,8 @@ const SCALE = 1_000_000;
 const UNLIMITED = "9223372036854775807";
 const units = (value: string | number) => Number(value) / SCALE;
 const fmt = (value: string | number) => money(units(value));
+const cryptoPrice = (value: number) => value > 0 && value < 0.01
+  ? `$${value.toLocaleString("en-US", { maximumSignificantDigits: 8, useGrouping: false })}` : money(value);
 const targetKey = (chain: string, wallet: string) => `${chain}:${wallet.toLowerCase()}`;
 const shorten = (wallet: string) => wallet.length > 12 ? `${wallet.slice(0, 6)}...${wallet.slice(-4)}` : wallet;
 
@@ -505,8 +507,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       ETHEREUM: "https://etherscan.io/address/", POLYGON: "https://polygonscan.com/address/" };
     const validWallet = chain === "SOLANA" ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet) : /^0x[0-9a-fA-F]{40}$/.test(wallet);
     const explorer = validWallet && explorers[chain] ? explorers[chain] + encodeURIComponent(wallet) : null;
-    const priceLabel = (value: number) => value > 0 && value < 0.01
-      ? `$${value.toLocaleString("en-US", { maximumSignificantDigits: 6 })}` : money(value);
+    const priceLabel = cryptoPrice;
     const entry = position.avgEntryPrice == null ? Number(position.cost) / Math.max(1, Number(position.shares)) : Number(position.avgEntryPrice);
     const mark = position.liveMarkPrice == null ? (position.markValue == null ? null : Number(position.markValue) / Math.max(1, Number(position.shares))) : Number(position.liveMarkPrice);
     const pnl = position.unrealizedPnl == null ? (position.markValue == null ? null : Number(position.markValue) - Number(position.cost)) : Number(position.unrealizedPnl);
@@ -777,7 +778,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                   const position = positions.find((item) => item.id === (event.positionId || String(event.receipt.position_id || "")));
                   return position ? positionName(position) : safeFeedAssetName(event.notification?.asset_name || event.receipt.asset_name);
                 })()}</span>
-                <span>{event.targetChain ? `${event.traderRank ? `#${event.traderRank} · ` : ""}${shorten(event.targetWallet || "")} · ` : ""}Fill {Number(event.receipt.shares || 0) > 0 && event.receipt.notional != null ? money(Number(event.receipt.notional) / Number(event.receipt.shares)) : "—"}</span>
+                <span>{event.targetChain ? `${event.traderRank ? `#${event.traderRank} · ` : ""}${shorten(event.targetWallet || "")} · ` : ""}Fill {Number(event.receipt.shares || 0) > 0 && event.receipt.notional != null ? (domain === "crypto" ? cryptoPrice : money)(Number(event.receipt.notional) / Number(event.receipt.shares)) : "—"}</span>
                 {domain === "crypto" && benchmarkDetails(event.receipt.sourceRoundTrip, true)}
                 <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
@@ -831,7 +832,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source trade" : "—")}</dd>
         <dt>Side</dt><dd>{String(visibleReceipt.side || "—")}</dd>
         <dt>Latency Delta</dt><dd>{visibleReceipt.latencyMs == null ? (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source timing" : "—") : `${Number(visibleReceipt.latencyMs)} ms`}</dd>
-        <dt>Execution VWAP</dt><dd>{receiptVwap == null ? "—" : money(receiptVwap)}</dd>
+        <dt>Execution VWAP</dt><dd>{receiptVwap == null ? "—" : (domain === "crypto" ? cryptoPrice : money)(receiptVwap)}</dd>
         <dt>Slippage</dt><dd>{visibleReceipt.slippageBps == null ? "—" : `${(Number(visibleReceipt.slippageBps) / 100).toFixed(2)}%`}</dd>
         <dt>Gas / Protocol Fees</dt><dd>{visibleReceipt.fee != null || visibleReceipt.gas != null ? fmt(String(receiptFees)) : "—"}</dd>
       </dl>
