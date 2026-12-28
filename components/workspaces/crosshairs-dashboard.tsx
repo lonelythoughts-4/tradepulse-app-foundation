@@ -136,7 +136,8 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
       questionTitle: position.questionTitle || old?.questionTitle,
       outcome: position.targetChain === "POLYMARKET" && isOpenPosition(position)
         ? null : position.outcome === null ? null : position.outcome || old?.outcome,
-      tokenAddress: position.tokenAddress || old?.tokenAddress, tokenSymbol: position.tokenSymbol || old?.tokenSymbol,
+      tokenAddress: position.tokenAddress || old?.tokenAddress, tokenName: position.tokenName || old?.tokenName,
+      tokenSymbol: position.tokenSymbol || old?.tokenSymbol,
       shareCount: position.shareCount ?? old?.shareCount, avgEntryPrice: position.avgEntryPrice ?? old?.avgEntryPrice,
       liveMarkPrice: position.liveMarkPrice ?? old?.liveMarkPrice, unrealizedPnl: position.unrealizedPnl ?? old?.unrealizedPnl,
       realizableExitValue: position.realizableExitValue ?? old?.realizableExitValue, assetName: position.assetName || old?.assetName,
@@ -493,8 +494,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     ? isOpenPosition(position)
       ? position.questionTitle || "Polymarket market"
       : position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
-    : position.tokenSymbol || position.token_symbol
-      ? `$${String(position.tokenSymbol || position.token_symbol).replace(/^\$/, "")}` : "Crypto asset";
+    : position.tokenName || ((position.tokenSymbol || position.token_symbol)
+      ? `$${String(position.tokenSymbol || position.token_symbol).replace(/^\$/, "")}` : "Crypto asset");
   const safeFeedAssetName = (value: unknown) => {
     const label = typeof value === "string" ? value.trim() : "";
     if (!label || label.length > 48 || /^\d{20,}$/.test(label) || /^0x[\da-f]{20,}$/i.test(label)) {
@@ -525,7 +526,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
         : `${minutes}m ${secondPart}s`;
     })() : "";
     return <article className={styles.positionRow} key={position.id}>
-      <strong>{domain === "crypto" && position.tokenName ? `${position.tokenName} · ${positionName(position)}` : positionName(position)}</strong>
+      <strong>{positionName(position)}</strong>
       {domain === "crypto" && benchmarkDetails(position.sourceRoundTrip)}
       {chain !== "POLYMARKET" && explorer && !position.sourceRoundTrip && <span>Copied from {position.traderRank != null ? `#${position.traderRank} · ` : ""}
         <a href={explorer} target="_blank" rel="noopener noreferrer" title={wallet}
