@@ -3,6 +3,8 @@ Feature and UI Inventory
 State reviewed: 2026-12-28
 
 Latest annotation updates: 2026-12-28
+- Pending sells for an already-closed position are rejected with
+  POSITION_ALREADY_CLOSED before another quote or fill is attempted.
 - Closing a funded Copy Trading or Prediction bot prevents pending buy quotes
   from filling after the bot enters closing. Sell and settlement paths remain
   available so the remaining allocation can be returned safely.
