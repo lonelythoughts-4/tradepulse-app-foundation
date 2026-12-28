@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useSpring } from "motion/react";
 import { AccessibleDialog } from "../accessible-dialog";
 import { paperEventLabel } from "../../lib/paper-event-label";
 import { type PaperRequest } from "./paper-admin-panel";
 import { money } from "./shared-ui";
 import { useResourcePoller } from "./use-resource-poller";
+import { scopeCopySelectionToDomain, type CopyTradingDomain } from "./copytrading-domain-scope";
 import styles from "./trading-research.module.css";
 
-type Domain = "crypto" | "polymarket";
+type Domain = CopyTradingDomain;
 type Trader = { chain: string; wallet: string; rank: number; profile: Record<string, unknown> };
 type Position = { id: string; assetId: string; shares: string; cost: string; realized: string; status: string;
   targetChain?: string | null; targetWallet?: string | null; markValue?: string | null; exitValue?: string | null;
@@ -263,7 +264,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return () => controller.abort();
   }, [domain, environment, setData]);
 
-  const selected = snapshot.data?.selected;
+  const selected = useMemo(
+    () => snapshot.data?.selected ? scopeCopySelectionToDomain(snapshot.data.selected, domain) : null,
+    [domain, snapshot.data?.selected],
+  );
   const receipt = receiptState && selected && receiptState.domain === domain
     && receiptState.environment === environment && receiptState.selectedId === selected.id ? receiptState.value : null;
   const setReceipt = (value: Record<string, unknown> | null) => {
@@ -471,16 +475,22 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     const pnl = position.unrealizedPnl == null ? (position.markValue == null ? null : Number(position.markValue) - Number(position.cost)) : Number(position.unrealizedPnl);
     const remaining = Number(position.closesAt || 0) - clockNow;
     const countdown = remaining > 0 ? (() => {
-      const seconds = Math.floor(remaining / 1000);
-      const minutes = Math.floor(seconds / 60);
-      return `Reveals at Close (${minutes}m ${seconds % 60}s)`;
+      const seconds = Math.ceil(remaining / 1000);
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secondPart = String(seconds % 60).padStart(2, "0");
+      return hours > 0
+        ? `${hours}h ${String(minutes).padStart(2, "0")}m ${secondPart}s`
+        : `${minutes}m ${secondPart}s`;
     })() : "";
     return <article className={styles.positionRow} key={position.id}>
       <strong>{positionName(position)}</strong>
+      {position.targetChain === "POLYMARKET" && isOpenPosition(position) && countdown && <time
+        className={styles.countdownBadge} dateTime={new Date(Number(position.closesAt)).toISOString()}
+        aria-label={`Market closes in ${countdown}`} aria-live="off">{countdown}</time>}
       <span>{position.targetChain || position.chain} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
       <span>{position.targetChain === "POLYMARKET" ? "Entry price" : "Entry"} {position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : money(entry)} · {position.targetChain === "POLYMARKET" ? "Live mark price" : "Mark"} {mark == null ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : money(mark)}</span>
       <span>{position.targetChain === "POLYMARKET" ? `${units(position.shares).toLocaleString()} shares` : `Size ${fmt(position.cost)}`} · Exit {position.exitValue == null ? "—" : fmt(position.exitValue)}</span>
-      {position.targetChain === "POLYMARKET" && isOpenPosition(position) && countdown && <span className={styles.countdownBadge}>{countdown}</span>}
       <strong>{pnl == null ? "—" : position.targetChain === "POLYMARKET" ? `Live Unrealized PnL ${fmt(String(pnl))}` : fmt(String(pnl))}</strong>
     </article>;
   };
@@ -636,7 +646,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             {actionErrors[`custom:${customChain}:${customWallet.trim().toLowerCase()}`] && <small className={styles.actionError} role="alert">{actionErrors[`custom:${customChain}:${customWallet.trim().toLowerCase()}`]}</small>}
           </form>
         </div>
-        <div className={styles.traderGrid}>
+        <div className={`${styles.traderGrid} ${domain === "crypto" ? styles.cryptoTraderGrid : ""}`}
+          role={domain === "crypto" ? "region" : undefined}
+          aria-label={domain === "crypto" ? "Scrollable Crypto trader list" : undefined}
+          tabIndex={domain === "crypto" ? 0 : undefined}>
           <AnimatePresence initial={false} mode="popLayout">
           {visibleProfiles.map((trader) => {
             const key = targetKey(trader.chain, trader.wallet);
@@ -702,8 +715,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
             {activeTargets.length === 0 && <p className={styles.emptyTargets}>Track a custom wallet to give it priority alongside Auto-Hunt.</p>}
           </div>
         </section>
-        <section className={styles.openPositions} aria-label="Active positions and predictions">
-          <header className={styles.zoneHeader}><div><h2>Active Positions &amp; Predictions</h2><p>Live marks, exit values, and unrealized PnL</p></div><span className={styles.countBadge}>{openPositions.length}</span></header>
+        <section className={styles.openPositions} aria-label={domain === "crypto" ? "Active Crypto positions" : "Active Polymarket positions"}>
+          <header className={styles.zoneHeader}><div><h2>{domain === "crypto" ? "Active Crypto Positions" : "Active Polymarket Positions"}</h2><p>Live marks, exit values, and unrealized PnL</p></div><span className={styles.countBadge}>{openPositions.length}</span></header>
           <div className={styles.positionList}><AnimatePresence initial={false} mode="popLayout">
             {openPositions.map((position) => <motion.div key={position.id} layout={!reduceMotion} {...itemMotion}>{positionCard(position)}</motion.div>)}
           </AnimatePresence>{openPositions.length === 0 && <p className={styles.emptyTargets}>No open positions.</p>}</div>

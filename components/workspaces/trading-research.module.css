@@ -627,9 +627,15 @@
 
 .countdownBadge {
   width: fit-content;
-  min-height: 24px;
-  padding: 3px 8px;
-  font-size: 11px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--tp-accent) 70%, var(--border));
+  border-radius: 8px;
+  background: var(--tp-accent-wash, rgba(113, 129, 255, .15));
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
 }
 
 .actionError {
@@ -781,6 +787,20 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 10px;
+}
+
+.cryptoTraderGrid {
+  max-height: min(68vh, 720px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding-block: 8px;
+  border-block: 1px solid var(--border, rgba(255, 255, 255, .12));
+}
+
+.cryptoTraderGrid:focus-visible {
+  outline: 2px solid var(--tp-accent, #f4bf54);
+  outline-offset: 2px;
 }
 
 .targetCard,
@@ -1286,6 +1306,10 @@
 @media (max-width: 620px) {
   .traderGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cryptoTraderGrid {
+    max-height: min(58vh, 520px);
   }
 
   .zoneHeader,
