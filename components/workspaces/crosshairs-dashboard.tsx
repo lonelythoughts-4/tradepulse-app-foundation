@@ -14,6 +14,7 @@ type Domain = CopyTradingDomain;
 type Trader = { chain: string; wallet: string; rank: number; profile: Record<string, unknown> };
 type Position = { id: string; assetId: string; shares: string; cost: string; realized: string; status: string;
   targetChain?: string | null; targetWallet?: string | null; markValue?: string | null; exitValue?: string | null;
+  traderRank?: number | null;
   valuationStatus?: string; chain?: string; tokenAddress?: string; tokenSymbol?: string | null;
   questionTitle?: string; outcome?: string | null; shareCount?: string; avgEntryPrice?: string | null;
   liveMarkPrice?: string | null; unrealizedPnl?: string | null; realizableExitValue?: string | null; assetName?: string;
@@ -461,7 +462,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     ? isOpenPosition(position)
       ? position.questionTitle || "Polymarket market"
       : position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
-    : position.assetName || `${position.tokenSymbol || shorten(position.tokenAddress || position.assetId.split(":").at(-1) || position.assetId)} · ${position.targetChain || ""}`;
+    : position.tokenSymbol ? `$${position.tokenSymbol.replace(/^\$/, "")}` : "Crypto asset";
   const safeFeedAssetName = (value: unknown) => {
     const label = typeof value === "string" ? value.trim() : "";
     if (!label || label.length > 48 || /^\d{20,}$/.test(label) || /^0x[\da-f]{20,}$/i.test(label)) {
@@ -470,6 +471,14 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return label;
   };
   const positionCard = (position: Position) => {
+    const chain = position.targetChain || position.chain || "";
+    const wallet = position.targetWallet || "";
+    const explorers: Record<string, string> = { SOLANA: "https://solscan.io/account/", BASE: "https://basescan.org/address/",
+      ETHEREUM: "https://etherscan.io/address/", POLYGON: "https://polygonscan.com/address/" };
+    const validWallet = chain === "SOLANA" ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet) : /^0x[0-9a-fA-F]{40}$/.test(wallet);
+    const explorer = validWallet && explorers[chain] ? explorers[chain] + encodeURIComponent(wallet) : null;
+    const priceLabel = (value: number) => value > 0 && value < 0.01
+      ? `$${value.toLocaleString("en-US", { maximumSignificantDigits: 6 })}` : money(value);
     const entry = position.avgEntryPrice == null ? Number(position.cost) / Math.max(1, Number(position.shares)) : Number(position.avgEntryPrice);
     const mark = position.liveMarkPrice == null ? (position.markValue == null ? null : Number(position.markValue) / Math.max(1, Number(position.shares))) : Number(position.liveMarkPrice);
     const pnl = position.unrealizedPnl == null ? (position.markValue == null ? null : Number(position.markValue) - Number(position.cost)) : Number(position.unrealizedPnl);
@@ -485,11 +494,13 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     })() : "";
     return <article className={styles.positionRow} key={position.id}>
       <strong>{positionName(position)}</strong>
+      {chain !== "POLYMARKET" && explorer && <span>Copied from {position.traderRank != null ? `#${position.traderRank} · ` : ""}
+        <a href={explorer} target="_blank" rel="noopener noreferrer" aria-label={`View copied trader ${wallet} on explorer`}>{shorten(wallet)}</a></span>}
       {position.targetChain === "POLYMARKET" && isOpenPosition(position) && countdown && <time
         className={styles.countdownBadge} dateTime={new Date(Number(position.closesAt)).toISOString()}
         aria-label={`Market closes in ${countdown}`} aria-live="off">{countdown}</time>}
       <span>{position.targetChain || position.chain} · {position.status === "ILLIQUID" ? "ILLIQUID" : position.status}</span>
-      <span>{position.targetChain === "POLYMARKET" ? "Entry price" : "Entry"} {position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : money(entry)} · {position.targetChain === "POLYMARKET" ? "Live mark price" : "Mark"} {mark == null ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : money(mark)}</span>
+      <span>{position.targetChain === "POLYMARKET" ? "Entry price" : "Entry"} {position.targetChain === "POLYMARKET" ? `${(entry * 100).toFixed(0)}¢` : priceLabel(entry)} · {position.targetChain === "POLYMARKET" ? "Live mark price" : "Mark"} {mark == null ? "—" : position.targetChain === "POLYMARKET" ? `${(mark * 100).toFixed(0)}¢` : priceLabel(mark)}</span>
       <span>{position.targetChain === "POLYMARKET" ? `${units(position.shares).toLocaleString()} shares` : `Size ${fmt(position.cost)}`} · Exit {position.exitValue == null ? "—" : fmt(position.exitValue)}</span>
       <strong>{pnl == null ? "—" : position.targetChain === "POLYMARKET" ? `Live Unrealized PnL ${fmt(String(pnl))}` : fmt(String(pnl))}</strong>
     </article>;
