@@ -446,11 +446,14 @@ SSE stream immediately; the stream also sends a fresh snapshot at least once
 per second. BUY moves the persisted position into Active Crypto Positions and
 SELL removes it after the position closes, while the fill stays in Live
 Execution Feed. The API resolves token_symbol when metadata is available and
-includes copied_wallet from the recorded target. A live mark and unrealized PnL
-are populated only when the DEX price or executable quote path returns a value;
-otherwise those fields remain null and the card shows a dash. No benchmark-
-specific mark interpolation source is currently recorded in the position
-snapshot.
+includes copied_wallet from the recorded target. A live mark uses the DEX price
+provider or an executable quote; if both are unavailable, the API reads the
+deepest matching public USD pair with at least $25,000 liquidity. Unrealized
+PnL is computed from that mark independently of executable exit valuation, so
+a missing sell quote does not erase a valid spot mark. Realizable exit value
+still requires an executable quote. If no valid price source returns a value,
+mark and PnL remain null and the card shows a dash. The paper position snapshot
+does not store a separate benchmark interpolation curve.
 
 Unlock state change:
 
