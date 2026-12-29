@@ -555,11 +555,21 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const fillEvents = selected.events.filter((event) => event.kind === "FILL").slice(0, 12);
   const resolutionEvents = domain === "polymarket"
     ? selected.events.filter((event) => event.kind === "SETTLEMENT").slice(0, 12) : [];
-  const receiptHash = typeof visibleReceipt?.sourceTransaction === "string" ? visibleReceipt.sourceTransaction : "";
-  const receiptChain = typeof visibleReceipt?.sourceChain === "string" ? visibleReceipt.sourceChain : "";
+  const receiptIsSettlement = visibleReceipt?.kind === "SETTLEMENT";
+  const receiptAttribution = visibleReceipt?.public_wallet_attribution
+    && typeof visibleReceipt.public_wallet_attribution === "object"
+    ? visibleReceipt.public_wallet_attribution as Record<string, unknown> : {};
+  const receiptReferenceWallet = String(visibleReceipt?.referenceWallet || receiptAttribution.wallet_address || "");
+  const receiptReferenceTx = String(visibleReceipt?.referenceTransaction || receiptAttribution.transaction_hash || "");
+  const receiptHash = receiptIsSettlement ? receiptReferenceTx
+    : typeof visibleReceipt?.sourceTransaction === "string" ? visibleReceipt.sourceTransaction : "";
+  const receiptChain = receiptIsSettlement ? "POLYMARKET"
+    : typeof visibleReceipt?.sourceChain === "string" ? visibleReceipt.sourceChain : "";
   const explorer: Record<string, string> = { SOLANA: "https://solscan.io/tx/", BASE: "https://basescan.org/tx/",
     ETHEREUM: "https://etherscan.io/tx/", POLYGON: "https://polygonscan.com/tx/", POLYMARKET: "https://polygonscan.com/tx/" };
   const receiptLink = receiptHash && explorer[receiptChain] ? `${explorer[receiptChain]}${encodeURIComponent(receiptHash)}` : "";
+  const receiptWalletLink = /^0x[0-9a-fA-F]{40}$/.test(receiptReferenceWallet)
+    ? `https://polygonscan.io/address/${encodeURIComponent(receiptReferenceWallet)}` : "";
   const receiptShares = Number(visibleReceipt?.shares || 0);
   const receiptNotional = Number(visibleReceipt?.notional || 0);
   const receiptVwap = receiptShares > 0 ? receiptNotional / receiptShares : null;
@@ -788,14 +798,29 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
             {resolutionEvents.map((event) => <motion.article key={event.id} className={styles.feedEntry} layout={!reduceMotion} {...itemMotion}>
-              <div><strong>Market resolved · {String(event.receipt.resolved_outcome || "Outcome")}</strong>
-                <span>{String(event.receipt.market_question || event.receipt.asset_id || "Polymarket market")}</span>
+              <div><strong>Market settled · {String(event.receipt.resolved_outcome || "Outcome")} · {fmt(event.cashDelta)}</strong>
+                <span>{(() => {
+                  const position = positions.find((item) => item.id === event.positionId);
+                  return safeFeedAssetName(event.receipt.market_question || position?.questionTitle || position?.assetName);
+                })()}</span>
+                <span>{Number(event.receipt.settledShares || 0) > 0
+                  ? `${units(Number(event.receipt.settledShares)).toLocaleString()} shares · Payout ${fmt(event.cashDelta)}`
+                  : `Payout ${fmt(event.cashDelta)}`}</span>
                 {(() => {
                   const attribution = event.receipt.public_wallet_attribution;
-                  if (!attribution || typeof attribution !== "object") return null;
-                  const wallet = String((attribution as Record<string, unknown>).wallet_address || "");
-                  const hash = String((attribution as Record<string, unknown>).transaction_hash || "");
-                  return wallet || hash ? <span>Public holder {wallet ? shorten(wallet) : "—"} · Tx {hash ? shorten(hash) : "—"}</span> : null;
+                  const detail = attribution && typeof attribution === "object"
+                    ? attribution as Record<string, unknown> : {};
+                  const wallet = String(event.receipt.referenceWallet || detail.wallet_address || "");
+                  const hash = String(event.receipt.referenceTransaction || detail.transaction_hash || "");
+                  const walletUrl = /^0x[0-9a-fA-F]{40}$/.test(wallet)
+                    ? `https://polygonscan.io/address/${encodeURIComponent(wallet)}` : "";
+                  const hashUrl = /^0x[0-9a-fA-F]{64}$/.test(hash)
+                    ? `https://polygonscan.io/tx/${encodeURIComponent(hash)}` : "";
+                  return wallet || hash ? <span>Reference trader {walletUrl
+                    ? <a href={walletUrl} target="_blank" rel="noreferrer">{shorten(wallet)}</a>
+                    : wallet ? shorten(wallet) : "—"} · Trade {hashUrl
+                      ? <a href={hashUrl} target="_blank" rel="noreferrer">{shorten(hash)}</a>
+                      : hash ? shorten(hash) : "—"}</span> : null;
                 })()}
                 <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
@@ -833,8 +858,23 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       }}>Copy asset ID</motion.button> <small role="status">{receiptCopyStatus}</small></p>}
       <dl className={styles.receiptDetails}>
         {domain === "crypto" && Boolean(visibleReceipt.sourceRoundTrip) && <><dt>Source benchmark</dt><dd>{benchmarkDetails(visibleReceipt.sourceRoundTrip, true)}</dd></>}
-        <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source trade" : "—")}</dd>
-        <dt>Side</dt><dd>{String(visibleReceipt.side || "—")}</dd>
+        <dt>{receiptIsSettlement ? "Reference trader Tx" : "Whale Tx Hash"}</dt>
+        <dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a>
+          : receiptHash || (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source trade" : "—")}</dd>
+        {receiptIsSettlement ? <>
+          <dt>Resolved outcome</dt><dd>{String(visibleReceipt.resolved_outcome || "—")}</dd>
+          <dt>Reference trader</dt><dd>{receiptWalletLink
+            ? <a href={receiptWalletLink} target="_blank" rel="noreferrer">{shorten(receiptReferenceWallet)}</a>
+            : receiptReferenceWallet ? shorten(receiptReferenceWallet) : "—"}</dd>
+          <dt>Shares settled</dt><dd>{Number(visibleReceipt.settledShares || 0) > 0
+            ? `${units(Number(visibleReceipt.settledShares)).toLocaleString()} shares` : "—"}</dd>
+          <dt>Cash payout</dt><dd>{visibleReceipt.payoutAmount == null ? "—" : fmt(String(visibleReceipt.payoutAmount))}</dd>
+          <dt>Net result</dt><dd>{visibleReceipt.realizedPnl == null ? "—" : fmt(String(visibleReceipt.realizedPnl))}</dd>
+          <dt>Payout per share</dt><dd>{visibleReceipt.payoutPerShare == null ? "—"
+            : `${(Number(visibleReceipt.payoutPerShare) / SCALE * 100).toFixed(0)}¢`}</dd>
+        </> : <>
+          <dt>Side</dt><dd>{String(visibleReceipt.side || "—")}</dd>
+        </>}
         <dt>Latency Delta</dt><dd>{visibleReceipt.latencyMs == null ? (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source timing" : "—") : `${Number(visibleReceipt.latencyMs)} ms`}</dd>
         <dt>Execution VWAP</dt><dd>{receiptVwap == null ? "—" : (domain === "crypto" ? cryptoPrice : money)(receiptVwap)}</dd>
         <dt>Slippage</dt><dd>{visibleReceipt.slippageBps == null ? "—" : `${(Number(visibleReceipt.slippageBps) / 100).toFixed(2)}%`}</dd>

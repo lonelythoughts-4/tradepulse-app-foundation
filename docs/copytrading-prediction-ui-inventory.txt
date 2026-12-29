@@ -2172,3 +2172,20 @@ tabular-number counters. A balance change flashes green when it rises and red
 when it falls, with a short text glow. Reduced-motion preferences remove the
 flash transition while retaining the state color. Allocation Cap and Daily
 Pace remain static to this change.
+
+Polymarket settlement feed and receipt update:
+- Market settlement entries show the resolved outcome, approved market name,
+  settled share count, and payout from the canonical settlement event. They
+  remain settlement records; the UI does not create or imply a separate SELL
+  fill for an outcome payout.
+- Settlement receipts expose the pre-settlement share count, payout per share,
+  credited cash amount, and signed realized result. Historical replay receipts
+  also link their reference trader and reference transaction when available.
+- The settlement snapshot derives shares from the ledger event's saved
+  `before_position`; it does not add another financial event or change wallet
+  cash. Open Polymarket positions continue to show shares, entry, live mark,
+  and unrealized P&L. The allocation balance counters retain their existing
+  spring interpolation and green/red update flash.
+- Regression: the production-host test suite using temporary SQLite stores
+  passed 4 tests, including settlement shares, payout, and cash-credit parity.
+  Deployment and live UI verification are pending.
