@@ -343,10 +343,6 @@ export function AccountWorkspace({
               {dailyCheckinPending ? "Revealing..." : dailyCheckin?.claimed ? "Claimed today" : "Reveal reward"}
             </button>
           </div>
-          <div className="daily-checkin-note" aria-label="Reward rules">
-            <span>Trading credit only</span>
-            <span>Expires at midnight UTC</span>
-          </div>
         </GradientPanel>
       )}
       <div className="account-hub-actions" role="group" aria-label={translateDesk(language, "nav.account")}>
