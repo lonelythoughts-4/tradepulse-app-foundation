@@ -15,6 +15,7 @@ type Trader = { chain: string; wallet: string; rank: number; profile: Record<str
 type Position = { id: string; assetId: string; shares: string; cost: string; realized: string; status: string;
   tokenName?: string | null; sourceRoundTrip?: unknown;
   targetChain?: string | null; targetWallet?: string | null; markValue?: string | null; exitValue?: string | null;
+  referenceTraderWallet?: string | null; referenceTransactionHash?: string | null;
   traderRank?: number | null;
   copied_wallet?: string | null; token_symbol?: string | null; markPrice?: string | null;
   valuationStatus?: string; chain?: string; tokenAddress?: string; tokenSymbol?: string | null;
@@ -555,8 +556,11 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const fillEvents = selected.events.filter((event) => event.kind === "FILL").slice(0, 12);
   const resolutionEvents = domain === "polymarket"
     ? selected.events.filter((event) => event.kind === "SETTLEMENT").slice(0, 12) : [];
-  const receiptHash = typeof visibleReceipt?.sourceTransaction === "string" ? visibleReceipt.sourceTransaction : "";
-  const receiptChain = typeof visibleReceipt?.sourceChain === "string" ? visibleReceipt.sourceChain : "";
+  const receiptHash = typeof visibleReceipt?.referenceTransactionHash === "string"
+    ? visibleReceipt.referenceTransactionHash
+    : typeof visibleReceipt?.sourceTransaction === "string" ? visibleReceipt.sourceTransaction : "";
+  const receiptChain = typeof visibleReceipt?.referenceTransactionHash === "string"
+    ? "POLYMARKET" : typeof visibleReceipt?.sourceChain === "string" ? visibleReceipt.sourceChain : "";
   const explorer: Record<string, string> = { SOLANA: "https://solscan.io/tx/", BASE: "https://basescan.org/tx/",
     ETHEREUM: "https://etherscan.io/tx/", POLYGON: "https://polygonscan.com/tx/", POLYMARKET: "https://polygonscan.com/tx/" };
   const receiptLink = receiptHash && explorer[receiptChain] ? `${explorer[receiptChain]}${encodeURIComponent(receiptHash)}` : "";
@@ -788,8 +792,11 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
             {resolutionEvents.map((event) => <motion.article key={event.id} className={styles.feedEntry} layout={!reduceMotion} {...itemMotion}>
-              <div><strong>Market resolved · {String(event.receipt.resolved_outcome || "Outcome")}</strong>
-                <span>{String(event.receipt.market_question || event.receipt.asset_id || "Polymarket market")}</span>
+              <div><strong>{typeof event.receipt.settlementStatus === "string"
+                  ? `${event.receipt.settlementStatus.replaceAll("_", " ")} · ${fmt(String(event.receipt.realizedPnl || "0"))}`
+                  : `Market resolved · ${String(event.receipt.resolved_outcome || "Outcome")}`}</strong>
+                <span>{typeof event.receipt.settlementStatus === "string" ? "Polymarket replay" : String(event.receipt.market_question || event.receipt.asset_id || "Polymarket market")}</span>
+                {typeof event.receipt.referenceTraderWallet === "string" && <span>Reference trader {shorten(event.receipt.referenceTraderWallet)}</span>}
                 {(() => {
                   const attribution = event.receipt.public_wallet_attribution;
                   if (!attribution || typeof attribution !== "object") return null;
@@ -833,7 +840,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       }}>Copy asset ID</motion.button> <small role="status">{receiptCopyStatus}</small></p>}
       <dl className={styles.receiptDetails}>
         {domain === "crypto" && Boolean(visibleReceipt.sourceRoundTrip) && <><dt>Source benchmark</dt><dd>{benchmarkDetails(visibleReceipt.sourceRoundTrip, true)}</dd></>}
-        <dt>Whale Tx Hash</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source trade" : "—")}</dd>
+        {typeof visibleReceipt.referenceTraderWallet === "string" && <><dt>Reference trader</dt><dd>{visibleReceipt.referenceTraderWallet}</dd></>}
+        {typeof visibleReceipt.settlementStatus === "string" && <><dt>Settlement</dt><dd>{visibleReceipt.settlementStatus.replaceAll("_", " ")}</dd><dt>Realized PnL</dt><dd>{fmt(String(visibleReceipt.realizedPnl || "0"))}</dd></>}
+        <dt>{typeof visibleReceipt.referenceTransactionHash === "string" ? "Reference Tx Hash" : "Whale Tx Hash"}</dt><dd>{receiptLink ? <a href={receiptLink} target="_blank" rel="noreferrer">{receiptHash}</a> : receiptHash || (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source trade" : "—")}</dd>
         <dt>Side</dt><dd>{String(visibleReceipt.side || "—")}</dd>
         <dt>Latency Delta</dt><dd>{visibleReceipt.latencyMs == null ? (visibleReceipt.copyKind === "CUSTOM TARGET" ? "No source timing" : "—") : `${Number(visibleReceipt.latencyMs)} ms`}</dd>
         <dt>Execution VWAP</dt><dd>{receiptVwap == null ? "—" : (domain === "crypto" ? cryptoPrice : money)(receiptVwap)}</dd>
