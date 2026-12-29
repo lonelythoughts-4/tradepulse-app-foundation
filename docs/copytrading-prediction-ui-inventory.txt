@@ -2091,10 +2091,6 @@ Production audit continuation — 2026-12-27 09:26 UTC
   asset identifier when no position or approved name is available. Execution
   receipts identify when a custom-target action has no linked source trade or
   source timing; available values continue to come from the event record.
-  Historical Polymarket replay settlements appear in that same feed as
-  `SETTLED WIN`, `SETTLED LOSS`, or `SETTLED VOID` with realized PnL. Their
-  receipt carries the reference trader wallet and public trade transaction
-  hash so the entry and close can be matched to the same replay.
 - Auto-Hunt now checks the global Polymarket public trade page on each worker
   cadence and filters the feed to active short-horizon markets and 22¢–78¢
   entries. For Crypto, it starts a bounded live swap discovery pass when a
