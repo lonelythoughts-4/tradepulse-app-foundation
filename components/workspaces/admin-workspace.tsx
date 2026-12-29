@@ -371,7 +371,6 @@ export type AdminOverview = {
     state: "fresh" | "stale" | "unavailable";
     updated_at: number | null;
   };
-  sweeps_enabled: boolean;
 };
 
 export function AdminWorkspace({
@@ -1878,22 +1877,6 @@ export function AdminWorkspace({
             </button>
           ))}
         </div></div>
-      </div>
-      <div className="admin-status-row">
-        <div>
-          <strong>{environment.toUpperCase()}</strong>
-          <span>{admin.sweeps_enabled ? "Sweeps enabled" : "Sweeps disabled"}</span>
-        </div>
-        <button
-          className="small-action"
-          disabled={isAdminActionPending("sweeps:toggle")}
-          aria-busy={isAdminActionPending("sweeps:toggle")}
-          onClick={() =>
-            void post("/v1/admin/sweeps/toggle", {}, "Sweep policy updated.", "sweeps:toggle")
-          }
-        >
-          {isAdminActionPending("sweeps:toggle") ? "Updating…" : "Toggle sweeps"}
-        </button>
       </div>
       <details className="admin-table admin-statistics" aria-labelledby="admin-statistics-title">
         <summary className="signer-control-reserve-summary">

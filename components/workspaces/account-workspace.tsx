@@ -252,17 +252,17 @@ export function AccountWorkspace({
     <DeskLocalized>
     <>
     <div className={`account-screen ${settingsOpen ? "account-settings-screen" : "account-overview-screen"}`}>
-      <div className="screen-title">
-        <div>
-          {settingsOpen && (
+      {settingsOpen && (
+        <div className="screen-title">
+          <div>
             <button type="button" className="back-action account-settings-back" onClick={() => setSettingsOpen(false)}>
               <StateIcon name="arrow-left" /> {translateDesk(language, "nav.account")}
             </button>
-          )}
-          <h2>{translateDesk(language, settingsOpen ? "account.settings" : "nav.account")}</h2>
+            <h2>{translateDesk(language, "account.settings")}</h2>
+          </div>
+          <div className="security-chip"><StateIcon name="lock" /> {hasLoadedData ? securityCodeSet ? "CODE SET" : "SET CODE" : "SECURITY"}</div>
         </div>
-        {settingsOpen && <div className="security-chip"><StateIcon name="lock" /> {hasLoadedData ? securityCodeSet ? "CODE SET" : "SET CODE" : "SECURITY"}</div>}
-      </div>
+      )}
       {!settingsOpen && (
         <>
       <GradientPanel className="profile-card">
