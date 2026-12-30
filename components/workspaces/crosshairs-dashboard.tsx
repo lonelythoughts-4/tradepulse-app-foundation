@@ -263,7 +263,6 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const [copyState, setCopyState] = useState<Record<string, string>>({});
   const [fillToasts, setFillToasts] = useState<FillToast[]>([]);
   const [clockNow, setClockNow] = useState(() => Date.now());
-  const feedOpenedAt = useRef(Date.now()).current;
   const seenFillEvents = useRef<{ scope: string; ids: Set<string> }>({ scope: "", ids: new Set() });
   const setData = snapshot.setData;
   useEffect(() => {
@@ -575,9 +574,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return { subscription, profile, key, amount, targetPositions, realized, activePositions, unrealizedKnown, unrealized };
   });
 
-  const visibleFeedEvents = selected.events.filter((event) => event.createdAt > feedOpenedAt)
+  const feedWindowStart = Date.now() - 24 * 60 * 60_000;
+  const visibleFeedEvents = selected.events.filter((event) => event.createdAt >= feedWindowStart)
     .sort((a, b) => b.createdAt - a.createdAt);
-  const visibleTargetEvents = selected.targetEvents.filter((event) => event.createdAt > feedOpenedAt)
+  const visibleTargetEvents = selected.targetEvents.filter((event) => event.createdAt >= feedWindowStart)
     .sort((a, b) => b.createdAt - a.createdAt);
   const fillEvents = visibleFeedEvents.filter((event) => event.kind === "FILL").slice(0, 12);
   const resolutionEvents = domain === "polymarket"
