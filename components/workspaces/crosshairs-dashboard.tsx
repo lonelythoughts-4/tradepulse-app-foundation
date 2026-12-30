@@ -574,14 +574,14 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return { subscription, profile, key, amount, targetPositions, realized, activePositions, unrealizedKnown, unrealized };
   });
 
-  const feedWindowStart = Date.now() - 24 * 60 * 60_000;
+  const feedWindowStart = (Number(selected.asOf) || Date.now()) - 24 * 60 * 60_000;
   const visibleFeedEvents = selected.events.filter((event) => event.createdAt >= feedWindowStart)
     .sort((a, b) => b.createdAt - a.createdAt);
   const visibleTargetEvents = selected.targetEvents.filter((event) => event.createdAt >= feedWindowStart)
     .sort((a, b) => b.createdAt - a.createdAt);
   const fillEvents = visibleFeedEvents.filter((event) => event.kind === "FILL").slice(0, 12);
   const resolutionEvents = domain === "polymarket"
-    ? visibleFeedEvents.filter((event) => event.kind === "SETTLEMENT").slice(0, 12) : [];
+    ? visibleFeedEvents.filter((event) => event.kind === "SETTLEMENT") : [];
   const receiptIsSettlement = visibleReceipt?.kind === "SETTLEMENT";
   const receiptAttribution = visibleReceipt?.public_wallet_attribution
     && typeof visibleReceipt.public_wallet_attribution === "object"

@@ -5,7 +5,9 @@ State reviewed: 2026-12-30
 Latest annotation updates: 2026-12-30
 - The Live Execution Feed restores the previous 24 hours of fills, settlements,
   and target events on entry and after reload. Older canonical activity, receipt,
-  and settlement records remain intact outside this recent feed view.
+  and settlement records remain intact outside this recent feed view. The feed
+  query preserves every settlement from that window independently of the
+  200-event general history slice, so a busy fill stream cannot displace it.
 - The radar recomputes total equity and exit value from fresh available cash
   plus same-scope confirmed position marks when a live snapshot refreshes cash
   without returning aggregate valuation totals. Existing marks remain visible
