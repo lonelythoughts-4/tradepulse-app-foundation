@@ -830,7 +830,9 @@ function WalletWorkspaceBody({
                 aria-busy={routeCreatePending}
                 onClick={() => void createRoute()}
               >
-                {routeCreatePending ? t("Preparing address…") : t("Create deposit address")}{" "}
+                {routeCreatePending
+                  ? t(isLiamFiDepositRoute ? "Creating invoice…" : "Preparing address…")
+                  : t(isLiamFiDepositRoute ? "Create invoice" : "Create deposit address")}{" "}
                 {!routeCreatePending && <ChevronRight />}
               </button>
             </>
