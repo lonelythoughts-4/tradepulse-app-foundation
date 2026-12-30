@@ -10,6 +10,9 @@ Latest annotation updates: 2026-12-30
   plus same-scope confirmed position marks when a live snapshot refreshes cash
   without returning aggregate valuation totals. Existing marks remain visible
   during the refresh.
+- Deployed (In Positions) uses current position marks, falling back to entry
+  cost only while a mark is unresolved. Total Equity is Available USDC plus
+  that deployed marked value.
 - Polymarket fill rows prefer the saved market question from their receipt;
   position and settlement rows also use the resolved question from market
   metadata. Raw CLOB token IDs are never shown as feed or position names.
