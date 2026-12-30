@@ -3,6 +3,10 @@ Feature and UI Inventory
 State reviewed: 2026-12-30
 
 Latest annotation updates: 2026-12-30
+- The Live Execution Feed has a Clear feed action. It hides the current fills,
+  settlements, target events, and active fill notices for the selected account
+  scope and shows events created afterward. Clearing the view does not remove
+  canonical activity, receipt, or settlement records.
 - Polymarket Live Execution Feed labels prefer the stored market question title
   for both open and closed positions. Numeric CLOB token IDs are rejected as
   customer-facing market names when the title is unavailable; the feed keeps

@@ -247,6 +247,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const [customWallet, setCustomWallet] = useState("");
   const [copyState, setCopyState] = useState<Record<string, string>>({});
   const [fillToasts, setFillToasts] = useState<FillToast[]>([]);
+  const [feedClearedThrough, setFeedClearedThrough] = useState<Record<string, number>>({});
   const [clockNow, setClockNow] = useState(() => Date.now());
   const seenFillEvents = useRef<{ scope: string; ids: Set<string> }>({ scope: "", ids: new Set() });
   const setData = snapshot.setData;
@@ -554,9 +555,21 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return { subscription, profile, key, amount, targetPositions, realized, activePositions, unrealizedKnown, unrealized };
   });
 
-  const fillEvents = selected.events.filter((event) => event.kind === "FILL").slice(0, 12);
+  const feedScope = `${environment || "current"}:${domain}:${selected.id}`;
+  const feedWatermark = feedClearedThrough[feedScope] ?? Number.NEGATIVE_INFINITY;
+  const visibleFeedEvents = selected.events.filter((event) => event.createdAt > feedWatermark)
+    .sort((a, b) => b.createdAt - a.createdAt);
+  const visibleTargetEvents = selected.targetEvents.filter((event) => event.createdAt > feedWatermark)
+    .sort((a, b) => b.createdAt - a.createdAt);
+  const fillEvents = visibleFeedEvents.filter((event) => event.kind === "FILL").slice(0, 12);
   const resolutionEvents = domain === "polymarket"
-    ? selected.events.filter((event) => event.kind === "SETTLEMENT").slice(0, 12) : [];
+    ? visibleFeedEvents.filter((event) => event.kind === "SETTLEMENT").slice(0, 12) : [];
+  const clearExecutionFeed = () => {
+    const newestTimestamp = Math.max(Date.now(), ...selected.events.map((event) => event.createdAt),
+      ...selected.targetEvents.map((event) => event.createdAt));
+    setFeedClearedThrough((current) => ({ ...current, [feedScope]: newestTimestamp }));
+    setFillToasts((current) => current.filter((notice) => notice.scope !== currentScope));
+  };
   const receiptIsSettlement = visibleReceipt?.kind === "SETTLEMENT";
   const receiptAttribution = visibleReceipt?.public_wallet_attribution
     && typeof visibleReceipt.public_wallet_attribution === "object"
@@ -780,7 +793,9 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           </AnimatePresence>{openPositions.length === 0 && <p className={styles.emptyTargets}>No open positions.</p>}</div>
         </section>
         <section>
-          <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header>
+          <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div>
+            <button type="button" className="small-action" disabled={!fillEvents.length && !resolutionEvents.length && !visibleTargetEvents.length}
+              onClick={clearExecutionFeed}>Clear feed</button></header>
           <div className={styles.telemetryList}><AnimatePresence initial={false} mode="popLayout">
             {fillEvents.map((event) => <motion.article key={event.id} className={styles.feedEntry}
               layout={!reduceMotion} {...itemMotion}
@@ -830,12 +845,12 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 <time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
-            {selected.targetEvents.slice(0, 12).map((event) => <motion.article key={event.id} layout={!reduceMotion} {...itemMotion}>
+            {visibleTargetEvents.slice(0, 12).map((event) => <motion.article key={event.id} layout={!reduceMotion} {...itemMotion}>
               <div><strong>{paperEventLabel(event.kind, "Target updated")} · {event.chain}</strong><span>{event.traderRank ? `#${event.traderRank} · ` : ""}{shorten(event.wallet)}</span><time>{new Date(event.createdAt).toLocaleTimeString()}</time></div>
               <motion.button type="button" className="small-action" whileHover={reduceMotion ? undefined : { scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: 0.97 }} transition={{ duration: 0.16 }} onClick={() => { setReceiptCopyStatus(""); setReceipt(event.receipt); }}>View receipt</motion.button>
             </motion.article>)}
           </AnimatePresence>
-            {fillEvents.length === 0 && resolutionEvents.length === 0 && selected.targetEvents.length === 0 && <p className={styles.emptyTargets}>Auto-Hunt fills and custom target activity will appear here.</p>}
+            {fillEvents.length === 0 && resolutionEvents.length === 0 && visibleTargetEvents.length === 0 && <p className={styles.emptyTargets}>Auto-Hunt fills and custom target activity will appear here.</p>}
           </div>
         </section>
       </aside>
