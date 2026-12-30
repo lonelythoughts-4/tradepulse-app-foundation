@@ -131,6 +131,14 @@ const watchableDepositStatuses = new Set([
   "confirming",
   "pending_dust",
 ]);
+const liamFiInvoiceExpired = (
+  route: Pick<LiveDashboard["deposits"][number], "provider" | "expires_at"> | null | undefined,
+  now: number,
+) => {
+  if (route?.provider !== "liamfi" || !route.expires_at) return false;
+  const expiresAt = Date.parse(route.expires_at);
+  return Number.isFinite(expiresAt) && expiresAt <= now;
+};
 const WALLET_ACTIVITY_PAGE_SIZE = 8;
 const retryableDepositWatchStatuses = new Set([408, 429, 500, 502, 503, 504]);
 
@@ -278,6 +286,7 @@ function WalletWorkspaceBody({
   const [intent, setIntent] = useState<
     LiveDashboard["deposits"][number] | null
   >(null);
+  const [depositExpiryNow, setDepositExpiryNow] = useState(() => Date.now());
   const [routeConflict, setRouteConflict] = useState<
     LiveDashboard["deposits"][number] | null
   >(null);
@@ -315,8 +324,16 @@ function WalletWorkspaceBody({
   const [activityPageIndex, setActivityPageIndex] = useState(0);
   const [selectedActivityEntry, setSelectedActivityEntry] =
     useState<LiveDashboard["ledger"][number] | null>(null);
-  const depositStatus = intent?.status.toLowerCase() || "";
-  const depositClosed = Boolean(intent && !watchableDepositStatuses.has(depositStatus));
+  const rawDepositStatus = intent?.status.toLowerCase() || "";
+  const depositInvoiceExpired = liamFiInvoiceExpired(intent, depositExpiryNow);
+  const depositStatus = depositInvoiceExpired && rawDepositStatus === "confirming"
+    ? "processing"
+    : depositInvoiceExpired && watchableDepositStatuses.has(rawDepositStatus)
+      ? "expired"
+      : rawDepositStatus;
+  const depositClosed = Boolean(
+    intent && (!watchableDepositStatuses.has(rawDepositStatus) || depositInvoiceExpired),
+  );
   const depositTerminalMessage = depositProcessingStatuses.has(depositStatus)
     ? t("Your transfer was detected and is being processed. Do not send more funds to this address. Your balance updates after processing is complete.")
     : depositStatus === "expired"
@@ -369,6 +386,20 @@ function WalletWorkspaceBody({
     const latestIntent = data.deposits.find((row) => row.id === intent.id);
     if (latestIntent) setIntent(latestIntent);
   }, [data.deposits, intent?.id]);
+  useEffect(() => {
+    const candidates = intent ? [...data.deposits, intent] : data.deposits;
+    const nextExpiry = candidates
+      .filter((route) => route.provider === "liamfi")
+      .map((route) => Date.parse(route.expires_at || ""))
+      .filter((expiresAt) => Number.isFinite(expiresAt) && expiresAt > depositExpiryNow)
+      .sort((left, right) => left - right)[0];
+    if (!nextExpiry) return;
+    const timer = window.setTimeout(
+      () => setDepositExpiryNow(Date.now()),
+      Math.max(0, nextExpiry - depositExpiryNow + 25),
+    );
+    return () => window.clearTimeout(timer);
+  }, [data.deposits, depositExpiryNow, intent?.expires_at, intent?.id]);
   const withdrawRoutes = depositRoutes.filter((route) => route.withdrawal_available !== false && route.available !== false);
   const withdrawAssets = Array.from(new Set(withdrawRoutes.map((route) => route.asset)));
   const withdrawNetworks = Array.from(new Map(withdrawRoutes.filter((route) => route.asset === withdrawAsset).map((route) => [route.chain, route.network])).entries());
@@ -468,7 +499,9 @@ function WalletWorkspaceBody({
       ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(invoiceExpiryTimestamp)
       : "";
   const activeDeposits = data.deposits.filter(
-    (route) => route.status.toLowerCase() !== "credited_and_closed",
+    (route) =>
+      route.status.toLowerCase() !== "credited_and_closed" &&
+      !(route.provider === "liamfi" && liamFiInvoiceExpired(route, depositExpiryNow)),
   );
   const depositNetworkName = (network: string) => {
     const name =
