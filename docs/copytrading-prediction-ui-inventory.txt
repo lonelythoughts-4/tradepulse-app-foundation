@@ -3,10 +3,19 @@ Feature and UI Inventory
 State reviewed: 2026-12-30
 
 Latest annotation updates: 2026-12-30
-- The Live Execution Feed has a Clear feed action. It hides the current fills,
-  settlements, target events, and active fill notices for the selected account
-  scope and shows events created afterward. Clearing the view does not remove
-  canonical activity, receipt, or settlement records.
+- The Live Execution Feed starts with a fresh view on entry and shows fills,
+  settlements, and target events recorded after that view opened. Earlier
+  canonical activity, receipt, and settlement records remain intact.
+- The radar recomputes total equity and exit value from fresh available cash
+  plus same-scope confirmed position marks when a live snapshot refreshes cash
+  without returning aggregate valuation totals. Existing marks remain visible
+  during the refresh.
+- Polymarket fill rows prefer the saved market question from their receipt;
+  position and settlement rows also use the resolved question from market
+  metadata. Raw CLOB token IDs are never shown as feed or position names.
+- Market metadata lookup can resolve a closed token directly through the public
+  market catalogue, without needing an active order book. New fill receipts save
+  the resolved question title for later feed display.
 - Polymarket Live Execution Feed labels prefer the stored market question title
   for both open and closed positions. Numeric CLOB token IDs are rejected as
   customer-facing market names when the title is unavailable; the feed keeps

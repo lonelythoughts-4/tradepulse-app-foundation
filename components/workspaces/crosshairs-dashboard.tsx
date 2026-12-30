@@ -159,10 +159,23 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
     const notification = masked.notification && { ...masked.notification, asset_name: question };
     return { ...masked, receipt, notification };
   });
+  const openPositions = mergedPositions.filter((position) =>
+    ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0);
+  const cash = Number(incoming.selected.cash);
+  const marksResolved = Number.isFinite(cash) && openPositions.every((position) =>
+    position.markValue != null && Number.isFinite(Number(position.markValue)));
+  const exitsResolved = Number.isFinite(cash) && openPositions.every((position) =>
+    position.exitValue != null && Number.isFinite(Number(position.exitValue)));
+  const derivedPortfolio = {
+    markValue: marksResolved
+      ? String(cash + openPositions.reduce((total, position) => total + Number(position.markValue), 0)) : null,
+    exitValue: exitsResolved
+      ? String(cash + openPositions.reduce((total, position) => total + Number(position.exitValue), 0)) : null,
+  };
   return { ...incoming, selected: { ...incoming.selected,
     events: mergedEvents.sort((a, b) => b.createdAt - a.createdAt),
     positions: mergedPositions,
-    openPositions: mergedPositions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status) && Number(position.shares) > 0),
+    openPositions,
     targetEvents: [...new Map([...previous.selected.targetEvents, ...incoming.selected.targetEvents]
       .map((event) => [event.id, event])).values()].sort((a, b) => b.createdAt - a.createdAt),
     marketPreferences: incoming.selected.marketPreferences ?? previous.selected.marketPreferences,
@@ -175,8 +188,10 @@ function merge(previous: Snapshot | undefined, incoming: Snapshot): Snapshot {
       ? incoming.selected.last_raw_event_at : previous.selected.last_raw_event_at,
     last_skip_reason: incoming.selected.last_skip_reason ?? previous.selected.last_skip_reason,
     portfolio: {
-      markValue: incoming.selected.portfolio?.markValue ?? previous.selected.portfolio?.markValue ?? null,
-      exitValue: incoming.selected.portfolio?.exitValue ?? previous.selected.portfolio?.exitValue ?? null,
+      markValue: incoming.selected.portfolio?.markValue ?? derivedPortfolio.markValue
+        ?? previous.selected.portfolio?.markValue ?? null,
+      exitValue: incoming.selected.portfolio?.exitValue ?? derivedPortfolio.exitValue
+        ?? previous.selected.portfolio?.exitValue ?? null,
     },
   } };
 }
@@ -247,8 +262,8 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const [customWallet, setCustomWallet] = useState("");
   const [copyState, setCopyState] = useState<Record<string, string>>({});
   const [fillToasts, setFillToasts] = useState<FillToast[]>([]);
-  const [feedClearedThrough, setFeedClearedThrough] = useState<Record<string, number>>({});
   const [clockNow, setClockNow] = useState(() => Date.now());
+  const feedOpenedAt = useRef(Date.now()).current;
   const seenFillEvents = useRef<{ scope: string; ids: Set<string> }>({ scope: "", ids: new Set() });
   const setData = snapshot.setData;
   useEffect(() => {
@@ -493,12 +508,6 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
       void snapshot.refresh().catch(() => {});
     }
   };
-  const positionName = (position: Position) => position.targetChain === "POLYMARKET"
-    ? isOpenPosition(position)
-      ? position.questionTitle || "Polymarket market"
-      : position.questionTitle || position.assetName || `${position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
-    : position.tokenName || ((position.tokenSymbol || position.token_symbol)
-      ? `$${String(position.tokenSymbol || position.token_symbol).replace(/^\$/, "")}` : "Crypto asset");
   const safeFeedAssetName = (value: unknown) => {
     const label = typeof value === "string" ? value.trim() : "";
     if (!label || label.length > 180 || /^\d{20,}$/.test(label) || /^0x[\da-f]{20,}$/i.test(label)) {
@@ -506,6 +515,12 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     }
     return label;
   };
+  const positionName = (position: Position) => position.targetChain === "POLYMARKET"
+    ? safeFeedAssetName(isOpenPosition(position)
+      ? position.questionTitle
+      : position.questionTitle || position.assetName || `${position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`)
+    : position.tokenName || ((position.tokenSymbol || position.token_symbol)
+      ? `$${String(position.tokenSymbol || position.token_symbol).replace(/^\$/, "")}` : "Crypto asset");
   const positionCard = (position: Position) => {
     const chain = position.targetChain || position.chain || position.assetId.split(":", 1)[0] || "";
     const wallet = position.targetWallet || position.copied_wallet || "";
@@ -555,21 +570,13 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return { subscription, profile, key, amount, targetPositions, realized, activePositions, unrealizedKnown, unrealized };
   });
 
-  const feedScope = `${environment || "current"}:${domain}:${selected.id}`;
-  const feedWatermark = feedClearedThrough[feedScope] ?? Number.NEGATIVE_INFINITY;
-  const visibleFeedEvents = selected.events.filter((event) => event.createdAt > feedWatermark)
+  const visibleFeedEvents = selected.events.filter((event) => event.createdAt > feedOpenedAt)
     .sort((a, b) => b.createdAt - a.createdAt);
-  const visibleTargetEvents = selected.targetEvents.filter((event) => event.createdAt > feedWatermark)
+  const visibleTargetEvents = selected.targetEvents.filter((event) => event.createdAt > feedOpenedAt)
     .sort((a, b) => b.createdAt - a.createdAt);
   const fillEvents = visibleFeedEvents.filter((event) => event.kind === "FILL").slice(0, 12);
   const resolutionEvents = domain === "polymarket"
     ? visibleFeedEvents.filter((event) => event.kind === "SETTLEMENT").slice(0, 12) : [];
-  const clearExecutionFeed = () => {
-    const newestTimestamp = Math.max(Date.now(), ...selected.events.map((event) => event.createdAt),
-      ...selected.targetEvents.map((event) => event.createdAt));
-    setFeedClearedThrough((current) => ({ ...current, [feedScope]: newestTimestamp }));
-    setFillToasts((current) => current.filter((notice) => notice.scope !== currentScope));
-  };
   const receiptIsSettlement = visibleReceipt?.kind === "SETTLEMENT";
   const receiptAttribution = visibleReceipt?.public_wallet_attribution
     && typeof visibleReceipt.public_wallet_attribution === "object"
@@ -793,9 +800,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
           </AnimatePresence>{openPositions.length === 0 && <p className={styles.emptyTargets}>No open positions.</p>}</div>
         </section>
         <section>
-          <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div>
-            <button type="button" className="small-action" disabled={!fillEvents.length && !resolutionEvents.length && !visibleTargetEvents.length}
-              onClick={clearExecutionFeed}>Clear feed</button></header>
+          <header className={styles.zoneHeader}><div><h2>Live Execution Feed</h2><p>Recent fills and target changes</p></div></header>
           <div className={styles.telemetryList}><AnimatePresence initial={false} mode="popLayout">
             {fillEvents.map((event) => <motion.article key={event.id} className={styles.feedEntry}
               layout={!reduceMotion} {...itemMotion}
@@ -808,7 +813,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                 <span>{(() => {
                   const position = positions.find((item) => item.id === (event.positionId || String(event.receipt.position_id || "")));
                   const marketTitle = position?.targetChain === "POLYMARKET"
-                    ? position.questionTitle : undefined;
+                    ? event.receipt.market_question || position.questionTitle : undefined;
                   return safeFeedAssetName(marketTitle || (position ? positionName(position)
                     : event.notification?.asset_name || event.receipt.asset_name));
                 })()}</span>
