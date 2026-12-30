@@ -2244,3 +2244,14 @@ Crypto benchmark exit lifecycle:
 - The web inventory update is pushed to `main`. The canonical production page
   and `/api/health` returned HTTP 200, and the latest main deployment completed
   successfully on Vercel.
+
+Prediction funded allocation reconciliation
+  Radar Total Equity is available USDC plus deployed marked position value;
+  displayed deployed value is derived from resolved total equity and available
+  USDC. Canonical bot settlement receipts remain the source of financial
+  results. If a committed settlement cannot be projected because the paper cash
+  snapshot predates a funding or allocation change, the worker rebuilds only
+  the paper cash projection from the bot's current strategy equity after all
+  matching canonical settlement calls succeed. It preserves deployed paper
+  positions and only clears the matching verified pending outbox rows; wallet
+  balances, bot capital, and financial ledger rows are not rewritten.
