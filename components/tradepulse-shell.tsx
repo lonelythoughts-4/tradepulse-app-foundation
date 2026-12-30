@@ -4735,6 +4735,7 @@ export type LiveDashboard = {
   min_bot_investment_usd?: number;
   features?: {
     live_desk_enabled?: boolean;
+    web_payment_provider?: "2328" | "liamfi";
   };
   wallet: {
     available: number;

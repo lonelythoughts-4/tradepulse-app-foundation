@@ -16,8 +16,13 @@ test("the wallet loads deposit asset/network pairs from the selected environment
   assert.match(wallet, /depositRoutesController\.current\?\.abort\(\)/);
   assert.match(wallet, /if \(depositRoutesController\.current !== controller\) return/);
   assert.match(wallet, /error\.name === "AbortError"/);
-  assert.match(wallet, /const depositNetworks = depositRoutes\.filter\(\(route\) => route\.asset === asset\)/);
+  assert.match(wallet, /const depositNetworks = depositRoutes\.filter\(\(route\) => route\.asset === asset && route\.deposit_available !== false && route\.available !== false\)/);
   assert.match(wallet, /depositNetworks\.map\(\(route\) =>/);
+  assert.match(wallet, /route\.withdrawal_available === true/);
+  assert.match(wallet, /webPaymentProviderSeen\.current === webPaymentProvider/);
+  assert.match(wallet, /provider: selectedRoute\.provider \|\| "local_signer"/);
+  assert.match(wallet, /provider: selectedWithdrawalRoute\?\.provider \|\| "local_signer"/);
+  assert.match(wallet, /provider_changed/);
   assert.match(wallet, /disabled=\{!route\.available\}/);
   assert.match(wallet, /t\("Temporarily unavailable · \{asset\} only", \{ asset: route\.asset \}\)/);
   assert.match(wallet, /"ETH", "BNB", "SOL", "MATIC"/);
@@ -72,6 +77,21 @@ test("wallet actions use readable labels and route choices have distinct, equal-
   assert.match(wallet, /disabled=\{routeCreatePending\}/);
   assert.match(wallet, /disabled=\{depositCheckPending\}/);
   assert.doesNotMatch(wallet, /depositPending/);
+  assert.match(wallet, /Payout provider · \{provider\}/);
   assert.match(styles, /\.route-choice-actions\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(styles, /@media \(max-width: 520px\) \{\s*\.route-choice-actions\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
+});
+
+test("the admin provider switch is global to new web payments and uses compare-and-set state", async () => {
+  const admin = await readFile(
+    new URL("../components/workspaces/admin-workspace.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(admin, /key: "web_payment_provider"/);
+  assert.match(admin, /expected_provider: activeWebPaymentProvider/);
+  assert.match(admin, /},\s*"mainnet",\s*\)/);
+  assert.match(admin, /New web app deposits and withdrawals for every customer/);
+  assert.match(admin, /Existing routes and requests keep their saved provider/);
+  assert.match(admin, /aria-pressed=\{activeWebPaymentProvider === "liamfi"\}/);
 });

@@ -317,6 +317,10 @@ function WalletWorkspaceBody({
   const withdrawalSubmitting = useRef(false);
   const routeCreateInFlight = useRef(false);
   const routeChoiceVersion = useRef(0);
+  const webPaymentProvider = environment === "mainnet"
+    ? data.features?.web_payment_provider || "2328"
+    : "local_signer";
+  const webPaymentProviderSeen = useRef(webPaymentProvider);
   const depositCheckInFlight = useRef(false);
   const [historyFilter, setHistoryFilter] = useState<
     "all" | "deposit" | "withdraw"
@@ -398,9 +402,14 @@ function WalletWorkspaceBody({
     );
     return () => window.clearTimeout(timer);
   }, [data.deposits, depositExpiryNow, intent?.expires_at, intent?.id]);
-  const withdrawRoutes = depositRoutes.filter((route) => route.withdrawal_available !== false && route.available !== false);
+  const withdrawRoutes = depositRoutes.filter((route) =>
+    route.provider
+      ? route.withdrawal_available === true
+      : route.withdrawal_available !== false && route.available !== false,
+  );
   const withdrawAssets = Array.from(new Set(withdrawRoutes.map((route) => route.asset)));
   const withdrawNetworks = Array.from(new Map(withdrawRoutes.filter((route) => route.asset === withdrawAsset).map((route) => [route.chain, route.network])).entries());
+  const selectedWithdrawalRoute = withdrawRoutes.find((route) => route.asset === withdrawAsset && route.chain === withdrawChain);
   useEffect(() => {
     if (withdrawAssets.length && !withdrawAssets.includes(withdrawAsset)) setWithdrawAsset(withdrawAssets[0]);
     if (withdrawNetworks.length && !withdrawNetworks.some(([value]) => value === withdrawChain)) setWithdrawChain(withdrawNetworks[0][0]);
@@ -459,15 +468,17 @@ function WalletWorkspaceBody({
     }
   }, [environment, request, t]);
   useEffect(() => {
-    if (view !== "deposit") return;
-    setAsset("");
-    setChain("");
+    if (view !== "deposit" && view !== "withdraw") return;
+    if (view === "deposit") {
+      setAsset("");
+      setChain("");
+      setExpectedAmount("");
+      setIntent(null);
+      setRouteConflict(null);
+      setStep(0);
+    }
     setDepositRoutes([]);
     setDepositRoutesError("");
-    setExpectedAmount("");
-    setIntent(null);
-    setRouteConflict(null);
-    setStep(0);
     void loadDepositRoutes();
     return () => {
       const controller = depositRoutesController.current;
@@ -475,7 +486,20 @@ function WalletWorkspaceBody({
       controller?.abort();
     };
   }, [environment, loadDepositRoutes, view]);
-  const listedDepositAssets = [...new Set(depositRoutes.map((route) => route.asset))];
+  useEffect(() => {
+    if (webPaymentProviderSeen.current === webPaymentProvider) return;
+    webPaymentProviderSeen.current = webPaymentProvider;
+    if (view !== "deposit" && view !== "withdraw") return;
+    setDepositRoutes([]);
+    setDepositRoutesError("");
+    if (view === "deposit" && !intent) {
+      setAsset("");
+      setChain("");
+      setStep(0);
+    }
+    void loadDepositRoutes();
+  }, [intent, loadDepositRoutes, view, webPaymentProvider]);
+  const listedDepositAssets = [...new Set(depositRoutes.filter((route) => route.deposit_available !== false && route.available !== false).map((route) => route.asset))];
   const preferredDepositAssets =
     environment === "testnet"
       ? ["ETH", "BNB", "SOL", "MATIC"]
@@ -484,9 +508,9 @@ function WalletWorkspaceBody({
     ...preferredDepositAssets.filter((item) => listedDepositAssets.includes(item)),
     ...listedDepositAssets.filter((item) => !preferredDepositAssets.includes(item)),
   ];
-  const depositNetworks = depositRoutes.filter((route) => route.asset === asset);
+  const depositNetworks = depositRoutes.filter((route) => route.asset === asset && route.deposit_available !== false && route.available !== false);
   const selectedDepositRoute = depositRoutes.find(
-    (route) => route.asset === asset && route.chain === chain,
+    (route) => route.asset === asset && route.chain === chain && route.deposit_available !== false && route.available !== false,
   );
   const isLiamFiDepositRoute = selectedDepositRoute?.provider === "liamfi";
   const invoiceAmountValid = Number.isFinite(Number(expectedAmount)) && Number(expectedAmount) > 0;
@@ -550,6 +574,7 @@ function WalletWorkspaceBody({
     const isLiamFiInvoiceRequest = selectedRoute.provider === "liamfi";
     const invoiceFingerprint = JSON.stringify([
       environment,
+      selectedRoute.provider || "local_signer",
       asset,
       chain,
       expectedAmount.trim(),
@@ -557,7 +582,7 @@ function WalletWorkspaceBody({
     const idempotencyKey = isLiamFiInvoiceRequest
       ? getIdempotencyKeyForPayload(
           depositIdempotencyKeys.current,
-          `deposit-invoice:${environment}`,
+          `deposit-invoice:${environment}:${selectedRoute.provider || "local_signer"}`,
           invoiceFingerprint,
         )
       : "";
@@ -567,6 +592,7 @@ function WalletWorkspaceBody({
         body: JSON.stringify({
           asset,
           chain,
+          provider: selectedRoute.provider || "local_signer",
           expected_amount: expectedAmount || null,
           allow_parallel: allowParallel,
         }),
@@ -599,6 +625,25 @@ function WalletWorkspaceBody({
           : t("A separate deposit route was created. It is listed under My Deposits."),
       );
     } catch (error) {
+      const responseBody = error instanceof DeskApiError ? error.responseBody : null;
+      if (
+        error instanceof DeskApiError
+        && error.status === 409
+        && responseBody !== null
+        && typeof responseBody === "object"
+        && "provider_changed" in responseBody
+        && responseBody.provider_changed === true
+      ) {
+        setDepositRoutes([]);
+        setAsset("");
+        setChain("");
+        setIntent(null);
+        setStep(0);
+        setDepositRoutesError("");
+        void loadDepositRoutes();
+        onNotice(t("Payment provider changed. Choose a route from the refreshed list."));
+        return;
+      }
       if (error instanceof DeskApiError && error.status === 409) {
         const body = error.responseBody;
         if (body && typeof body === "object" && "open_route" in body) {
@@ -663,6 +708,7 @@ function WalletWorkspaceBody({
     };
     const fingerprint = JSON.stringify([
       environment,
+      selectedWithdrawalRoute?.provider || "local_signer",
       withdrawalPayload.asset,
       withdrawalPayload.chain,
       withdrawalPayload.address,
@@ -671,14 +717,14 @@ function WalletWorkspaceBody({
     ]);
     const idempotencyKey = getIdempotencyKeyForPayload(
       withdrawalIdempotencyKeys.current,
-      `withdrawal:${environment}`,
+      `withdrawal:${environment}:${selectedWithdrawalRoute?.provider || "local_signer"}`,
       fingerprint,
     );
     try {
       const result = await request("/v1/withdrawals", {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
-        body: JSON.stringify(withdrawalPayload),
+        body: JSON.stringify({ ...withdrawalPayload, provider: selectedWithdrawalRoute?.provider || "local_signer" }),
       }, environment);
       onWalletUpdate({
         wallet: result.wallet || {
@@ -712,6 +758,22 @@ function WalletWorkspaceBody({
       setReviewWithdrawal(false);
     } catch (error) {
       logDeskFailure("wallet.withdrawal-create", error);
+      const responseBody = error instanceof DeskApiError ? error.responseBody : null;
+      if (
+        error instanceof DeskApiError
+        && error.status === 409
+        && responseBody !== null
+        && typeof responseBody === "object"
+        && "provider_changed" in responseBody
+        && responseBody.provider_changed === true
+      ) {
+        setReviewWithdrawal(false);
+        setDepositRoutes([]);
+        setDepositRoutesError("");
+        void loadDepositRoutes();
+        setWithdrawalError(t("Payment provider changed. Review the refreshed network and submit again."));
+        return;
+      }
       const responseMessage = error instanceof DeskApiError ? error.responseMessage.trim() : "";
       const safeResponseMessage = customerSafeMessage(responseMessage);
       const message = safeResponseMessage
@@ -852,6 +914,9 @@ function WalletWorkspaceBody({
                 />
                 {isLiamFiDepositRoute && (
                   <small>{t("Each request creates one payment address for this amount. It expires after 24 hours.")}</small>
+                )}
+                {environment === "mainnet" && selectedDepositRoute?.provider && (
+                  <small>{t("Payment provider · {provider}", { provider: selectedDepositRoute.provider === "liamfi" ? "LiamFi" : "2328" })}</small>
                 )}
               </label>
               <button
@@ -1299,7 +1364,21 @@ function WalletWorkspaceBody({
             <small>
               {t("Only available wallet balance can be withdrawn. Check every destination character before continuing.")}
             </small>
+            {environment === "mainnet" && selectedWithdrawalRoute?.provider && (
+              <small>{t("Payout provider · {provider}", { provider: selectedWithdrawalRoute.provider === "liamfi" ? "LiamFi" : "2328" })}</small>
+            )}
           </div>
+          {depositRoutesLoading && <p role="status">{t("Loading withdrawal routes…")}</p>}
+          {depositRoutesError && (
+            <div role="status">
+              <button type="button" className="small-action" onClick={() => void loadDepositRoutes()}>
+                {t("Reload network options")}
+              </button>
+            </div>
+          )}
+          {!depositRoutesLoading && !depositRoutesError && withdrawRoutes.length === 0 && (
+            <p role="status">{t("No withdrawal routes are currently available in {environment}.", { environment })}</p>
+          )}
           {(withdrawalError || (!withdrawFeeSource && withdrawAmount) || (withdrawFeeSource === "deduct_from_withdrawal" && Number(withdrawAmount) > 0 && Number(withdrawAmount) - Math.round(Number(withdrawAmount) * 10) / 100 < 20) || (withdrawFeeSource === "charge_from_available" && Number(withdrawAmount) >= 20 && Number(withdrawAmount) * 1.1 > data.wallet.available)) && (
             <p className="security-feedback" role="alert">
               {withdrawalError || (!withdrawFeeSource
@@ -1318,7 +1397,7 @@ function WalletWorkspaceBody({
               value={withdrawAsset}
               onChange={(event) => setWithdrawAsset(event.target.value)}
             >
-              {(withdrawAssets.length ? withdrawAssets : ["USDT", "USDC"]).map((value) => (
+              {withdrawAssets.map((value) => (
                 <option value={value} key={value}>{depositAssetNames[value] || value}</option>
               ))}
             </select>
@@ -1412,6 +1491,8 @@ function WalletWorkspaceBody({
             className="primary-action"
             disabled={
               walletPending ||
+              depositRoutesLoading ||
+              !selectedWithdrawalRoute ||
               !withdrawAddress ||
               !isWithdrawalAddress(withdrawAddress) ||
               Number(withdrawAmount) <= 0 ||

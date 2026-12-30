@@ -407,6 +407,10 @@ export function AdminWorkspace({
   const [settingValue, setSettingValue] = useState("");
   const [depositBonusDraft, setDepositBonusDraft] = useState("0");
   const activeDepositBonus = admin.settings.find((setting) => setting.key === "deposit_bonus_percentage")?.value || "0";
+  const configuredWebPaymentProvider = admin.settings.find((setting) => setting.key === "web_payment_provider")?.value === "liamfi" ? "liamfi" : "2328";
+  const [webPaymentProviderOverride, setWebPaymentProviderOverride] = useState<"2328" | "liamfi" | null>(null);
+  const [webPaymentProviderPendingTarget, setWebPaymentProviderPendingTarget] = useState<"2328" | "liamfi" | null>(null);
+  const activeWebPaymentProvider = webPaymentProviderOverride || configuredWebPaymentProvider;
   const [broadcast, setBroadcast] = useState("");
   const [confirm, setConfirm] = useState("");
   const [broadcastScope, setBroadcastScope] = useState<"all" | "user" | "channel" | "group">("all");
@@ -609,6 +613,11 @@ export function AdminWorkspace({
   useEffect(() => {
     setDepositBonusDraft(activeDepositBonus);
   }, [activeDepositBonus]);
+  useEffect(() => {
+    if (webPaymentProviderOverride === configuredWebPaymentProvider) {
+      setWebPaymentProviderOverride(null);
+    }
+  }, [configuredWebPaymentProvider, webPaymentProviderOverride]);
   const reviewWithdrawal = (row: AdminOverview["withdrawals"][number], action: "approve" | "reject" | "mark_paid") => {
     if (withdrawalSubmitting.current) return;
     setWithdrawalError("");
@@ -786,6 +795,61 @@ export function AdminWorkspace({
       );
       return false;
     } finally {
+      setPendingAdminActions((current) => {
+        const next = { ...current };
+        delete next[actionKey];
+        return next;
+      });
+    }
+  };
+  const switchWebPaymentProvider = async () => {
+    const actionKey = "payment-provider:webapp";
+    if (isAdminActionPending(actionKey)) return;
+    const nextProvider = activeWebPaymentProvider === "2328" ? "liamfi" : "2328";
+    setPendingAdminActions((current) => ({ ...current, [actionKey]: true }));
+    setWebPaymentProviderPendingTarget(nextProvider);
+    try {
+      const response = await request(
+        "/v1/admin/settings",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            key: "web_payment_provider",
+            value: nextProvider,
+            expected_provider: activeWebPaymentProvider,
+          }),
+        },
+        "mainnet",
+      );
+      if (response.provider !== nextProvider) {
+        throw new TypeError("The payment provider response did not confirm the requested change.");
+      }
+      setWebPaymentProviderOverride(nextProvider);
+      scheduleReconcile();
+      onNotice(`New web deposits and withdrawals now use ${nextProvider}.`);
+    } catch (error) {
+      logDeskFailure("admin.payment-provider", error);
+      scheduleReconcile();
+      const body = error instanceof DeskApiError ? error.responseBody : null;
+      if (
+        error instanceof DeskApiError
+        && error.status === 409
+        && isRecord(body)
+        && body.provider_changed === true
+        && (body.provider === "2328" || body.provider === "liamfi")
+      ) {
+        setWebPaymentProviderOverride(body.provider);
+        scheduleReconcile();
+        onNotice(`Payment provider is now ${body.provider}.`);
+      } else {
+        onNotice(
+          error instanceof DeskApiError && customerSafeMessage(error.responseMessage)
+            ? customerSafeMessage(error.responseMessage)
+            : "TradeMemo could not change the payment provider.",
+        );
+      }
+    } finally {
+      setWebPaymentProviderPendingTarget(null);
       setPendingAdminActions((current) => {
         const next = { ...current };
         delete next[actionKey];
@@ -2702,6 +2766,30 @@ export function AdminWorkspace({
               {isAdminActionPending("feature:flashback-direction-route")
                 ? "Changing route…"
                 : `Switch new contracts to ${nextFlashbackDirectionRoute.toUpperCase()}`}
+            </button>
+          </div>
+        </GradientPanel>
+        <GradientPanel className="admin-table">
+          <h2>Payment provider</h2>
+          <p>Choose the provider for new web app deposits and withdrawals for every customer. Existing routes and requests keep their saved provider. LiamFi invoices expire after 24 hours.</p>
+          <div className="admin-row">
+            <div>
+              <strong>Active provider</strong>
+              <small className="mono">{activeWebPaymentProvider.toUpperCase()}</small>
+            </div>
+          </div>
+          <div className="admin-actions">
+            <button
+              type="button"
+              className="small-action"
+              disabled={isAdminActionPending("payment-provider:webapp")}
+              aria-busy={isAdminActionPending("payment-provider:webapp")}
+              aria-pressed={activeWebPaymentProvider === "liamfi"}
+              onClick={() => void switchWebPaymentProvider()}
+            >
+              {isAdminActionPending("payment-provider:webapp")
+                ? `Switching to ${webPaymentProviderPendingTarget === "liamfi" ? "LiamFi" : "2328"}…`
+                : `Switch to ${activeWebPaymentProvider === "2328" ? "LiamFi" : "2328"}`}
             </button>
           </div>
         </GradientPanel>
