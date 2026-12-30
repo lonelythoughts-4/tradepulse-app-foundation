@@ -495,12 +495,12 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const positionName = (position: Position) => position.targetChain === "POLYMARKET"
     ? isOpenPosition(position)
       ? position.questionTitle || "Polymarket market"
-      : position.assetName || `${position.questionTitle || position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
+      : position.questionTitle || position.assetName || `${position.assetId}${position.outcome ? ` · ${position.outcome}` : ""}`
     : position.tokenName || ((position.tokenSymbol || position.token_symbol)
       ? `$${String(position.tokenSymbol || position.token_symbol).replace(/^\$/, "")}` : "Crypto asset");
   const safeFeedAssetName = (value: unknown) => {
     const label = typeof value === "string" ? value.trim() : "";
-    if (!label || label.length > 48 || /^\d{20,}$/.test(label) || /^0x[\da-f]{20,}$/i.test(label)) {
+    if (!label || label.length > 180 || /^\d{20,}$/.test(label) || /^0x[\da-f]{20,}$/i.test(label)) {
       return domain === "polymarket" ? "Polymarket market" : "Crypto asset";
     }
     return label;
@@ -792,7 +792,10 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
                   <span className={event.receipt.copyKind === "AUTO-RELAY" ? styles.relayKind : styles.primaryKind}>{String(event.receipt.copyKind || "PRIMARY COPY")}</span></strong>
                 <span>{(() => {
                   const position = positions.find((item) => item.id === (event.positionId || String(event.receipt.position_id || "")));
-                  return position ? positionName(position) : safeFeedAssetName(event.notification?.asset_name || event.receipt.asset_name);
+                  const marketTitle = position?.targetChain === "POLYMARKET"
+                    ? position.questionTitle : undefined;
+                  return safeFeedAssetName(marketTitle || (position ? positionName(position)
+                    : event.notification?.asset_name || event.receipt.asset_name));
                 })()}</span>
                 <span>{event.targetChain ? `${event.traderRank ? `#${event.traderRank} · ` : ""}${shorten(event.targetWallet || "")} · ` : ""}Fill {Number(event.receipt.shares || 0) > 0 && event.receipt.notional != null ? (domain === "crypto" ? cryptoPrice : money)(Number(event.receipt.notional) / Number(event.receipt.shares)) : "—"}</span>
                 {domain === "crypto" && benchmarkDetails(event.receipt.sourceRoundTrip, true)}

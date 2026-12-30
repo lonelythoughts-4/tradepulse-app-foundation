@@ -1,8 +1,13 @@
 TradeMemo Copy-Trading and Polymarket Radar
 Feature and UI Inventory
-State reviewed: 2026-12-28
+State reviewed: 2026-12-30
 
-Latest annotation updates: 2026-12-28
+Latest annotation updates: 2026-12-30
+- Polymarket Live Execution Feed labels prefer the stored market question title
+  for both open and closed positions. Numeric CLOB token IDs are rejected as
+  customer-facing market names when the title is unavailable; the feed keeps
+  the existing neutral market label in that case. Position cards and feed
+  state transitions are unchanged.
 - Pending sells for an already-closed position are rejected with
   POSITION_ALREADY_CLOSED before another quote or fill is attempted.
 - Closing a funded Copy Trading or Prediction bot prevents pending buy quotes
