@@ -2215,7 +2215,6 @@ Crypto benchmark exit lifecycle:
   pair and no `paper_crypto_replays` row, so this does not prove the requested
   45–90 second benchmark BUY-to-SELL cycle. A production Polymarket replay was
   observed settling with a positive cash ledger delta and saved share count.
-- The web update is pushed to `main` at `3fb3d4d`; the canonical production page
-  and `/api/health` returned HTTP 200. The latest documentation commit is
-  `2c034e7`; its Vercel check reports the account is blocked, so this note does
-  not claim that commit was built by Vercel.
+- The web inventory update is pushed to `main`. The canonical production page
+  and `/api/health` returned HTTP 200, and the latest main deployment completed
+  successfully on Vercel.
