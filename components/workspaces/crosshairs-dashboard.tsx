@@ -60,15 +60,17 @@ function benchmarkDetails(value: unknown, showName = false) {
   if (!value || typeof value !== "object") return null;
   const source = value as Record<string, unknown>;
   const chain = String(source.chain || "");
-  if (chain !== "SOLANA" && chain !== "BASE") return null;
+  if (chain !== "SOLANA" && chain !== "BASE" && chain !== "ETHEREUM" && chain !== "POLYGON") return null;
   const wallet = String(source.copied_wallet || "");
   const buy = String(source.entry_tx_hash || "");
   const sell = String(source.exit_tx_hash || "");
   const hashPattern = chain === "SOLANA" ? /^[1-9A-HJ-NP-Za-km-z]{64,88}$/ : /^0x[0-9a-fA-F]{64}$/;
   const sells = (Array.isArray(source.exit_tx_hashes) ? source.exit_tx_hashes.map(String) : [sell]).filter(hash => hashPattern.test(hash));
   const walletPattern = chain === "SOLANA" ? /^[1-9A-HJ-NP-Za-km-z]{32,44}$/ : /^0x[0-9a-fA-F]{40}$/;
-  const tx = chain === "SOLANA" ? "https://solscan.io/tx/" : "https://basescan.org/tx/";
-  const account = chain === "SOLANA" ? "https://solscan.io/account/" : "https://basescan.org/address/";
+  const tx = chain === "SOLANA" ? "https://solscan.io/tx/" : chain === "BASE" ? "https://basescan.org/tx/"
+    : chain === "ETHEREUM" ? "https://etherscan.io/tx/" : "https://polygonscan.com/tx/";
+  const account = chain === "SOLANA" ? "https://solscan.io/account/" : chain === "BASE" ? "https://basescan.org/address/"
+    : chain === "ETHEREUM" ? "https://etherscan.io/address/" : "https://polygonscan.com/address/";
   const pct = Number(source.benchmark_pct_return);
   const deployed = Number(source.deployed_usd);
   const exit = source.exit_usd == null ? null : Number(source.exit_usd);

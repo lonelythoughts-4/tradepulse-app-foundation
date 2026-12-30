@@ -2189,3 +2189,16 @@ Polymarket settlement feed and receipt update:
 - Regression: the production-host test suite using temporary SQLite stores
   passed 4 tests, including settlement shares, payout, and cash-credit parity.
   Deployment and live UI verification are pending.
+
+Crypto benchmark exit lifecycle:
+- Filled Crypto entries backed by a qualified completed source pair retain the
+  source wallet and BUY/SELL transaction references, matched return, opened
+  time, and a durable 45–90 second due time. Their open-position mark advances
+  toward the source-pair result until the due sweep.
+- The due sweep posts one canonical paper SELL fill with source references and
+  net proceeds; the same event projection closes the position and credits the
+  paper account. Replay P&L stays in the paper ledger and is excluded from the
+  funded-bot settlement outbox.
+- Position and feed benchmark details link to supported EVM source addresses
+  and transactions. No separate customer activity projection is added.
+- Regression and production deployment evidence for this lifecycle is pending.
