@@ -820,7 +820,7 @@ function WalletWorkspaceBody({
                   placeholder="0.00"
                 />
                 {isLiamFiDepositRoute && (
-                  <small>{t("Each request creates one payment address for this amount. It expires after 7 days.")}</small>
+                  <small>{t("Each request creates one payment address for this amount. It expires after 24 hours.")}</small>
                 )}
               </label>
               <button
