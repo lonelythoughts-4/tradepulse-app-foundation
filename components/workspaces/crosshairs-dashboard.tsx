@@ -388,11 +388,12 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
   const targetAllocation = (subscription: Subscription) => subscription.allocationUsd !== undefined
     ? Number(subscription.allocationUsd)
     : Math.min(equalTargetCap, subscription.maxUsd === UNLIMITED ? Number.MAX_SAFE_INTEGER : Number(subscription.maxUsd));
-  const currentCash = Number(selected.cash);
-  const totalEquity = Number(selected.portfolio?.markValue);
+  const portfolioMarkValue = selected?.portfolio?.markValue;
+  const currentCash = Number(selected?.cash);
+  const totalEquity = Number(portfolioMarkValue);
   const openPositionCost = positions.filter((position) => ["OPEN", "ILLIQUID"].includes(position.status)
     && Number(position.shares) > 0).reduce((total, position) => total + Number(position.cost), 0);
-  const deployedCapital = selected.portfolio?.markValue != null && Number.isFinite(currentCash)
+  const deployedCapital = portfolioMarkValue != null && Number.isFinite(currentCash)
     && Number.isFinite(totalEquity) ? Math.max(0, totalEquity - currentCash) : openPositionCost;
   const autoPace = selected?.marketPreferences?.autoActivePace ?? true;
   const relaySubscription = subscriptions.find((subscription) => subscription.copyKind === "AUTO-RELAY");
