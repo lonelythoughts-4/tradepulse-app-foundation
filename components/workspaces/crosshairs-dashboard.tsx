@@ -574,7 +574,7 @@ export function CrosshairsDashboard({ request, environment, domain }: { request:
     return { subscription, profile, key, amount, targetPositions, realized, activePositions, unrealizedKnown, unrealized };
   });
 
-  const feedWindowStart = (Number(selected.asOf) || Date.now()) - 24 * 60 * 60_000;
+  const feedWindowStart = (Number(snapshot.data?.asOf) || Date.now()) - 24 * 60 * 60_000;
   const visibleFeedEvents = selected.events.filter((event) => event.createdAt >= feedWindowStart)
     .sort((a, b) => b.createdAt - a.createdAt);
   const visibleTargetEvents = selected.targetEvents.filter((event) => event.createdAt >= feedWindowStart)
