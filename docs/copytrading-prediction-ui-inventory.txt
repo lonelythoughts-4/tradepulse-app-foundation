@@ -2201,4 +2201,11 @@ Crypto benchmark exit lifecycle:
   funded-bot settlement outbox.
 - Position and feed benchmark details link to supported EVM source addresses
   and transactions. No separate customer activity projection is added.
-- Regression and production deployment evidence for this lifecycle is pending.
+- Production-host verification: isolated temporary SQLite lifecycle regression
+  passes, the live EVM discovery regression passes with verified BUY and SELL
+  receipts, and all 15 DEX quote tests pass, including Jupiter reset-header
+  backoff. These checks do not claim a live Crypto benchmark cycle for the
+  current player; production currently has no Crypto replay record.
+- The web update is pushed to `main` at `3fb3d4d`; the production page and
+  `/api/health` have returned HTTP 200. A production Polymarket replay was
+  observed settling with a positive cash ledger delta and saved share count.
