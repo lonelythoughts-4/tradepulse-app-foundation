@@ -2263,3 +2263,14 @@ Polymarket market title resolution
   receipt source, with the scoped position metadata enriching older fills.
   Auto-Hunt prioritizes markets ending in 5–60 minutes and falls back to active
   markets ending within 48 hours when that window has no candidate.
+
+Prediction market settlement and compounding
+  A market settlement applies its realized payout-minus-cost through the funded
+  bot's canonical settlement path. The saved 0%, 50%, or 100% compounding choice
+  determines how much net profit increases bot capital; the remainder is
+  released to the wallet after fees. Older eligible settlements since the bound
+  bot was created are queued idempotently if their original projection is
+  missing. The Bot fleet card reads the bot-scoped paper-copy settlement receipt
+  for its latest Prediction or Copy Trading settlement and recent customer net;
+  allocation remains the funded bot capital, updated by the canonical compound
+  share of each settlement.

@@ -2244,28 +2244,38 @@ export function BotsWorkspace({
             const latestMemecoinEngine = latestMemecoinSettlement
               ? data.engine.find((run) => run.event_key === `memecoin-close:${latestMemecoinSettlement.id}`)
               : undefined;
+            const latestPaperCopyRun = bot.product === "copytrading" || bot.product === "prediction"
+              ? data.engine.find((run) => Number(run.bot_id) === Number(bot.id)
+                && String(run.event_key || "").startsWith("paper-copy:"))
+              : undefined;
             const latestArbitrageEngine = isArbitrage
               ? data.engine.find((run) => Number(run.bot_id) === Number(bot.id) && String(run.event_key || "").startsWith("arbitrage-simulation:"))
               : undefined;
             const latestSettlement = latestSyntheticSettlement || latestMemecoinSettlement;
             const latestSettlementPnl = latestSyntheticSettlement
               ? Number(latestSyntheticSettlement.user_net_pnl_usd ?? latestSyntheticSettlement.realized_pnl_usd ?? 0)
+              : latestPaperCopyRun
+                ? Number(latestPaperCopyRun.net_realized || 0) - Number(latestPaperCopyRun.fee_usd || 0)
               : latestMemecoinEngine
                 ? Number(latestMemecoinEngine.net_realized || 0) - Number(latestMemecoinEngine.fee_usd || 0)
                 : Number(latestMemecoinSettlement?.realized_pnl ?? 0);
-            const recentMemecoinRuns = data.engine.filter((run) => Number(run.bot_id) === Number(bot.id));
+            const recentBotSettlementRuns = data.engine.filter((run) => Number(run.bot_id) === Number(bot.id)
+              && (bot.product === "copytrading" || bot.product === "prediction"
+                ? String(run.event_key || "").startsWith("paper-copy:")
+                : bot.product === "memecoin"
+                  ? String(run.event_key || "").startsWith("memecoin-close:") : false));
             const settledPnl = isArbitrage
               ? 0
               : isSynthetic
               ? realizedSynthetic
-              : recentMemecoinRuns.length
-                ? recentMemecoinRuns.reduce((total, run) => total + Number(run.net_realized || 0) - Number(run.fee_usd || 0), 0)
+              : recentBotSettlementRuns.length
+                ? recentBotSettlementRuns.reduce((total, run) => total + Number(run.net_realized || 0) - Number(run.fee_usd || 0), 0)
                 : latestSettlementPnl;
             const hasSettledPnl = isArbitrage
               ? false
               : isSynthetic
               ? Boolean(latestSyntheticSettlement)
-              : recentMemecoinRuns.length > 0 || Boolean(latestMemecoinSettlement);
+              : recentBotSettlementRuns.length > 0 || Boolean(latestMemecoinSettlement);
             const rawSettlementMarket = latestSyntheticSettlement?.market || latestMemecoinSettlement?.symbol || "";
             // Contract and mint identifiers are audit data, not primary customer
             // copy. The API supplies approved aliases for both the qualified id
@@ -2273,11 +2283,17 @@ export function BotsWorkspace({
             // catalogue refresh instead of leaking an opaque identifier.
             const settlementMarket = isSynthetic
               ? rawSettlementMarket
+              : latestPaperCopyRun
+                ? bot.product === "prediction" ? "Prediction market" : "Copy Trading"
               : data.memecoin?.market_labels?.[rawSettlementMarket]
                 || data.memecoin?.market_labels?.[rawSettlementMarket.toLowerCase()]
                 || "Memecoin";
             const settlementDirection = latestSyntheticSettlement?.direction || latestMemecoinSettlement?.direction;
             const settlementReason = latestSyntheticSettlement?.close_reason || latestMemecoinSettlement?.close_reason;
+            const latestSettlementAmount = `${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}`;
+            const latestSettlementSummary = latestPaperCopyRun
+              ? `${settlementMarket} · ${latestSettlementAmount}`
+              : `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementAmount}`;
             return (
             <GradientPanel className={`fleet-bot-card reveal-card ${isSynthetic ? "fleet-synthetic-card" : isArbitrage ? "fleet-arbitrage-card" : "fleet-memecoin-card"}`} key={bot.id}>
               <div className="fleet-bot-head">
@@ -2306,6 +2322,8 @@ export function BotsWorkspace({
                     ? hasRecentSyntheticCustomerNet
                       ? recentSyntheticCustomerNet < 0 ? "down" : "up"
                       : ""
+                    : latestPaperCopyRun || latestSettlement
+                      ? latestSettlementPnl < 0 ? "down" : "up"
                     : statusTone === "running" ? "up" : "down"}>
                     {isArbitrage
                       ? "Live scanner in detail"
@@ -2313,15 +2331,15 @@ export function BotsWorkspace({
                       ? hasRecentSyntheticCustomerNet
                         ? `${recentSyntheticCustomerNet >= 0 ? "+" : "−"}${money(Math.abs(recentSyntheticCustomerNet))}`
                         : noSettlementLabel
-                      : latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : noSettlementLabel}
+                      : latestSettlement || latestPaperCopyRun ? latestSettlementSummary : noSettlementLabel}
                   </strong>
                 </div>
                 <div>
                   <span>{isArbitrage ? "CYCLES" : isSynthetic ? "LATEST SETTLEMENT" : "RECENT CUSTOMER NET"}</span>
-                  <strong className={latestSettlement ? (latestSettlementPnl >= 0 ? "up" : "down") : hasSettledPnl && settledPnl < 0 ? "down" : "up"}>
-                    {isArbitrage ? `${Number(bot.settled_cycles || 0)} cycles today` : isSynthetic ? latestSettlement ? `${settlementMarket} · ${String(settlementDirection || "").toUpperCase()} · ${latestSettlementPnl >= 0 ? "+" : "−"}${money(Math.abs(latestSettlementPnl))}` : noSettlementLabel : hasSettledPnl ? `${settledPnl >= 0 ? "+" : "−"}${money(Math.abs(settledPnl))}` : noSettlementLabel}
+                  <strong className={latestSettlement || latestPaperCopyRun ? (latestSettlementPnl >= 0 ? "up" : "down") : hasSettledPnl && settledPnl < 0 ? "down" : "up"}>
+                    {isArbitrage ? `${Number(bot.settled_cycles || 0)} cycles today` : isSynthetic ? latestSettlement ? latestSettlementSummary : noSettlementLabel : hasSettledPnl ? `${settledPnl >= 0 ? "+" : "−"}${money(Math.abs(settledPnl))}` : noSettlementLabel}
                   </strong>
-                  {latestSettlement && <small>{formatSettlementExitReason(settlementReason, latestSettlementPnl)}</small>}
+                  {latestSettlement && !latestPaperCopyRun && <small>{formatSettlementExitReason(settlementReason, latestSettlementPnl)}</small>}
                   {latestArbitrageEngine && <small>Performance fee {money(Number(latestArbitrageEngine.fee_usd || 0))} · latest settlement</small>}
                   {!isArbitrage && !isSynthetic && latestMemecoinEngine && <small>Performance fee {money(Number(latestMemecoinEngine.fee_usd || 0))} · latest settlement</small>}
                 </div>
