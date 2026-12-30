@@ -2203,9 +2203,19 @@ Crypto benchmark exit lifecycle:
   and transactions. No separate customer activity projection is added.
 - Production-host verification: isolated temporary SQLite lifecycle regression
   passes, the live EVM discovery regression passes with verified BUY and SELL
-  receipts, and all 15 DEX quote tests pass, including Jupiter reset-header
-  backoff. These checks do not claim a live Crypto benchmark cycle for the
-  current player; production currently has no Crypto replay record.
-- The web update is pushed to `main` at `3fb3d4d`; the production page and
-  `/api/health` have returned HTTP 200. A production Polymarket replay was
+  receipts, and all 19 DEX quote tests pass, including Jupiter reset-header
+  backoff and Jupiter-returned Solana fee handling. A production PostgreSQL
+  scheduler query was corrected to group source IDs before ordering by their
+  latest detection time. The production Crypto max-hold query was corrected to
+  use a typed wallet comparison. The API worker then closed the player's
+  44-hour-old Crypto position through a normal SELL fill: cash changed from
+  36,354,733 to 41,630,496 micro-USDC, and the position is CLOSED with zero
+  shares. Jupiter's live SELL order response contained a route and fee fields.
+- The player's production account currently has no pending completed source
+  pair and no `paper_crypto_replays` row, so this does not prove the requested
+  45–90 second benchmark BUY-to-SELL cycle. A production Polymarket replay was
   observed settling with a positive cash ledger delta and saved share count.
+- The web update is pushed to `main` at `3fb3d4d`; the canonical production page
+  and `/api/health` returned HTTP 200. The latest documentation commit is
+  `2c034e7`; its Vercel check reports the account is blocked, so this note does
+  not claim that commit was built by Vercel.
