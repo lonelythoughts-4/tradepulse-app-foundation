@@ -2215,6 +2215,11 @@ Crypto benchmark exit lifecycle:
   pair and no `paper_crypto_replays` row, so this does not prove the requested
   45–90 second benchmark BUY-to-SELL cycle. A production Polymarket replay was
   observed settling with a positive cash ledger delta and saved share count.
+- Current live Crypto discovery is blocked by RPC capacity: Alchemy returned
+  `Monthly capacity limit exceeded`, and Helius returned HTTP 429. Solana
+  fallback paths now share Alchemy's request budget, and provider cooldowns are
+  shared across processes; new Crypto source candidates remain unavailable
+  until provider capacity is restored.
 - The web inventory update is pushed to `main`. The canonical production page
   and `/api/health` returned HTTP 200, and the latest main deployment completed
   successfully on Vercel.
