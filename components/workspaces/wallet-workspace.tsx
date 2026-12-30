@@ -331,9 +331,7 @@ function WalletWorkspaceBody({
     : depositInvoiceExpired && watchableDepositStatuses.has(rawDepositStatus)
       ? "expired"
       : rawDepositStatus;
-  const depositClosed = Boolean(
-    intent && (!watchableDepositStatuses.has(rawDepositStatus) || depositInvoiceExpired),
-  );
+  const depositClosed = Boolean(intent && !watchableDepositStatuses.has(depositStatus));
   const depositTerminalMessage = depositProcessingStatuses.has(depositStatus)
     ? t("Your transfer was detected and is being processed. Do not send more funds to this address. Your balance updates after processing is complete.")
     : depositStatus === "expired"
