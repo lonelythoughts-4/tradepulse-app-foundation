@@ -47,6 +47,8 @@ export type WorkspaceDashboard = {
     status: string;
     watch_enabled?: boolean;
     expected_amount?: string;
+    provider?: string;
+    expires_at?: string | null;
   }>;
   withdrawals: Array<{
     id: string;

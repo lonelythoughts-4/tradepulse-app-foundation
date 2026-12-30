@@ -304,6 +304,7 @@ function WalletWorkspaceBody({
   const [balancesVisible, setBalancesVisible] = useState(true);
   const [walletPending, setWalletPending] = useState(false);
   const withdrawalIdempotencyKeys = useRef(new Map<string, string>());
+  const depositIdempotencyKeys = useRef(new Map<string, string>());
   const withdrawalSubmitting = useRef(false);
   const routeCreateInFlight = useRef(false);
   const routeChoiceVersion = useRef(0);
@@ -455,6 +456,17 @@ function WalletWorkspaceBody({
     ...listedDepositAssets.filter((item) => !preferredDepositAssets.includes(item)),
   ];
   const depositNetworks = depositRoutes.filter((route) => route.asset === asset);
+  const selectedDepositRoute = depositRoutes.find(
+    (route) => route.asset === asset && route.chain === chain,
+  );
+  const isLiamFiDepositRoute = selectedDepositRoute?.provider === "liamfi";
+  const invoiceAmountValid = Number.isFinite(Number(expectedAmount)) && Number(expectedAmount) > 0;
+  const isLiamFiInvoice = intent?.provider === "liamfi";
+  const invoiceExpiryTimestamp = intent?.expires_at ? Date.parse(intent.expires_at) : NaN;
+  const invoiceExpiryLabel =
+    isLiamFiInvoice && Number.isFinite(invoiceExpiryTimestamp)
+      ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(invoiceExpiryTimestamp)
+      : "";
   const activeDeposits = data.deposits.filter(
     (route) => route.status.toLowerCase() !== "credited_and_closed",
   );
@@ -494,9 +506,7 @@ function WalletWorkspaceBody({
   const activityPageRows = sortedBotActivity.slice(activityStart, activityStart + WALLET_ACTIVITY_PAGE_SIZE);
   const createRoute = async (allowParallel = false) => {
     if (routeCreateInFlight.current || !asset || !chain) return;
-    const selectedRoute = depositRoutes.find(
-      (route) => route.asset === asset && route.chain === chain,
-    );
+    const selectedRoute = selectedDepositRoute;
     if (!selectedRoute?.available) {
       void loadDepositRoutes();
       setStep(1);
@@ -506,8 +516,22 @@ function WalletWorkspaceBody({
     routeCreateInFlight.current = true;
     const choiceVersion = ++routeChoiceVersion.current;
     setRouteCreatePending(true);
+    const isLiamFiInvoiceRequest = selectedRoute.provider === "liamfi";
+    const invoiceFingerprint = JSON.stringify([
+      environment,
+      asset,
+      chain,
+      expectedAmount.trim(),
+    ]);
+    const idempotencyKey = isLiamFiInvoiceRequest
+      ? getIdempotencyKeyForPayload(
+          depositIdempotencyKeys.current,
+          `deposit-invoice:${environment}`,
+          invoiceFingerprint,
+        )
+      : "";
     try {
-      const result = await request("/v1/deposits/routes", {
+      const requestOptions: RequestInit = {
         method: "POST",
         body: JSON.stringify({
           asset,
@@ -515,8 +539,15 @@ function WalletWorkspaceBody({
           expected_amount: expectedAmount || null,
           allow_parallel: allowParallel,
         }),
-      }, environment);
+      };
+      if (isLiamFiInvoiceRequest) {
+        requestOptions.headers = { "Idempotency-Key": idempotencyKey };
+      }
+      const result = await request("/v1/deposits/routes", requestOptions, environment);
       const createdIntent = result.intent as LiveDashboard["deposits"][number];
+      if (isLiamFiInvoiceRequest) {
+        depositIdempotencyKeys.current.delete(invoiceFingerprint);
+      }
       onWalletUpdate({
         deposits: [
           ...data.deposits.filter((route) => route.id !== createdIntent.id),
@@ -531,7 +562,9 @@ function WalletWorkspaceBody({
       }
       onNotice(
         choiceIsCurrent
-          ? t("Deposit address created. Send only the selected asset on the selected network.")
+          ? isLiamFiInvoiceRequest
+            ? t("Invoice created. Send the selected asset on the selected network before it expires.")
+            : t("Deposit address created. Send only the selected asset on the selected network.")
           : t("A separate deposit route was created. It is listed under My Deposits."),
       );
     } catch (error) {
@@ -575,6 +608,9 @@ function WalletWorkspaceBody({
         }
       }
       logDeskFailure("wallet.deposit-route-create", error);
+      const responseMessage = error instanceof DeskApiError ? error.responseMessage.trim() : "";
+      const safeResponseMessage = customerSafeMessage(responseMessage);
+      if (safeResponseMessage) onNotice(t(safeResponseMessage));
       void reconcileDashboard("wallet.deposit-route-reconcile");
     } finally {
       routeCreateInFlight.current = false;
@@ -668,7 +704,9 @@ function WalletWorkspaceBody({
         <GradientPanel className="flow-card">
           <div className="flow-title">
             <div>
-              <span className="eyebrow">{t("DEPOSIT / ONE-TIME ADDRESS")}</span>
+              <span className="eyebrow">
+                {t(isLiamFiDepositRoute || isLiamFiInvoice ? "DEPOSIT / INVOICE" : "DEPOSIT / ONE-TIME ADDRESS")}
+              </span>
               <h2>
                 {step === 0
                   ? t("Choose an asset")
@@ -771,7 +809,7 @@ function WalletWorkspaceBody({
                 </div>
               </div>
               <label className="amount-field">
-                <span>{t("EXPECTED AMOUNT / OPTIONAL")}</span>
+                <span>{t(isLiamFiDepositRoute ? "INVOICE AMOUNT / USD" : "EXPECTED AMOUNT / OPTIONAL")}</span>
                 <input
                   value={expectedAmount}
                   onChange={(event) => {
@@ -781,11 +819,14 @@ function WalletWorkspaceBody({
                   inputMode="decimal"
                   placeholder="0.00"
                 />
+                {isLiamFiDepositRoute && (
+                  <small>{t("Each request creates one payment address for this amount. It expires after 7 days.")}</small>
+                )}
               </label>
               <button
                 type="button"
                 className="primary-action"
-                disabled={routeCreatePending || !asset || !chain}
+                disabled={routeCreatePending || !asset || !chain || (isLiamFiDepositRoute && !invoiceAmountValid)}
                 aria-busy={routeCreatePending}
                 onClick={() => void createRoute()}
               >
@@ -904,8 +945,15 @@ function WalletWorkspaceBody({
                 <span>
                   {t("This is a one-time deposit address. Another asset or network cannot be credited automatically.")}
                 </span>
+                {invoiceExpiryLabel && (
+                  <span>
+                    {t("This invoice address expires {date}. Payments received after expiry are still credited.", {
+                      date: invoiceExpiryLabel,
+                    })}
+                  </span>
+                )}
               </div>
-              <button
+              {!isLiamFiInvoice ? <button
                 type="button"
                 className="primary-action"
                 disabled={depositCheckPending}
@@ -999,7 +1047,9 @@ function WalletWorkspaceBody({
                   : intent.watch_enabled
                     ? t("Check deposit now")
                     : t("I made this deposit")} <ChevronRight />
-              </button>
+              </button> : (
+                <p role="status">{t("Payment status updates when the invoice payment is confirmed.")}</p>
+              )}
               {depositActionFeedback?.intentId === intent.id && (
                 <div
                   className="below-minimum-card"
