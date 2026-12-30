@@ -2255,3 +2255,11 @@ Prediction funded allocation reconciliation
   matching canonical settlement calls succeed. It preserves deployed paper
   positions and only clears the matching verified pending outbox rows; wallet
   balances, bot capital, and financial ledger rows are not rewritten.
+
+Polymarket market title resolution
+  CLOB token metadata lookups use Gamma's explicit `closed=any` filter while
+  matching by condition or token ID. This keeps closed and resolved markets
+  eligible for display-name resolution. Saved fill titles remain the preferred
+  receipt source, with the scoped position metadata enriching older fills.
+  Auto-Hunt prioritizes markets ending in 5–60 minutes and falls back to active
+  markets ending within 48 hours when that window has no candidate.
