@@ -20,8 +20,11 @@ test("the wallet loads deposit asset/network pairs from the selected environment
   assert.match(wallet, /depositNetworks\.map\(\(route\) =>/);
   assert.match(wallet, /route\.withdrawal_available === true/);
   assert.match(wallet, /webPaymentProviderSeen\.current === webPaymentProvider/);
+  assert.match(wallet, /routeChoiceVersion\.current \+= 1;\s*setDepositRoutes\(\[\]\);\s*setDepositRoutesError\(""\);\s*setAsset\(""\);\s*setChain\(""\);\s*setExpectedAmount\(""\);\s*setIntent\(null\)/);
+  assert.match(wallet, /if \(!withdrawalSubmitting\.current\)\s*\{\s*setWithdrawAsset\(""\);\s*setWithdrawChain\(""\);\s*setWithdrawAddress\(""\);\s*setWithdrawAmount\(""\)/);
   assert.match(wallet, /provider: selectedRoute\.provider \|\| "local_signer"/);
   assert.match(wallet, /provider: selectedWithdrawalRoute\?\.provider \|\| "local_signer"/);
+  assert.match(wallet, /provider: selectedWithdrawalRoute\?\.provider === "liamfi"/);
   assert.match(wallet, /provider_changed/);
   assert.match(wallet, /disabled=\{!route\.available\}/);
   assert.match(wallet, /t\("Temporarily unavailable · \{asset\} only", \{ asset: route\.asset \}\)/);
@@ -78,6 +81,7 @@ test("wallet actions use readable labels and route choices have distinct, equal-
   assert.match(wallet, /disabled=\{depositCheckPending\}/);
   assert.doesNotMatch(wallet, /depositPending/);
   assert.match(wallet, /Payout provider · \{provider\}/);
+  assert.match(wallet, /Payment provider · \{provider\}/);
   assert.match(styles, /\.route-choice-actions\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(styles, /@media \(max-width: 520px\) \{\s*\.route-choice-actions\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
 });

@@ -309,6 +309,7 @@ function WalletWorkspaceBody({
     asset: string;
     chain: string;
     amount: number;
+    provider: "2328" | "liamfi" | "local_signer";
   } | null>(null);
   const [balancesVisible, setBalancesVisible] = useState(true);
   const [walletPending, setWalletPending] = useState(false);
@@ -489,15 +490,28 @@ function WalletWorkspaceBody({
   useEffect(() => {
     if (webPaymentProviderSeen.current === webPaymentProvider) return;
     webPaymentProviderSeen.current = webPaymentProvider;
-    if (view !== "deposit" && view !== "withdraw") return;
+    routeChoiceVersion.current += 1;
     setDepositRoutes([]);
     setDepositRoutesError("");
-    if (view === "deposit" && !intent) {
-      setAsset("");
-      setChain("");
-      setStep(0);
+    setAsset("");
+    setChain("");
+    setExpectedAmount("");
+    setIntent(null);
+    setRouteConflict(null);
+    setDepositActionFeedback(null);
+    setCopiedAddress(false);
+    setStep(0);
+    if (!withdrawalSubmitting.current) {
+      setWithdrawAsset("");
+      setWithdrawChain("");
+      setWithdrawAddress("");
+      setWithdrawAmount("");
+      setWithdrawFeeSource("");
+      setWithdrawCode("");
+      setReviewWithdrawal(false);
+      setWithdrawalError("");
     }
-    void loadDepositRoutes();
+    if (view === "deposit" || view === "withdraw") void loadDepositRoutes();
   }, [intent, loadDepositRoutes, view, webPaymentProvider]);
   const listedDepositAssets = [...new Set(depositRoutes.filter((route) => route.deposit_available !== false && route.available !== false).map((route) => route.asset))];
   const preferredDepositAssets =
@@ -515,6 +529,11 @@ function WalletWorkspaceBody({
   const isLiamFiDepositRoute = selectedDepositRoute?.provider === "liamfi";
   const invoiceAmountValid = Number.isFinite(Number(expectedAmount)) && Number(expectedAmount) > 0;
   const isLiamFiInvoice = intent?.provider === "liamfi";
+  const intentProviderLabel = intent?.provider === "liamfi"
+    ? "LiamFi"
+    : intent?.provider === "2328"
+      ? "2328"
+      : "";
   const invoiceExpiryTimestamp = intent?.expires_at ? Date.parse(intent.expires_at) : NaN;
   const invoiceExpiryLabel =
     isLiamFiInvoice && Number.isFinite(invoiceExpiryTimestamp)
@@ -634,10 +653,15 @@ function WalletWorkspaceBody({
         && "provider_changed" in responseBody
         && responseBody.provider_changed === true
       ) {
+        routeChoiceVersion.current += 1;
         setDepositRoutes([]);
         setAsset("");
         setChain("");
+        setExpectedAmount("");
         setIntent(null);
+        setRouteConflict(null);
+        setDepositActionFeedback(null);
+        setCopiedAddress(false);
         setStep(0);
         setDepositRoutesError("");
         void loadDepositRoutes();
@@ -749,6 +773,11 @@ function WalletWorkspaceBody({
         asset: withdrawalPayload.asset,
         chain: withdrawalPayload.chain,
         amount: Number(result.withdrawal?.payout_amount_usd || result.withdrawal?.amount_usd || withdrawalPayload.amount),
+        provider: selectedWithdrawalRoute?.provider === "liamfi"
+          ? "liamfi"
+          : selectedWithdrawalRoute?.provider === "2328"
+            ? "2328"
+            : "local_signer",
       });
       setWithdrawAddress("");
       setWithdrawAmount("");
@@ -770,8 +799,14 @@ function WalletWorkspaceBody({
         setReviewWithdrawal(false);
         setDepositRoutes([]);
         setDepositRoutesError("");
+        setWithdrawAsset("");
+        setWithdrawChain("");
+        setWithdrawAddress("");
+        setWithdrawAmount("");
+        setWithdrawFeeSource("");
+        setWithdrawCode("");
         void loadDepositRoutes();
-        setWithdrawalError(t("Payment provider changed. Review the refreshed network and submit again."));
+        setWithdrawalError(t("Payment routes changed. Choose a network and enter the withdrawal details again."));
         return;
       }
       const responseMessage = error instanceof DeskApiError ? error.responseMessage.trim() : "";
@@ -1050,6 +1085,9 @@ function WalletWorkspaceBody({
                     })}
                   </span>
                 )}
+                {environment === "mainnet" && intentProviderLabel && (
+                  <span>{t("Payment provider · {provider}", { provider: intentProviderLabel })}</span>
+                )}
               </div>
               {!isLiamFiInvoice ? <button
                 type="button"
@@ -1279,6 +1317,9 @@ function WalletWorkspaceBody({
                     <PaymentMark asset={route.asset} compact />{" "}
                     {depositNetworkName(route.chain)} · {route.address}
                   </small>
+                  {(route.provider === "liamfi" || route.provider === "2328") && (
+                    <small>{t("Payment provider · {provider}", { provider: route.provider === "liamfi" ? "LiamFi" : "2328" })}</small>
+                  )}
                 </div>
                 <span
                   className={`activity-status ${depositStatusTone(route.status)}`}
@@ -1325,6 +1366,11 @@ function WalletWorkspaceBody({
                 network: submittedWithdrawal.chain,
               })}
             </small>
+            {submittedWithdrawal.provider !== "local_signer" && (
+              <small>
+                {t("Payout provider · {provider}", { provider: submittedWithdrawal.provider === "liamfi" ? "LiamFi" : "2328" })}
+              </small>
+            )}
           </div>
           <button className="primary-action" onClick={showOverview}>
             {t("Back to wallet")} <ChevronRight />
