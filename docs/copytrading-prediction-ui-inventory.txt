@@ -2276,3 +2276,9 @@ Prediction market settlement and compounding
   for its latest Prediction or Copy Trading settlement and recent customer net;
   allocation remains the funded bot capital, updated by the canonical compound
   share of each settlement.
+
+Prediction Auto-Hunt cadence
+  Completed Polymarket replay cycles are capped per funded bot over a rolling
+  24-hour window: 2 below $500 allocation, 5 from $500 to below $10,000, and
+  10 at $10,000 or above. Per-bot retry times are persisted and randomized
+  around evenly spaced intervals; no customer-facing cadence wording was added.
