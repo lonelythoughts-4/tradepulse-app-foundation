@@ -2332,6 +2332,10 @@ State reviewed: 2027-01-01
   use the shared paper-position and pending-settlement gate before release;
   unresolved positions keep the wallet reserve locked, and bots without a
   paper binding can proceed through the no-position path.
+- Production schema migration: the API and PostgreSQL bot process both skip
+  startup migrations, so `bot_allocation_tranches` was absent after release.
+  The controlled `Store.init()` migration has now created and backfilled the
+  table and indexes. The bot listing query and datastore health check pass.
 - Deployment and verification: backend source and worker are deployed on the
   production host at bot.py SHA-256
   `7acd95d0ca54b02708cc70208a7dc208ead34472f79e1f98f7fe84117afaa398`; the API,
