@@ -2968,7 +2968,7 @@ export function AdminWorkspace({
             aria-label="Operational broadcast message"
             onChange={(e) => setBroadcast(e.target.value)}
             placeholder="Operational message"
-            maxLength={3900}
+            maxLength={4000}
           />
           {broadcastScope === "all" ? (
             <label className="amount-field">Confirm all-user delivery
