@@ -8,7 +8,11 @@ Latest annotation updates: 2027-01-01
   common slots, $500–$9,999.99 uses those same two plus three more, and
   $10,000 or more uses all ten. The schedule is created atomically once per
   UTC day and applies to both resolved-market replay openings and Auto-Hunt
-  buys. Each account claims an eligible slot once; sells and settlement remain
+  buys. Each account can use an eligible slot once. A rejected, reverted, or
+  timed-out buy with no fill releases its slot; a partial fill keeps its slot.
+  Older zero-fill terminal reservations are reconciled before later entries.
+  A slot still requires a qualifying signal and execution, so the schedule
+  caps daily entries without promising a fill. Sells and settlement remain
   available independently of entry pacing. No schedule explanation is added
   to the customer interface.
 - The Live Execution Feed restores the previous 24 hours of fills, settlements,
