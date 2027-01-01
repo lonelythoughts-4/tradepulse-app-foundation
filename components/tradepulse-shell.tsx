@@ -4767,6 +4767,7 @@ export type LiveDashboard = {
     status: string;
     watch_enabled?: boolean;
     expected_amount?: string;
+    provider_amount?: string;
     provider?: string;
     expires_at?: string | null;
   }>;

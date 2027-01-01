@@ -1086,6 +1086,15 @@ function WalletWorkspaceBody({
                 <span>
                   {t("This is a one-time deposit address. Another asset or network cannot be credited automatically.")}
                 </span>
+                {isLiamFiInvoice && intent.expected_amount && intent.provider_amount && (
+                  <span>
+                    {t("Invoice total: {usd}. Send exactly {coinAmount} {asset}.", {
+                      usd: money(Number(intent.expected_amount)),
+                      coinAmount: intent.provider_amount,
+                      asset: intent.asset,
+                    })}
+                  </span>
+                )}
                 {invoiceExpiryLabel && (
                   <span>
                     {t("This invoice address expires {date}. Payments received after expiry are still credited.", {
