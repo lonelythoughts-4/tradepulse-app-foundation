@@ -1097,7 +1097,7 @@ function WalletWorkspaceBody({
                 )}
                 {invoiceExpiryLabel && (
                   <span>
-                    {t("This invoice address expires {date}. Payments received after expiry are still credited.", {
+                    {t("This invoice address expires {date}.", {
                       date: invoiceExpiryLabel,
                     })}
                   </span>
