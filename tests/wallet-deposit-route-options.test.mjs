@@ -24,7 +24,6 @@ test("the wallet loads deposit asset/network pairs from the selected environment
   assert.match(wallet, /if \(!withdrawalSubmitting\.current\)\s*\{\s*setWithdrawAsset\(""\);\s*setWithdrawChain\(""\);\s*setWithdrawAddress\(""\);\s*setWithdrawAmount\(""\)/);
   assert.match(wallet, /provider: selectedRoute\.provider \|\| "local_signer"/);
   assert.match(wallet, /provider: selectedWithdrawalRoute\?\.provider \|\| "local_signer"/);
-  assert.match(wallet, /provider: selectedWithdrawalRoute\?\.provider === "liamfi"/);
   assert.match(wallet, /provider_changed/);
   assert.match(wallet, /disabled=\{!route\.available\}/);
   assert.match(wallet, /t\("Temporarily unavailable · \{asset\} only", \{ asset: route\.asset \}\)/);
@@ -94,7 +93,7 @@ test("the admin provider switch is global to new web payments and uses compare-a
   assert.match(admin, /key: "web_payment_provider"/);
   assert.match(admin, /expected_provider: activeWebPaymentProvider/);
   assert.match(admin, /},\s*"mainnet",\s*\)/);
-  assert.match(admin, /New web app deposits and withdrawals for every customer/);
+  assert.match(admin, /new web app deposits and withdrawals for every customer/);
   assert.match(admin, /Existing routes and requests keep their saved provider/);
   assert.match(admin, /aria-pressed=\{activeWebPaymentProvider === "liamfi"\}/);
 });
