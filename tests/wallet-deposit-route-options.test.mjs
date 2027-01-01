@@ -80,8 +80,7 @@ test("wallet actions use readable labels and route choices have distinct, equal-
   assert.match(wallet, /disabled=\{routeCreatePending\}/);
   assert.match(wallet, /disabled=\{depositCheckPending\}/);
   assert.doesNotMatch(wallet, /depositPending/);
-  assert.match(wallet, /Payout provider · \{provider\}/);
-  assert.match(wallet, /Payment provider · \{provider\}/);
+  assert.doesNotMatch(wallet, /(?:Payout|Payment) provider · \{provider\}/);
   assert.match(styles, /\.route-choice-actions\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(styles, /@media \(max-width: 520px\) \{\s*\.route-choice-actions\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
 });
