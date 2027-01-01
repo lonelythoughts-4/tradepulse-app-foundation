@@ -1,8 +1,16 @@
-TradeMemo Copy-Trading and Polymarket Radar
+TradeMemo Copy-Trading, Polytrading, and Polymarket Radar
 Feature and UI Inventory
 State reviewed: 2027-01-01
 
 Latest annotation updates: 2027-01-01
+- Polytrading is the customer-facing name for the funded Polymarket strategy.
+  Its product card, creation flow, fleet card, detail view, top-up feedback,
+  and radar heading use that name. The internal product key remains
+  `prediction`. Regular web customers can create and manage their own
+  Polytrading bot, view its radar, and use its target and preference controls.
+  The API checks the signed-in user's bot and paper-game ownership. Crypto Copy
+  Trading remains administrator-only, and the Flashback-only workspace keeps
+  its existing product boundary.
 - Prediction Polymarket entries use one persistent randomized UTC-day schedule
   shared by every funded Prediction account. Allocation below $500 uses two
   common slots, $500–$9,999.99 uses those same two plus three more, and
@@ -117,7 +125,7 @@ Latest annotation updates: 2027-01-01
   window, then `IDLE`; Polymarket cards label the prediction metric `Avg
   Resolution Time` and keep Specialty category pills.
 
-Latest annotation updates: 2026-12-26
+Earlier annotation updates: 2026-12-26
 - Copy Trading and Prediction close lifecycle (deployed 2026-12-26 after
   isolated production regression): Close first switches the
   funded bot to `closing`, disables Auto-Hunt, custom subscriptions, target
@@ -238,9 +246,9 @@ Latest annotation updates: 2026-12-26
 PURPOSE
 
 This document describes the current administrator-facing Crypto Copy Trading
-and Polymarket Copy Trading sections: every screen control and displayed
+and customer-facing Polytrading sections: every screen control and displayed
 region, their API and backend wiring, and the state changes currently
-implemented. These sections are hidden from regular customers.
+implemented. Crypto Copy Trading remains hidden from regular customers.
 
 
 1. ENTRY AND ROUTE FLOW
@@ -249,22 +257,24 @@ Entry component: tradeapp/tradepulse-main/components/workspaces/bots-workspace.t
 Radar container: tradeapp/tradepulse-main/components/workspaces/trading-research-workspace.tsx
 Radar dashboard: tradeapp/tradepulse-main/components/workspaces/crosshairs-dashboard.tsx
 
-- The Bots workspace displays the Copy Trading and Polymarket product cards
-  only to administrators when it is not in the Flashback-only workspace:
+- The Bots workspace displays the Crypto Copy Trading product card only to
+  administrators and the Polytrading card to regular customers when it is not
+  in the Flashback-only workspace:
     - Crypto Copy Trading — EVM and Solana DEX traders.
-    - Polymarket Copy Trading — prediction trader radar.
-- Selecting an administrator-visible card stores the feature as either "copy"
-  or "prediction" and switches the workspace view to "research".
-- Non-admin dashboard responses omit Copy Trading and Prediction bots, and the
-  workspace filters those products from fleet cards and direct detail entry.
-  Copy/Prediction bot creation and actions plus radar, target, allocation, and
-  preference endpoints enforce administrator access at the API boundary.
-- Existing Copy Trading and Prediction positions and runtime state are not
-  modified by the visibility restriction.
-- The administrator research view contains a Fleet overview back button and a title that
+    - Polytrading — Polymarket trader radar.
+- Selecting a product stores the internal feature as "copy" or "prediction"
+  and switches the workspace view to "research".
+- Non-admin dashboard responses include each customer's own Polytrading bot;
+  Crypto Copy Trading bots remain hidden. Polytrading creation, bot actions,
+  radar snapshots and streaming, target controls, allocation, and preferences
+  are available only within the signed-in customer's own account and bound
+  paper game. Crypto Copy Trading retains its administrator-only API gates.
+- Existing Copy Trading and Prediction positions and runtime state are
+  unchanged; each customer can view and manage only their own Prediction bot.
+- The research view contains a Fleet overview back button and a title that
   names the selected product. Crypto Copy Trading keeps its radar title;
-  Prediction is titled Polymarket Copy Trading, with Polymarket Trader Radar
-  used for the discovery panel.
+  Prediction is titled Polytrading, with Polymarket Trader Radar used for the
+  discovery panel.
 - The selected feature maps to the API domain string "crypto" or
   "polymarket". The dashboard component is keyed by that domain so changing
   products remounts its polling and stream state under a separate resource

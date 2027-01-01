@@ -8241,7 +8241,9 @@ function LiveTradePulse() {
         ? "Synthetic Indices"
         : bot.product === "memecoin"
           ? "Memecoin"
-          : bot.name,
+          : bot.product === "prediction"
+            ? "Polytrading"
+            : bot.name,
     allocation: money(bot.capital_usd),
     equity: money(bot.capital_usd),
     percent: 0,

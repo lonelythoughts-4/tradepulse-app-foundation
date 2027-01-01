@@ -65,7 +65,7 @@ test("Protection shows credited rows only and Polymarket radar labels stay conci
   assert.match(protection, /item\.status\.toLowerCase\(\) === "credited" && Number\(item\.credit_usd\) > 0/);
   assert.match(protection, /<h2 id="protection-history-title">Wallet credits<\/h2>/);
   assert.match(protection, /Credits added after qualifying losses\./);
-  assert.match(research, /"Polymarket Copy Trading"/);
+  assert.match(research, /"Polytrading"/);
   assert.ok(radar.includes('domain === "crypto" ? ` · ${trader.chain}` : ""'));
   assert.match(radar, /domain === "polymarket" && <div className=\{styles\.specialty\}>/);
 });

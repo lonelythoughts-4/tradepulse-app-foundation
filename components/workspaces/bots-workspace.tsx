@@ -208,7 +208,7 @@ function BotProductCard({ name, description, selected, onClick }: { name: string
   return <DeskLocalized><button className={`product-card ${selected ? "selected" : ""}`} onClick={onClick}><span><strong>{name}</strong><small>{description}</small></span><ChevronRight /></button></DeskLocalized>;
 }
 function EmptyBots({ onLaunch, isAdmin = false }: { onLaunch?: () => void; isAdmin?: boolean }) {
-  return <DeskLocalized><GradientPanel className="empty-bots"><img src="/illustrations/empty-bots.png" alt="No bots running" className="illustration-empty-bots pointer-events-none select-none" draggable={false} decoding="async" loading="eager" /><span className="eyebrow">YOUR BOT FLEET</span><h2>Set up your first automation</h2><p>{isAdmin ? "Choose Memecoin, Synthetic Indices, or Cross-Venue Arbitrage when at least $20 is available." : "Choose Memecoin or Synthetic Indices when at least $20 is available."}</p><button className="empty-bots-action" onClick={onLaunch}>Choose a strategy <ChevronRight size={14} /></button></GradientPanel></DeskLocalized>;
+  return <DeskLocalized><GradientPanel className="empty-bots"><img src="/illustrations/empty-bots.png" alt="No bots running" className="illustration-empty-bots pointer-events-none select-none" draggable={false} decoding="async" loading="eager" /><span className="eyebrow">YOUR BOT FLEET</span><h2>Set up your first automation</h2><p>{isAdmin ? "Choose Memecoin, Synthetic Indices, or Cross-Venue Arbitrage when at least $20 is available." : "Choose Memecoin, Synthetic Indices, or Polytrading when your balance meets its minimum."}</p><button className="empty-bots-action" onClick={onLaunch}>Choose a strategy <ChevronRight size={14} /></button></GradientPanel></DeskLocalized>;
 }
 
 const memecoinNames = MEMECOIN_CORE_NAMES;
@@ -246,7 +246,7 @@ function CompoundSelectionDialog({
   const productLabel = product === "memecoin" ? "Memecoin"
     : product === "arbitrage" ? "Cross-Venue Arbitrage"
       : product === "copytrading" ? "Crypto Copy Trading"
-        : product === "prediction" ? "Polymarket Copy Trading" : "Synthetic";
+        : product === "prediction" ? "Polytrading" : "Synthetic";
   const handling = percent === 0
     ? "Release gains"
     : percent === 50
@@ -420,7 +420,7 @@ export function BotsWorkspace({
   }, [initialBotId, initialView]);
   const displayBots = data.bots
     .filter((bot) => !bot.demo_trial && !bot.demo_credit_only && !closedBotIds.includes(bot.id))
-    .filter((bot) => data.user.is_admin || (bot.product !== "copytrading" && bot.product !== "prediction"))
+    .filter((bot) => data.user.is_admin || bot.product !== "copytrading")
     .map((bot) => ({
       ...bot,
       state: stateOverrides[bot.id] ?? bot.state,
@@ -429,6 +429,7 @@ export function BotsWorkspace({
     }));
   const selected =
     displayBots.find((bot) => bot.id === selectedId) || (selectedId ? undefined : displayBots[0]);
+  const selectedBotLabel = selected?.product === "prediction" ? "Polytrading" : selected?.name || "Bot";
   const memecoinSettledNet = data.memecoin?.pnl_summary?.all_time_usd;
   useEffect(() => {
     if (view !== "detail" || selected?.product !== "arbitrage") return;
@@ -1113,7 +1114,7 @@ export function BotsWorkspace({
   };
   const productLabel = product === "memecoin" ? "Memecoin" : product === "synthetic" ? "Synthetic Indices"
     : product === "arbitrage" ? "Cross-Venue Arbitrage"
-      : product === "copytrading" ? "Crypto Copy Trading" : "Polymarket Copy Trading";
+      : product === "copytrading" ? "Crypto Copy Trading" : "Polytrading";
   const minimumAllocation = product === "copytrading" || product === "prediction" ? 40 : 20;
   const walletBalanceAvailable = Number.isFinite(Number(data.wallet.available))
     ? Math.max(0, Number(data.wallet.available))
@@ -1354,7 +1355,7 @@ export function BotsWorkspace({
       </div>
       </DeskLocalized>
     );
-  if (view === "research" && !flashbackOnly && data.user.is_admin)
+  if (view === "research" && !flashbackOnly && (data.user.is_admin || researchFeature === "prediction"))
     return (
       <DeskLocalized>
         <TradingResearchWorkspace feature={researchFeature} onBack={() => setView("fleet")}
@@ -1407,7 +1408,7 @@ export function BotsWorkspace({
           />
           {!flashbackOnly && data.user.is_admin && <BotProductCard name="Crypto Copy Trading" description="Fund a Crypto Radar strategy"
             selected={product === "copytrading"} onClick={() => { setProduct("copytrading"); setAmount("40"); setInitialCompoundPercent(0); }} />}
-          {!flashbackOnly && data.user.is_admin && <BotProductCard name="Polymarket Copy Trading" description="Fund a prediction trader strategy"
+          {!flashbackOnly && data.environment === "mainnet" && <BotProductCard name="Polytrading" description="Fund a prediction trader strategy"
             selected={product === "prediction"} onClick={() => { setProduct("prediction"); setAmount("40"); setInitialCompoundPercent(0); }} />}
         </div>
         <div className="amount-input">
@@ -1665,7 +1666,7 @@ export function BotsWorkspace({
         <GradientPanel className="detail-hero">
           <div>
             <span className="eyebrow">{selected.product === "arbitrage" ? "CROSS-VENUE ARBITRAGE" : "BOT"}</span>
-            <h2>{selected.name}</h2>
+            <h2>{selectedBotLabel}</h2>
             <span className={`status-chip ${paused || awaitingAuthorization || isClosing ? "paused" : "running"}`}>
               <i />
               {isClosing ? "closing protected positions" : awaitingAuthorization ? "activation pending" : paused ? "paused" : "active"}
@@ -2108,7 +2109,7 @@ export function BotsWorkspace({
                     setTopUpFeedback({
                       kind: "success",
                       amount: topUpAmount,
-                      botName: selected.name,
+                      botName: selectedBotLabel,
                     });
                   }
                 }}
@@ -2178,8 +2179,8 @@ export function BotsWorkspace({
             </button>
           </div>
           {closeReview && (
-            <AccessibleDialog label={`Close ${selected.name}`} onClose={() => setCloseReview(false)} dismissible={!isActionPending(`bot:${selected.id}:close`)}>
-              <h2>Close {selected.name}?</h2>
+            <AccessibleDialog label={`Close ${selectedBotLabel}`} onClose={() => setCloseReview(false)} dismissible={!isActionPending(`bot:${selected.id}:close`)}>
+              <h2>Close {selectedBotLabel}?</h2>
               <p>{selected.product === "arbitrage"
                 ? "Closing stops future opportunities. If a position is open, let it settle and retry. Settled results update your TradeMemo wallet and bot balance. The reserved allocation returns when the strategy closes."
                 : selected.product === "copytrading" || selected.product === "prediction"
@@ -2315,7 +2316,7 @@ export function BotsWorkspace({
               <div className="fleet-bot-head">
                 <div>
                   <div className="bot-title">
-                    <strong>{bot.name}</strong>
+                    <strong>{bot.product === "prediction" ? "Polytrading" : bot.name}</strong>
                     <span className={`status-chip ${statusTone}`}>
                       <i />
                       {status}
