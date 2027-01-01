@@ -2296,3 +2296,36 @@ Prediction Auto-Hunt cadence
   cryptographically randomized around evenly spaced times. Pending and open
   entries occupy the next slot; exits remain available to complete a cycle.
   No customer-facing cadence wording was added.
+
+16. PER-FUNDING ALLOCATION MATURITY
+Copy Trading and Prediction
+State reviewed: 2027-01-01
+
+- New Copy Trading and Prediction allocations and cash-funded top-ups each
+  create their own durable 30-day release tranche. Bonus-funded amounts are
+  excluded from cash tranches and continue to follow their original grant
+  expiry and allocation clock.
+- The allocation review states the 30-day term before bot creation. The top-up
+  control states the return rule before submission. The close review says that
+  closing stops new trades, open positions settle first, and each cash tranche
+  returns on its own maturity.
+- Closing changes the bot to `closing` to block new entries. The API only marks
+  allocation release ready after the copy engine reports no open positions or
+  pending settlements and the canonical store reports no trade-locked funds.
+  A background worker releases matured tranches idempotently; the bot remains
+  visible in `closing` while any tranche is still held, then leaves the fleet
+  after the final release.
+- Settled losses reduce existing cash tranches FIFO after any untracked
+  compounded gain is consumed. Compounded cash above funded tranche balances
+  returns after positions settle. Each wallet release has a canonical positive
+  `bot_allocation_release` ledger row.
+- Copy activity uses an approved market label when available and falls back to
+  `Memecoin` when a cold lookup yields only a contract or chain-qualified ID.
+- Existing allocations are backfilled as one legacy cash tranche because the
+  prior schema did not record the cash/bonus split for each historical top-up.
+  Its 30-day clock starts from the latest known bot creation or top-up time.
+  Future allocations and top-ups retain exact per-funding amounts and dates.
+- State transitions: `running|paused|awaiting_authorization` → `closing`;
+  settlement gate → release ready; each due tranche → `released`; bot remains
+  `closing` until all cash tranches release, then becomes `scuttled`.
+- Deployment and verification: pending.

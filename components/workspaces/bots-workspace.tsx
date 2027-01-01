@@ -1538,6 +1538,9 @@ export function BotsWorkspace({
                 {product === "arbitrage" && <span>EXECUTION <b>100% ALLOCATION · 1:1</b></span>}
                 {product === "arbitrage" && <span>SETTLEMENT <b>TRADEMEMO WALLET + BOT BALANCE</b></span>}
               </div>
+              {(product === "copytrading" || product === "prediction") && (
+                <p>Each cash allocation and top-up remains committed for 30 days from funding. Closing stops new trades; each amount returns after its own 30-day period.</p>
+              )}
               {product === "memecoin" && <>
                 <p>Future top-ups are included automatically.</p>
                 <label className="toggle-row">
@@ -1602,6 +1605,7 @@ export function BotsWorkspace({
       const paused = selected.state === "paused";
       const awaitingAuthorization = selected.product === "memecoin" && selected.state === "awaiting_authorization";
       const isClosing = selected.state === "closing";
+      const isTimedCopyProduct = selected.product === "copytrading" || selected.product === "prediction";
       const topUpAmount = Number(amount);
       const availableBalance = Number.isFinite(data.wallet.available) ? Math.max(0, data.wallet.available) : 0;
       const configuredMinimum = Number(data.min_bot_investment_usd);
@@ -1682,6 +1686,17 @@ export function BotsWorkspace({
             <strong>{money(Number(selected.hwm_usd ?? selected.capital_usd))}</strong>
           </GradientPanel>
         </div>
+        {isClosing && isTimedCopyProduct && Number(selected.allocation_release_ready || 0) === 1 && Number(selected.allocation_locked_usd || 0) > 0 && (
+          <GradientPanel className="compound-panel">
+            <span>REMAINING ALLOCATION</span>
+            <strong>{money(Number(selected.allocation_locked_usd || 0))}</strong>
+            <p>
+              {selected.next_allocation_release_at
+                ? `Next return: ${new Date(Number(selected.next_allocation_release_at) * 1_000).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" })} UTC.`
+                : "Remaining funds will return after their release dates."}
+            </p>
+          </GradientPanel>
+        )}
         {selected.product === "memecoin" && (
           <GradientPanel className="compound-panel memecoin-market-panel">
             <span className="eyebrow">LIVE MARKET CHART</span>
@@ -2066,6 +2081,7 @@ export function BotsWorkspace({
                   aria-label="Product top-up amount"
                 />
               </div>
+              {isTimedCopyProduct && <p className="minimum-hint">If you close the bot, this cash top-up becomes available after its 30-day term.</p>}
               <button
                 className="small-action"
                 disabled={isActionPending(`bot:${selected.id}:topup`)}
@@ -2167,7 +2183,7 @@ export function BotsWorkspace({
               <p>{selected.product === "arbitrage"
                 ? "Closing stops future opportunities. If a position is open, let it settle and retry. Settled results update your TradeMemo wallet and bot balance. The reserved allocation returns when the strategy closes."
                 : selected.product === "copytrading" || selected.product === "prediction"
-                  ? "This closes the funded strategy. Its remaining allocation returns to your available balance."
+                  ? "Closing stops new trades, and open positions settle first. The cash portion of each allocation and top-up returns after its own 30-day period."
                 : isClosing
                 ? selected.product === "synthetic"
                   ? "Synthetic Auto is stopped. Close any remaining Synthetic positions, then finish closing here to return the remaining allocation."

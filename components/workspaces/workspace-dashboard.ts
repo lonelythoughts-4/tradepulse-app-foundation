@@ -35,6 +35,9 @@ export type WorkspaceDashboard = {
     hwm_usd?: number;
     compound_percent: number;
     settled_cycles?: number;
+    allocation_locked_usd?: number;
+    next_allocation_release_at?: number | null;
+    allocation_release_ready?: number;
     demo_trial?: number;
     demo_credit_only?: boolean;
     environment?: string;

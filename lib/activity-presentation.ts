@@ -190,6 +190,9 @@ export function describeActivity(entry: ActivityRecord): ActivityPresentation {
   if (kind === "bot_topup") {
     return { title: "Strategy allocation funded", summary: "Capital moved from your wallet into the strategy allocation", status };
   }
+  if (kind === "bot_allocation_release") {
+    return { title: "Strategy allocation returned", summary: "Matured allocation funds returned to your available balance", status };
+  }
   if (kind === "admin_funding") {
     return { title: "Wallet funding credited", summary: "Funds added to your available wallet balance", status };
   }
