@@ -46,6 +46,13 @@ type DepositRouteOption = {
   withdrawal_available?: boolean;
 };
 
+type WalletRequest = (
+  path: string,
+  options?: RequestInit,
+  environment?: "mainnet" | "testnet",
+  timeoutMs?: number,
+) => Promise<any>;
+
 const depositStatusLabel = (
   t: (phrase: string) => string,
   status: string,
@@ -187,7 +194,7 @@ export function WalletWorkspace({
 }: {
   store: DeskStore;
   poll: (signal: AbortSignal) => Promise<LiveDashboard>;
-  request: (path: string, options?: RequestInit, environment?: "mainnet" | "testnet") => Promise<any>;
+  request: WalletRequest;
   environment: "mainnet" | "testnet";
   onWalletUpdate: (update: {
     wallet?: Partial<LiveDashboard["wallet"]>;
@@ -245,7 +252,7 @@ function WalletWorkspaceBody({
 }: {
   data: LiveDashboard;
   hasLoadedData: boolean;
-  request: (path: string, options?: RequestInit, environment?: "mainnet" | "testnet") => Promise<any>;
+  request: WalletRequest;
   environment: "mainnet" | "testnet";
   onWalletUpdate: (update: {
     wallet?: Partial<LiveDashboard["wallet"]>;
