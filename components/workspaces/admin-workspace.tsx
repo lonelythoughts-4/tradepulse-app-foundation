@@ -2794,9 +2794,9 @@ export function AdminWorkspace({
           </div>
         </GradientPanel>
         <GradientPanel className="admin-table deposit-bonus-control">
-          <span className="eyebrow">2328 MAINNET PAYMENTS</span>
+          <span className="eyebrow">MAINNET DEPOSITS</span>
           <h2>Deposit bonus</h2>
-          <p>Applies immediately to future confirmed 2328 mainnet payments. It increases the available balance only; the customer’s deposit card and history continue to show the payment they made.</p>
+          <p>Applies to future confirmed mainnet deposits. It increases the available balance only; the customer’s deposit card and history continue to show the amount paid.</p>
           <div className="admin-row">
             <div>
               <strong>Active bonus</strong>
