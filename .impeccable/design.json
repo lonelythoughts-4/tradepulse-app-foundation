@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T16:05:05Z",
+  "title": "Design System: TradeMemo",
+  "extensions": {
+    "colorMeta": {
+      "light-background": { "role": "neutral", "displayName": "Warm Paper Ground", "canonical": "#f4f1ea", "tonalRamp": ["#0c0b08", "#24211c", "#3d3a35", "#58554f", "#74716b", "#928f88", "#c0bdb8", "#efeeed"] },
+      "light-surface": { "role": "neutral", "displayName": "Ivory Surface", "canonical": "#fffdf8", "tonalRamp": ["#0c0b09", "#23211e", "#3c3a36", "#575551", "#73716d", "#918f8a", "#bfbdba", "#efeeed"] },
+      "light-raised-surface": { "role": "neutral", "displayName": "Raised Light Surface", "canonical": "#e8e9e7", "tonalRamp": ["#0b0b0a", "#212220", "#3a3b39", "#555554", "#717270", "#8e8f8e", "#bdbebc", "#eeeeee"] },
+      "light-foreground": { "role": "neutral", "displayName": "Slate Ink", "canonical": "#172032", "tonalRamp": ["#070b15", "#182133", "#303b4e", "#4b556a", "#667288", "#8490a6", "#b4bed1", "#eceef4"] },
+      "light-muted-foreground": { "role": "neutral", "displayName": "Muted Slate", "canonical": "#59657a", "tonalRamp": ["#060b14", "#182233", "#303b4e", "#4a566a", "#667288", "#8390a6", "#b3bed1", "#eceff4"] },
+      "light-accent": { "role": "primary", "displayName": "Light Indigo Accent", "canonical": "#5264d9", "tonalRamp": ["#04022f", "#120a65", "#232295", "#3844b6", "#5163d8", "#6c82fa", "#a9bafb", "#e9eeff"] },
+      "light-border": { "role": "neutral", "displayName": "Light Hairline Border", "canonical": "rgba(28,42,65,.15)", "tonalRamp": ["rgba(28,42,65,.04)", "rgba(28,42,65,.08)", "rgba(28,42,65,.12)", "rgba(28,42,65,.15)", "rgba(28,42,65,.2)", "rgba(28,42,65,.3)", "rgba(28,42,65,.45)", "rgba(28,42,65,.6)"] },
+      "dark-background": { "role": "neutral", "displayName": "Near-Black Ground", "canonical": "#07090d", "tonalRamp": ["#07090d", "#1b1f26", "#363c45", "#535c69", "#737e8f", "#95a1b2", "#bdc5d2", "#eef1f7"] },
+      "dark-surface": { "role": "neutral", "displayName": "Deep Surface", "canonical": "#0d1112", "tonalRamp": ["#090c0c", "#1e2224", "#373b3d", "#515657", "#6d7374", "#8b9092", "#babfc0", "#edefef"] },
+      "dark-raised-surface": { "role": "neutral", "displayName": "Raised Dark Surface", "canonical": "#151b19", "tonalRamp": ["#090c0b", "#1d2321", "#363c3a", "#505755", "#6c7371", "#89918e", "#b9bfbd", "#edefee"] },
+      "dark-foreground": { "role": "neutral", "displayName": "Warm Ivory Ink", "canonical": "#f4efe3", "tonalRamp": ["#0d0b07", "#252118", "#3e3a31", "#59554b", "#767167", "#938f84", "#c1bdb4", "#efeeec"] },
+      "dark-muted-foreground": { "role": "neutral", "displayName": "Sage-Gray Supporting Text", "canonical": "#aeb2a7", "tonalRamp": ["#0a0c08", "#20231b", "#393c33", "#53574d", "#707369", "#8d9186", "#bcbfb6", "#eeefec"] },
+      "dark-accent": { "role": "primary", "displayName": "Warm Gold Accent", "canonical": "#e8b650", "tonalRamp": ["#110a00", "#2d1f00", "#4c3603", "#6d500e", "#906b14", "#b6860b", "#dfb76c", "#f7eddb"] },
+      "dark-accent-strong": { "role": "primary", "displayName": "Strong Warm Gold", "canonical": "#f3cb72", "tonalRamp": ["#110a00", "#2c1f01", "#4b3704", "#6a510f", "#8d6c15", "#af892b", "#d9ba76", "#f6eedd"] },
+      "light-positive": { "role": "secondary", "displayName": "Light Green Positive", "canonical": "#2f7d55", "tonalRamp": ["#010f06", "#052917", "#024729", "#0f653f", "#36835b", "#55a277", "#92ceaa", "#e4f3e9"] },
+      "dark-positive": { "role": "secondary", "displayName": "Dark Green Positive", "canonical": "#4ea56f", "tonalRamp": ["#001005", "#002a13", "#044725", "#116639", "#2b8551", "#4da46e", "#8dd0a3", "#e3f3e7"] },
+      "light-warning": { "role": "tertiary", "displayName": "Light Amber Review", "canonical": "#745300", "tonalRamp": ["#120a00", "#2e1f00", "#4d3603", "#6d500e", "#8d6b26", "#ac8946", "#d7b985", "#f5eee0"] },
+      "dark-warning": { "role": "tertiary", "displayName": "Dark Amber Review", "canonical": "#fbbf24", "tonalRamp": ["#110a01", "#2c1f04", "#4c3701", "#6c500b", "#8f6b10", "#b58701", "#e5b64e", "#f9edd6"] },
+      "light-danger": { "role": "tertiary", "displayName": "Light Red Risk", "canonical": "#b64839", "tonalRamp": ["#1e0100", "#450401", "#6f0e05", "#95291d", "#b7493a", "#da6857", "#faa495", "#fee9e5"] },
+      "dark-danger": { "role": "tertiary", "displayName": "Dark Coral Risk", "canonical": "#d6654c", "tonalRamp": ["#1c0200", "#420a01", "#6b1805", "#962a11", "#b84a32", "#da694f", "#faa490", "#fee9e4"] },
+      "dark-border": { "role": "neutral", "displayName": "Dark Hairline Border", "canonical": "rgba(244,239,227,.14)", "tonalRamp": ["rgba(244,239,227,.04)", "rgba(244,239,227,.08)", "rgba(244,239,227,.12)", "rgba(244,239,227,.14)", "rgba(244,239,227,.18)", "rgba(244,239,227,.24)", "rgba(244,239,227,.32)", "rgba(244,239,227,.4)"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Product Heading", "purpose": "Page, panel, and balance hierarchy." },
+      "body": { "displayName": "Body Copy", "purpose": "Instructions, supporting copy, and controls." },
+      "label": { "displayName": "Operational Data", "purpose": "Statuses, facts, financial data, and compact metadata." }
+    },
+    "shadows": [
+      { "name": "panel-depth", "value": "0 1px 2px #0006, 0 8px 24px #00000059, 0 24px 64px #00000040", "purpose": "Layered depth for the recurring dark operations panel." },
+      { "name": "modal-depth", "value": "0 20px 60px rgba(0,0,0,.55)", "purpose": "Separate consequential review surfaces from active work." }
+    ],
+    "motion": [
+      { "name": "micro-feedback", "value": "120ms", "purpose": "Small control feedback." },
+      { "name": "action-feedback", "value": "160ms", "purpose": "Button feedback transitions." },
+      { "name": "state-transition", "value": "220ms", "purpose": "Semantic status and state changes." },
+      { "name": "panel-transition", "value": "240ms", "purpose": "Panel and layout transitions." },
+      { "name": "navigation-draw", "value": ".55s ease-out", "purpose": "Active mobile navigation icon draw." },
+      { "name": "card-reveal", "value": ".55s", "purpose": "Staggered workspace card entrance." }
+    ],
+    "breakpoints": [
+      { "name": "compact-control", "value": "420px" },
+      { "name": "narrow-layout", "value": "520px" },
+      { "name": "tablet-grid", "value": "700px" },
+      { "name": "navigation-pivot", "value": "861px" },
+      { "name": "desktop-density", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary action",
+      "kind": "button",
+      "refersTo": "primary-action",
+      "description": "Blue-violet gradient action for safeguarded workflows.",
+      "html": "<button class=\"ds-primary-action\">Review and continue</button>",
+      "css": ".ds-primary-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 13px;border:1px solid rgba(174,183,255,.34);border-radius:8px;background:linear-gradient(180deg,rgba(145,154,245,.92),rgba(105,117,218,.92));color:#080a12;font:700 12px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 0 rgba(38,45,96,.95),0 4px 10px rgba(7,9,13,.28);transition:transform .15s,box-shadow .15s,filter .15s}.ds-primary-action:hover{filter:brightness(1.04)}.ds-primary-action:active{transform:translateY(2px)}"
+    },
+    {
+      "name": "Dark workspace surface card",
+      "kind": "card",
+      "refersTo": "surface-card-dark",
+      "description": "Dark workspace card with a fine gradient edge and layered shadow.",
+      "html": "<section class=\"ds-card\"><span>ACCOUNT STATE</span><strong>Current balance</strong></section>",
+      "css": ".ds-card{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid transparent;border-radius:12px;background:linear-gradient(#0c1017,#0c1017) padding-box,linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03)) border-box;color:#f4efe3;box-shadow:0 1px 2px #0006,0 8px 24px #00000059,0 24px 64px #00000040}.ds-card span{color:#aeb2a7;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.14em}.ds-card strong{font:600 20px 'Space Grotesk',sans-serif}"
+    },
+    {
+      "name": "Workspace navigation row",
+      "kind": "nav",
+      "description": "Route control with muted default and theme-accent active state.",
+      "html": "<button class=\"ds-nav-row ds-nav-row-active\"><svg viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M3 9.5 10 4l7 5.5v6a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1z\"/></svg><span>Dashboard</span></button>",
+      "css": ".ds-nav-row{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:0;border-radius:8px;background:transparent;color:var(--muted-foreground,#aeb2a7);font:14px Inter,ui-sans-serif,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .16s,color .16s}.ds-nav-row svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.ds-nav-row:hover,.ds-nav-row-active{background:color-mix(in srgb,var(--primary,#e8b650) 12%,transparent);color:var(--foreground,#f4efe3)}.ds-nav-row:focus-visible{outline:2px solid var(--primary,#e8b650);outline-offset:3px}"
+    },
+    {
+      "name": "Amount field",
+      "kind": "input",
+      "description": "Large mono financial amount entry with an accent boundary.",
+      "html": "<label class=\"ds-amount-field\"><span>$</span><input value=\"0.00\" aria-label=\"Amount\"></label>",
+      "css": ".ds-amount-field{display:flex;align-items:center;padding:18px 20px;border:1px solid var(--border,rgba(244,239,227,.14));border-bottom-color:color-mix(in srgb,var(--tp-accent,#e8b650) 60%,transparent);border-radius:10px;background:var(--tp-surface,#0d1112)}.ds-amount-field>span{color:var(--tp-accent,#e8b650);font:600 24px 'JetBrains Mono',monospace}.ds-amount-field input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--tp-ink,#f4efe3);font:500 clamp(32px,8vw,56px) 'JetBrains Mono',monospace;letter-spacing:-.06em}.ds-amount-field:focus-within{box-shadow:0 0 0 4px color-mix(in srgb,var(--tp-accent,#e8b650) 16%,transparent)}"
+    },
+    {
+      "name": "Semantic status chip",
+      "kind": "chip",
+      "description": "Compact operational label whose tint and text follow its represented state.",
+      "html": "<span class=\"ds-status-chip\"><i></i> running</span>",
+      "css": ".ds-status-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border-radius:5px;background:color-mix(in srgb,var(--tp-positive,#4ea56f) 13%,transparent);color:var(--tp-positive,#4ea56f);font:600 10px 'JetBrains Mono',monospace}.ds-status-chip i{width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor}"
+    },
+    {
+      "name": "Review modal",
+      "kind": "custom",
+      "description": "Dark review layer for consequential actions.",
+      "html": "<div class=\"ds-modal-scrim\"><section class=\"ds-modal\"><span>FINAL REVIEW</span><h2>Review action</h2><p>Confirm the details before continuing.</p><button>Confirm</button></section></div>",
+      "css": ".ds-modal-scrim{display:grid;place-items:end center;min-height:260px;padding:16px;background:rgba(2,4,8,.72)}.ds-modal{width:min(100%,480px);padding:23px;border:1px solid var(--border,rgba(244,239,227,.14));border-radius:12px;background:linear-gradient(#0c1017,#0c1017) padding-box,linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03)) border-box;color:#f4efe3;box-shadow:0 20px 60px rgba(0,0,0,.55)}.ds-modal>span{color:#aeb2a7;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.14em}.ds-modal h2{margin:7px 0 0;font:600 22px 'Space Grotesk',sans-serif}.ds-modal p{color:#aeb2a7;font:13px/1.6 Inter,ui-sans-serif,system-ui,sans-serif}.ds-modal button{width:100%;margin-top:17px;border:1px solid rgba(174,183,255,.34);border-radius:8px;padding:10px 13px;background:linear-gradient(180deg,rgba(145,154,245,.92),rgba(105,117,218,.92));color:#080a12;font:700 12px Inter,ui-sans-serif,system-ui,sans-serif;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 0 rgba(38,45,96,.95),0 4px 10px rgba(7,9,13,.28)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Telegram-Confirmed Operations Desk",
+    "overview": "TradeMemo is a compact operations desk for Telegram-authenticated trading, wallet, and support workflows. The first-visit theme is warm light; a saved preference selects the dark workspace. Both keep financial state, safeguards, and action boundaries ahead of decoration.\n\nThe light theme uses indigo for navigation and selected states; the dark workspace uses warm gold for theme-aware accents. Core primary buttons retain their blue-violet gradient in both themes. Green, amber, and red remain operational signals. Space Grotesk, Inter, and JetBrains Mono are loaded with Next's font loader, pairing compact geometric headings with readable copy and tabular data. Hand-drawn illustrations are reserved for onboarding, recovery, completion, and exception states.",
+    "keyCharacteristics": [
+      "Warm-paper surfaces are the first-visit default, with a layered dark alternative.",
+      "Indigo accents the light theme; warm gold accents the dark workspace, while primary buttons keep their blue-violet gradient.",
+      "Green, amber, and red consistently signal positive, review/pending, and dangerous states.",
+      "Space Grotesk headings, Inter body copy, and JetBrains Mono data labels are loaded through Next's font loader.",
+      "Desktop sidebar and mobile bottom-navigation shells around the same workspace."
+    ],
+    "rules": [
+      { "name": "Semantic Color Rule", "body": "Green, amber, and red communicate state. Do not repurpose them as ornamental theme colors.", "section": "colors" }
+    ],
+    "dos": [
+      "Do preserve the warm-light default and the distinct dark workspace palette, semantic status colors, hand-drawn exception-state illustrations, and compact data typography.",
+      "Do use the theme-specific accent for selection and action feedback; keep state colors reserved for their meanings.",
+      "Do keep risky financial actions explicit through review surfaces, factual summaries, and destructive-action treatment.",
+      "Do maintain one task model across the desktop sidebar and mobile bottom navigation.",
+      "Do use existing icons from public/icons/ or existing inline SVG treatments and existing illustrations from public/illustrations/."
+    ],
+    "donts": [
+      "Don't introduce an unrelated brand direction, alternative icon library, or replacement illustration style.",
+      "Don't make green, amber, or red decorative; their incumbent meaning is operational state.",
+      "Don't collapse distinct wallet, deposit, withdrawal, support, and recovery flows into a generic form surface.",
+      "Don't treat legacy/mock screen definitions or disabled JSX branches as the live product without first reconciling them with the API-backed implementations."
+    ]
+  }
+}

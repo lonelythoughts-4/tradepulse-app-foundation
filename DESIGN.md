@@ -12,7 +12,7 @@ colors:
   light-warning: "#745300"
   light-danger: "#b64839"
   light-border: "rgba(28,42,65,.15)"
-  dark-background: "#090c0d"
+  dark-background: "#07090d"
   dark-surface: "#0d1112"
   dark-raised-surface: "#151b19"
   dark-foreground: "#f4efe3"
@@ -48,16 +48,14 @@ spacing:
   space-7: "32px"
 components:
   primary-action:
-    backgroundColor: "{colors.dark-accent}"
-    textColor: "#211a0d"
     rounded: "{rounded.sm}"
-    padding: "12px 14px"
+    padding: "10px 13px"
   surface-card-light:
     backgroundColor: "{colors.light-surface}"
     rounded: "{rounded.md}"
     padding: "18px"
   surface-card-dark:
-    backgroundColor: "{colors.dark-surface}"
+    backgroundColor: "#0c1017"
     rounded: "{rounded.md}"
     padding: "18px"
 ---
@@ -70,12 +68,12 @@ components:
 
 TradeMemo is a compact operations desk for Telegram-authenticated trading, wallet, and support workflows. The first-visit theme is warm light; a saved preference selects the dark workspace. Both keep financial state, safeguards, and action boundaries ahead of decoration.
 
-The light theme uses indigo for navigation and selected states; the dark theme uses warm gold for its accent and primary actions. Green, amber, and red remain operational signals. Space Grotesk, Inter, and JetBrains Mono are loaded with Next's font loader, pairing compact geometric headings with readable copy and tabular data. Hand-drawn illustrations are reserved for onboarding, recovery, completion, and exception states.
+The light theme uses indigo for navigation and selected states; the dark workspace uses warm gold for theme-aware accents. Core primary buttons retain their blue-violet gradient in both themes. Green, amber, and red remain operational signals. Space Grotesk, Inter, and JetBrains Mono are loaded with Next's font loader, pairing compact geometric headings with readable copy and tabular data. Hand-drawn illustrations are reserved for onboarding, recovery, completion, and exception states.
 
 **Key Characteristics:**
 
 - Warm-paper surfaces are the first-visit default, with a layered dark alternative.
-- Indigo accents the light theme; warm gold accents the dark theme and primary actions.
+- Indigo accents the light theme; warm gold accents the dark workspace, while primary buttons keep their blue-violet gradient.
 - Green, amber, and red consistently signal positive, review/pending, and dangerous states.
 - Space Grotesk headings, Inter body copy, and JetBrains Mono data labels are loaded through Next's font loader.
 - Desktop sidebar and mobile bottom-navigation shells around the same workspace.
@@ -87,7 +85,8 @@ The palette changes with the saved theme: warm paper and indigo in light mode, n
 ### Primary
 
 - **Indigo light-theme accent** (`light-accent`): Active navigation, selected segments, focus treatment, and selected states in the default theme.
-- **Warm-gold dark-theme accent** (`dark-accent`): Primary actions, active navigation, selected states, and focus treatment in the dark workspace.
+- **Warm-gold dark-theme accent** (`dark-accent`): Theme-aware selection and feedback in the dark workspace.
+- **Blue-violet primary button**: A blue-violet gradient with dark ink remains the core primary-action treatment in both themes.
 
 ### Secondary
 
@@ -99,7 +98,7 @@ The palette changes with the saved theme: warm paper and indigo in light mode, n
 
 - **Warm-paper ground** (`light-background`) and **ivory surface** (`light-surface`): Default application background and raised panels.
 - **Slate ink** (`light-foreground`) and **muted slate** (`light-muted-foreground`): Light-theme content and label hierarchy.
-- **Near-black ground** (`dark-background`) and **deep green-black surfaces** (`dark-surface`, `dark-raised-surface`): Dark-theme background and layered panels.
+- **Near-black ground** (`dark-background`), **deep card surface** (`#0c1017`), and **green-black workspace surfaces** (`dark-surface`, `dark-raised-surface`): Dark-theme background and layered panels.
 - **Warm ivory ink** (`dark-foreground`) and **soft sage-gray** (`dark-muted-foreground`): Dark-theme content and supporting labels.
 - **Theme-specific hairline borders** (`light-border`, `dark-border`): Quietly separate surfaces without introducing table-like boxes.
 
@@ -126,7 +125,7 @@ The palette changes with the saved theme: warm paper and indigo in light mode, n
 
 ## Layout
 
-Desktop uses a fixed, collapsible 236px sidebar (72px collapsed) with independently scrolling main content. The central workspace is constrained to 1200px and uses 42px horizontal desktop padding at 1024px and above.
+Desktop uses a fixed, collapsible 236px sidebar (72px collapsed) beside the main workspace. The workspace is generally constrained to 1200px and uses 42px horizontal padding at 1024px and above.
 
 Mobile hides the sidebar and fixes a scrollable bottom navigation to the viewport. Main content reserves bottom space for it. The primary desktop-to-mobile navigation pivot occurs at 861px; component grids add layouts at 700px and desktop density increases at 1024px. Additional narrow-screen conditions occur around 520px and 420px.
 
@@ -144,7 +143,7 @@ The shape language is softly rounded: 7–10px for buttons, form fields, and com
 
 ### Buttons
 
-- **Primary:** Warm-gold fill with dark ink, a bold compact label, 8px corners, and a shallow raised treatment. Workflow actions may be compact or full-width.
+- **Primary:** Blue-violet gradient fill with near-black ink, a bold compact label, 8px corners, and a shallow raised treatment. The core button uses 10px by 13px padding; workflow variants may be compact or full-width.
 - **Secondary / text action:** Transparent or theme-surface controls using the active theme accent with minimal borders.
 - **Danger:** Use the semantic risk color only for a genuinely destructive or negative state.
 - **Focus:** A visible 2px theme-accent outline with offset; some controls add contextual rings.
