@@ -1,8 +1,16 @@
 TradeMemo Copy-Trading and Polymarket Radar
 Feature and UI Inventory
-State reviewed: 2026-12-30
+State reviewed: 2027-01-01
 
-Latest annotation updates: 2026-12-30
+Latest annotation updates: 2027-01-01
+- Prediction Polymarket entries use one persistent randomized UTC-day schedule
+  shared by every funded Prediction account. Allocation below $500 uses two
+  common slots, $500–$9,999.99 uses those same two plus three more, and
+  $10,000 or more uses all ten. The schedule is created atomically once per
+  UTC day and applies to both resolved-market replay openings and Auto-Hunt
+  buys. Each account claims an eligible slot once; sells and settlement remain
+  available independently of entry pacing. No schedule explanation is added
+  to the customer interface.
 - The Live Execution Feed restores the previous 24 hours of fills, settlements,
   and target events on entry and after reload. Older canonical activity, receipt,
   and settlement records remain intact outside this recent feed view. The feed
