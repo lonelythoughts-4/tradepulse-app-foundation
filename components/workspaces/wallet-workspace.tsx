@@ -615,7 +615,12 @@ function WalletWorkspaceBody({
       if (isLiamFiInvoiceRequest) {
         requestOptions.headers = { "Idempotency-Key": idempotencyKey };
       }
-      const result = await request("/v1/deposits/routes", requestOptions, environment);
+      const result = await request(
+        "/v1/deposits/routes",
+        requestOptions,
+        environment,
+        isLiamFiInvoiceRequest ? 55_000 : 15_000,
+      );
       const createdIntent = result.intent as LiveDashboard["deposits"][number];
       if (
         isLiamFiInvoiceRequest &&

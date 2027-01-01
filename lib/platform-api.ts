@@ -31,10 +31,12 @@ export async function proxyPlatformRequest(request: NextRequest, upstreamPath: s
   headers.set('x-tradepulse-request-id', requestId)
 
   const hasBody = !['GET', 'HEAD'].includes(request.method)
-  const timeoutMs = upstreamPath === '/v1/admin/autousers/runs'
-    || /^\/v1\/admin\/sweeps\/[^/]+$/.test(upstreamPath)
-    ? 55_000
-    : 30_000
+  const timeoutMs = upstreamPath === '/v1/deposits/routes' && request.method === 'POST'
+    ? 50_000
+    : (upstreamPath === '/v1/admin/autousers/runs'
+      || /^\/v1\/admin\/sweeps\/[^/]+$/.test(upstreamPath))
+      ? 55_000
+      : 30_000
   try {
     const upstream = await fetch(url, {
       method: request.method,
