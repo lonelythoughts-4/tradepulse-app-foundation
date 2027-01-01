@@ -23,7 +23,7 @@ test("Dashboard shows the first-automation card when the fleet is empty", async 
   assert.match(shell, /bots\.length > 0 && \(/);
   assert.match(shell, /<button className="view-all" onClick={onManage}>\s*Manage/);
   assert.match(botsWorkspace, /<h2>Set up your first automation<\/h2>/);
-  assert.match(botsWorkspace, /Choose Memecoin or Synthetic Indices when at least \$20 is available\./);
+  assert.match(botsWorkspace, /Choose Memecoin, Synthetic Indices, or Polytrading when your balance meets its minimum\./);
   assert.match(botsWorkspace, /Choose a strategy/);
   assert.match(botsWorkspace, /EmptyBots onLaunch=\{\(\) => setView\("create"\)\}/);
 });
