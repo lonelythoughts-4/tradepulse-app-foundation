@@ -2328,4 +2328,12 @@ State reviewed: 2027-01-01
 - State transitions: `running|paused|awaiting_authorization` → `closing`;
   settlement gate → release ready; each due tranche → `released`; bot remains
   `closing` until all cash tranches release, then becomes `scuttled`.
-- Deployment and verification: pending.
+- Deployment and verification: backend source and worker are deployed on the
+  production host; the API and background worker are online. The web change was
+  committed to `main` as `71f178f6bdb82fa4b16b7a0a5622ad8c747dbe0c`; GitHub's
+  production deployment records for that commit completed successfully. The
+  canonical page and `/api/health` returned HTTP 200. Production-host isolated
+  regression coverage passed 78 tests, including allocation maturity, activity
+  amount normalization, schedule, Synthetic, Memecoin, and Arbitrage cases;
+  the protected multi-account simulation reported zero violations. No live
+  customer database or account was used for the regression run.
