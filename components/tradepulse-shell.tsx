@@ -8742,7 +8742,7 @@ function LiveTradePulse() {
               <ProtectionWorkspace data={data} hasLoadedData={dashboardDataReady} />
             </div>
           )}
-          {tab === "Admin" && admin && (
+          {tab === "Admin" && data.user.is_admin && admin && (
             <>
               {admin.stale && <p role="status">Showing the last verified operations data while the next refresh is checked.</p>}
               {adminLoadError && <p role="status">Admin overview refresh failed; showing the last loaded data.</p>}
@@ -8753,13 +8753,22 @@ function LiveTradePulse() {
                 reload={refreshAdmin}
                 onEnvironment={switchAdminEnvironment}
                 onNotice={setScopedNotice}
+                handoffV2Theme={deskTheme}
+                onHandoffV2ThemeChange={() => setDeskTheme((current) => nextDeskTheme(current))}
+                handoffV2Content={<BrowserBotHandoff onComplete={async () => {
+                  telegramHandoffSessionRef.current = true;
+                  dashboardAuthenticationRejectedRef.current = false;
+                  const loaded = await load();
+                  if (loaded && deskStore.getState().resources.dashboard !== null) return "opened";
+                  return dashboardAuthenticationRejectedRef.current ? "unauthenticated" : "retry";
+                }} />}
                 onLiveDeskEnabledChange={(enabled) => updateDashboard((current) => current
                   ? { ...current, features: { ...current.features, live_desk_enabled: enabled } }
                   : current)}
               />
             </>
           )}
-          {tab === "Admin" && !admin && (
+          {tab === "Admin" && data.user.is_admin && !admin && (
             <div className="empty-state">
               {adminLoadError ? (
                 <>

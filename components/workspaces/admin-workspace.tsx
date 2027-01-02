@@ -8,6 +8,9 @@ import { customerNotice, customerSafeMessage, DeskApiError, logDeskFailure } fro
 import { fundingFeedback, type FundingOutcome } from "../../lib/admin-funding-feedback";
 import { getIdempotencyKeyForPayload } from "../../lib/idempotency-key";
 import { useResourcePoller } from "./use-resource-poller";
+import { TelegramAuthPageV2 } from "../auth-entry-v2";
+import type { DeskTheme } from "../../lib/theme-preference";
+import previewStyles from "./handoff-preview.module.css";
 
 const AUTOUSER_DISPLAY_TIMEZONE = "Africa/Lagos";
 const AUTOUSER_INPUT_TIMEZONE = "Africa/Lagos";
@@ -381,6 +384,9 @@ export function AdminWorkspace({
   onEnvironment,
   onNotice,
   onLiveDeskEnabledChange,
+  handoffV2Content,
+  handoffV2Theme,
+  onHandoffV2ThemeChange,
 }: {
   admin: NonNullable<AdminOverview>;
   environment: "mainnet" | "testnet";
@@ -394,6 +400,9 @@ export function AdminWorkspace({
   onEnvironment: (environment: "mainnet" | "testnet") => Promise<void>;
   onNotice: (message: string) => void;
   onLiveDeskEnabledChange: (enabled: boolean) => void;
+  handoffV2Content: ReactNode;
+  handoffV2Theme: DeskTheme;
+  onHandoffV2ThemeChange: () => void;
 }) {
   const environmentRef = useRef(environment);
   environmentRef.current = environment;
@@ -463,6 +472,7 @@ export function AdminWorkspace({
   const autouserScheduleForceServerTimes = useRef(new Set<string>());
   const [adminHelpOpen, setAdminHelpOpen] = useState(false);
   const [systemControlsOpen, setSystemControlsOpen] = useState(false);
+  const [handoffV2Open, setHandoffV2Open] = useState(false);
   const [investorDirectoryOpen, setInvestorDirectoryOpen] = useState(false);
   const investorDirectoryResource = useResourcePoller<{
     investors: InvestorDirectoryRow[];
@@ -1665,6 +1675,19 @@ export function AdminWorkspace({
   const currentFundingActivityStatus = currentFundingActivityResolved ? fundingActivityStatus : null;
   const currentFundingActivityHasMore = currentFundingActivityResolved && fundingActivityHasMore;
   const currentFundingActivityError = fundingActivityErrorEnvironment === environment && fundingActivityReadFailed;
+  if (handoffV2Open) {
+    return (
+      <DeskLocalized>
+        <TelegramAuthPageV2
+          theme={handoffV2Theme}
+          onThemeChange={onHandoffV2ThemeChange}
+          onBack={() => setHandoffV2Open(false)}
+        >
+          {handoffV2Content}
+        </TelegramAuthPageV2>
+      </DeskLocalized>
+    );
+  }
   return (
     <DeskLocalized>
     <div className="admin-screen">
@@ -1942,6 +1965,18 @@ export function AdminWorkspace({
           ))}
         </div></div>
       </div>
+      <GradientPanel className={"admin-table " + previewStyles.previewCard}>
+        <div className={previewStyles.previewCardHeading}>
+          <div>
+            <span className="eyebrow">SIGN-IN PAGE PREVIEW</span>
+            <h2>Handoff page V2</h2>
+            <p>Review the TradeMemo copy and try the Telegram browser handoff. The current sign-in page remains the customer entry.</p>
+          </div>
+          <div className={previewStyles.previewCardActions}>
+            <button className="small-action" type="button" onClick={() => setHandoffV2Open(true)}>View V2</button>
+          </div>
+        </div>
+      </GradientPanel>
       <details className="admin-table admin-statistics" aria-labelledby="admin-statistics-title">
         <summary className="signer-control-reserve-summary">
           <div className="signer-control-header">

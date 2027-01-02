@@ -1,0 +1,51 @@
+.previewCard {
+  border: 1px solid var(--tp-border, rgba(148, 163, 184, .16));
+}
+
+.previewCardHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.previewCardHeading > div:first-child {
+  min-width: 0;
+}
+
+.previewCardHeading h2 {
+  margin: 7px 0 0;
+}
+
+.previewCardHeading p {
+  max-width: 68ch;
+  margin: 8px 0 0;
+  color: var(--tp-supporting-text, #9aa4b8);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.previewCardActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.previewCardActions button {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+@media (max-width: 520px) {
+  .previewCardHeading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .previewCardActions button {
+    width: 100%;
+    justify-content: center;
+  }
+}
