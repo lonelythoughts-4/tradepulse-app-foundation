@@ -5291,12 +5291,19 @@ function BrowserBotHandoff({ onComplete }: { onComplete: () => Promise<"opened" 
     let disposed = false;
     let resumeWhenIdle = false;
     let refreshWhenVisible = false;
+    let emailLinkConflict = false;
     let activeController: AbortController | null = null;
     let transientFailures = 0;
     const retryConfirmedDeskLoad = async (attempt: number) => {
       if (disposed) return;
       const result = await onCompleteRef.current();
-      if (disposed || result === "opened") return;
+      if (disposed) return;
+      if (result === "opened") {
+        if (emailLinkConflict) {
+          setMessage("Telegram sign-in is complete. This email could not be linked to this account.");
+        }
+        return;
+      }
       if (result === "unauthenticated") {
         terminal = false;
         setState("preparing");
@@ -5362,6 +5369,7 @@ function BrowserBotHandoff({ onComplete }: { onComplete: () => Promise<"opened" 
         if (!response.ok || !result.ready) {
           throw new Error(result.error || "Could not finish browser connection.");
         }
+        emailLinkConflict = result.email_linked === false;
         if (disposed) return;
         timer.current = null;
         terminal = true;
@@ -7420,6 +7428,10 @@ function LiveTradePulse() {
     const performLoad = async () => {
     const languageRevisionAtRequest = languageRevisionRef.current;
     const checkingSession = !data && !optimisticSnapshotHydratedRef.current;
+    const emailLinkPending = new URLSearchParams(window.location.search).has("email-link");
+    if (emailLinkPending) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
+    }
     const telegramContext = !telegramHandoffSessionRef.current && (
       openedInsideTelegram()
       || (checkingSession && mayHaveDelayedTelegramBridge() && await detectTelegramLaunch())
@@ -7449,7 +7461,7 @@ function LiveTradePulse() {
         } catch {
           // Local snapshot storage is optional; signed API bootstrap remains authoritative.
         }
-        if (candidateScope && hasCandidateSnapshot) {
+        if ((candidateScope && hasCandidateSnapshot) || emailLinkPending) {
           const verified = await request(
             "/v1/auth/miniapp/verify",
             {},
@@ -7459,6 +7471,9 @@ function LiveTradePulse() {
           const verifiedUserId = Number(verified.user_id);
           if (!Number.isSafeInteger(verifiedUserId) || verifiedUserId <= 0) {
             throw new TypeError("Telegram session verification returned an invalid account.");
+          }
+          if (verified.email_linked === false) {
+            setNoticeValue("This email could not be linked to this TradeMemo account.");
           }
           const snapshotScope = currentDashboardSnapshotScope();
           let snapshot: DashboardSnapshot | null = null;
@@ -8753,8 +8768,6 @@ function LiveTradePulse() {
                 reload={refreshAdmin}
                 onEnvironment={switchAdminEnvironment}
                 onNotice={setScopedNotice}
-                handoffV2Theme={deskTheme}
-                onHandoffV2ThemeChange={() => setDeskTheme((current) => nextDeskTheme(current))}
                 handoffV2Content={<BrowserBotHandoff onComplete={async () => {
                   telegramHandoffSessionRef.current = true;
                   dashboardAuthenticationRejectedRef.current = false;

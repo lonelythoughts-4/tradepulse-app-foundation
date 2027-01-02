@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>TradeMemo — wallet and trading tools in one account</title>
+    <meta name="description" content="Manage your TradeMemo wallet, bots, positions, and account activity from Telegram or the web." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#08090B" />
+    <meta name="robots" content="noindex, nofollow" />
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TradeMemo" />
+    <meta property="og:title" content="TradeMemo — wallet and trading tools in one account" />
+    <meta property="og:description" content="Manage your TradeMemo wallet, bots, positions, and account activity from Telegram or the web." />
+    <meta property="og:url" content="https://www.tradememo.space/" />
+    <meta property="og:image" content="https://www.tradememo.space/handoff-v2/assets/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="TradeMemo" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ar_AR" />
+    <meta property="og:locale:alternate" content="cs_CZ" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="el_GR" />
+    <meta property="og:locale:alternate" content="es_LA" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="hi_IN" />
+    <meta property="og:locale:alternate" content="hr_HR" />
+    <meta property="og:locale:alternate" content="id_ID" />
+    <meta property="og:locale:alternate" content="it_IT" />
+    <meta property="og:locale:alternate" content="pl_PL" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta property="og:locale:alternate" content="pt_PT" />
+    <meta property="og:locale:alternate" content="ro_RO" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="sr_RS" />
+    <meta property="og:locale:alternate" content="th_TH" />
+    <meta property="og:locale:alternate" content="tr_TR" />
+    <meta property="og:locale:alternate" content="uk_UA" />
+    <meta property="og:locale:alternate" content="vi_VN" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TradeMemo — wallet and trading tools in one account" />
+    <meta name="twitter:description" content="Manage your TradeMemo wallet, bots, positions, and account activity from Telegram or the web." />
+    <meta
+      name="twitter:image"
+      content="https://www.tradememo.space/handoff-v2/assets/og.png"
+    />
+
+    <link rel="icon" href="/handoff-v2/assets/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="/handoff-v2/assets/fonts/inter-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/handoff-v2/assets/fonts.css?v=20261129b" />
+    <link rel="stylesheet" href="/handoff-v2/assets/site.css?v=20261129b" />
+    <link rel="stylesheet" href="/handoff-v2/assets/charts.css?v=20261129b" />
+    <link rel="stylesheet" href="/handoff-v2/assets/pages.css?v=20261129b" />
+    <link rel="stylesheet" href="/handoff-v2/vendor/fonts/names.css?v=20261129b" />
+
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="ll-mark" viewBox="0 0 40 40">
+        <rect width="40" height="40" rx="11" class="mk-bg" />
+        <path
+          class="mk-g"
+          transform="translate(8 29.24) scale(.024 -.024)"
+          d="M47 626H952V515H47ZM337 850 462 845Q456 677 437 536Q418 396 380 282Q343 167 279 77Q215 -13 117 -80Q110 -67 93 -48Q76 -28 58 -8Q39 12 25 23Q118 77 177 156Q236 236 270 339Q303 442 318 570Q333 698 337 850ZM517 540H639V91Q639 59 648 50Q656 42 688 42H814Q833 42 842 51Q852 60 856 85Q861 110 864 158Q883 143 916 130Q948 117 973 111Q966 43 951 4Q936 -35 906 -52Q876 -68 825 -68H671Q610 -68 576 -54Q543 -39 530 -4Q517 30 517 90ZM577 774 656 838Q686 819 720 794Q755 768 787 744Q819 719 839 699L754 626Q736 646 705 672Q674 698 640 725Q607 752 577 774ZM807 477 919 430Q859 322 778 230Q698 139 602 66Q506 -8 398 -63Q385 -41 362 -14Q338 13 316 33Q419 79 512 145Q605 211 680 295Q756 379 807 477Z"
+        />
+      </symbol>
+    </svg>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="head">
+      <div class="wrap head-row">
+        <a class="brand" href="#top" aria-label="TradeMemo"
+          ><svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+            <use href="#ll-mark" /></svg
+          ><span>TradeMemo</span></a
+        >
+        <nav class="nav" aria-label="Menu">
+          <a href="#record">Account activity</a><a href="#product">Products</a
+          ><a href="#how">How it works</a><a href="#security">Security</a
+          ><a href="#faq">FAQ</a>
+        </nav>
+        <div class="head-end">
+          <details class="lang-menu">
+            <summary aria-label="Language: English">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M12 2.75a9.25 9.25 0 1 0 0 18.5 9.25 9.25 0 0 0 0-18.5ZM2.75 12h18.5M12 2.75c2.4 2.5 3.6 5.6 3.6 9.25s-1.2 6.75-3.6 9.25c-2.4-2.5-3.6-5.6-3.6-9.25S9.6 5.25 12 2.75Z"
+                /></svg
+              ><span class="lang-cur">English</span
+              ><span class="lang-code">EN</span
+              ><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <nav class="lang-list" aria-label="Language">
+              <ul>
+                <li>
+                  <a href="#top" hreflang="en" lang="en" aria-current="page"
+                    >English<svg
+                      class="i"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 6 9 17l-5-5" /></svg
+                  ></a>
+                </li>
+                <li><a href="#top" hreflang="ar" lang="ar">العربية</a></li>
+                <li><a href="#top" hreflang="cs" lang="cs">Čeština</a></li>
+                <li><a href="#top" hreflang="de" lang="de">Deutsch</a></li>
+                <li><a href="#top" hreflang="el" lang="el">Ελληνικά</a></li>
+                <li>
+                  <a href="#top" hreflang="es" lang="es"
+                    >Español (Latinoamérica)</a
+                  >
+                </li>
+                <li>
+                  <a href="#top" hreflang="es-ES" lang="es-ES"
+                    >Español (España)</a
+                  >
+                </li>
+                <li><a href="#top" hreflang="fr" lang="fr">Français</a></li>
+                <li><a href="#top" hreflang="hi" lang="hi">हिन्दी</a></li>
+                <li><a href="#top" hreflang="hr" lang="hr">Hrvatski</a></li>
+                <li>
+                  <a href="#top" hreflang="id" lang="id">Bahasa Indonesia</a>
+                </li>
+                <li><a href="#top" hreflang="it" lang="it">Italiano</a></li>
+                <li><a href="#top" hreflang="pl" lang="pl">Polski</a></li>
+                <li>
+                  <a href="#top" hreflang="pt-BR" lang="pt-BR"
+                    >Português (Brasil)</a
+                  >
+                </li>
+                <li>
+                  <a href="#top" hreflang="pt-PT" lang="pt-PT"
+                    >Português (Portugal)</a
+                  >
+                </li>
+                <li><a href="#top" hreflang="ro" lang="ro">Română</a></li>
+                <li><a href="#top" hreflang="ru" lang="ru">Русский</a></li>
+                <li>
+                  <a href="#top" hreflang="sr-Latn" lang="sr-Latn">Srpski</a>
+                </li>
+                <li><a href="#top" hreflang="th" lang="th">ไทย</a></li>
+                <li><a href="#top" hreflang="tr" lang="tr">Türkçe</a></li>
+                <li><a href="#top" hreflang="uk" lang="uk">Українська</a></li>
+                <li><a href="#top" hreflang="vi" lang="vi">Tiếng Việt</a></li>
+                <li>
+                  <a href="#top" hreflang="zh-Hans" lang="zh-Hans">简体中文</a>
+                </li>
+              </ul>
+            </nav>
+          </details>
+          <a class="btn pri sm" href="#tradememo-auth" data-cta="head-open" data-web
+            ><span data-web-label data-again="Open your wallet"
+              >Open TradeMemo</span
+            ></a
+          >
+          <details class="menu">
+            <summary aria-label="Menu">
+              <span class="burger" aria-hidden="true"><i></i><i></i></span>
+            </summary>
+            <div class="menu-body">
+              <nav class="menu-nav" aria-label="Menu">
+                <a href="#record">Account activity</a><a href="#product">Products</a
+                ><a href="#how">How it works</a><a href="#security">Security</a
+                ><a href="#faq">FAQ</a>
+              </nav>
+              <div class="menu-cta">
+                <a
+                  class="btn pri"
+                  href="#tradememo-auth"
+                  data-cta="menu-open"
+                  data-web
+                  ><span data-web-label data-again="Open your wallet"
+                    >Open TradeMemo</span
+                  ><svg class="i i-go" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" /></svg></a
+                ><a
+                  class="btn ghost"
+                  href="#tradememo-auth"
+                  data-cta="menu-bot"
+                  rel="noopener"
+                  ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M21.5 3.5 10.6 13.4M21.5 3.5 15 21l-4.4-7.6L3 9z"
+                    /></svg
+                  >Continue with Telegram →</a
+                >
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hx">
+        <div class="hx-bg" aria-hidden="true">
+          <i class="hx-grid"></i><i class="hx-glow"></i>
+        </div>
+        <div class="wrap hx-in">
+          <div class="hx-copy">
+            <p class="kicker">
+              <span class="dot" aria-hidden="true"></span>Wallet and trading tools · in Telegram and web
+            </p>
+            <h1><span>Your TradeMemo account.</span> <em>Your trading desk.</em></h1>
+            <p class="lead">
+              TradeMemo brings your wallet and trading workspace together. Manage funds, create bots, and review positions and account activity from Telegram or the web.
+            </p>
+            <div class="hx-proof">
+              <p class="track-n num up">One account</p>
+              <p class="track-k">Wallet, bots, and activity in one place</p>
+            </div>
+            <div class="cta-row">
+              <a
+                class="btn pri"
+                href="#tradememo-auth"
+                data-cta="hero-open"
+                data-web
+                ><span data-web-label data-again="Open your wallet"
+                  >Open TradeMemo</span
+                ><svg class="i i-go" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" /></svg></a
+              ><a
+                class="btn ghost"
+                href="#tradememo-auth"
+                data-cta="hero-bot"
+                rel="noopener"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M21.5 3.5 10.6 13.4M21.5 3.5 15 21l-4.4-7.6L3 9z"
+                  /></svg
+                >Continue with Telegram →</a
+              >
+            </div>
+            <p class="hx-note">
+              See current deposit options, withdrawal status, and wallet activity in TradeMemo.
+            </p>
+          </div>
+          <div class="hx-vis">
+            <div class="hx-halo" aria-hidden="true"></div>
+            <div class="phone phone-hero">
+              <div class="phone-scr">
+                <div class="phone-bar" aria-hidden="true">
+                  <span class="num">9:41</span
+                  ><span class="phone-ic"
+                    ><svg viewBox="0 0 18 12" aria-hidden="true">
+                      <rect x="0" y="7.5" width="3.2" height="4.5" rx="1" />
+                      <rect x="4.9" y="5" width="3.2" height="7" rx="1" />
+                      <rect x="9.8" y="2.5" width="3.2" height="9.5" rx="1" />
+                      <rect
+                        x="14.7"
+                        y="0"
+                        width="3.2"
+                        height="12"
+                        rx="1"
+                      /></svg
+                    ><svg viewBox="0 0 16 12" aria-hidden="true">
+                      <path
+                        d="M8 2.4c2.4 0 4.6.9 6.2 2.5l1.3-1.3A10.4 10.4 0 0 0 8 .6 10.4 10.4 0 0 0 .5 3.6l1.3 1.3A8.6 8.6 0 0 1 8 2.4Zm0 3.6c1.4 0 2.7.5 3.7 1.4L13 6.1A7.2 7.2 0 0 0 8 4.2c-1.9 0-3.7.7-5 1.9l1.3 1.3C5.3 6.5 6.6 6 8 6Zm0 3.5c.6 0 1.2.2 1.6.6L8 11.8 6.4 10.1c.4-.4 1-.6 1.6-.6Z"
+                      /></svg
+                    ><svg viewBox="0 0 27 13" aria-hidden="true">
+                      <rect
+                        x=".6"
+                        y=".6"
+                        width="22.8"
+                        height="11.8"
+                        rx="3.6"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-opacity=".4"
+                        stroke-width="1.2"
+                      />
+                      <rect x="2.4" y="2.4" width="19.2" height="8.2" rx="2" />
+                      <path
+                        d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z"
+                        fill-opacity=".45"
+                      /></svg
+                  ></span>
+                </div>
+                <picture
+                  ><source
+                    type="image/avif"
+                    srcset="
+                      /handoff-v2/assets/img/app-wallet-420.avif?v=20261129b 420w,
+                      /handoff-v2/assets/img/app-wallet-780.avif?v=20261129b 780w
+                    "
+                    sizes="(min-width: 1040px) 330px, 290px" />
+                  <source
+                    type="image/webp"
+                    srcset="
+                      /handoff-v2/assets/img/app-wallet-420.webp?v=20261129b 420w,
+                      /handoff-v2/assets/img/app-wallet-780.webp?v=20261129b 780w
+                    "
+                    sizes="(min-width: 1040px) 330px, 290px" />
+                  <img
+                    src="/handoff-v2/assets/img/app-wallet-780.webp?v=20261129b"
+                    alt="TradeMemo wallet account preview"
+                    width="390"
+                    height="797"
+                    fetchpriority="high"
+                    decoding="async" /></picture
+                ><i class="phone-island" aria-hidden="true"></i
+                ><i class="phone-home" aria-hidden="true"></i>
+              </div>
+            </div>
+            <div class="fl fl-a" aria-hidden="true">
+              <img
+                class="lg lg-coins"
+                src="/handoff-v2/assets/img/coins/hype.svg"
+                alt="TradeMemo"
+                width="30"
+                height="30"
+                loading="lazy"
+                decoding="async"
+              /><span><b>TradeMemo</b><small>exchange</small></span>
+            </div>
+            <div class="fl fl-b" aria-hidden="true">
+              <b class="num">Bots</b
+              ><small>wallet and bot tools, in one place</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="strip">
+        <div class="wrap strip-in">
+          <div class="sg sg-ex">
+            <p class="sk">TradeMemo tools</p>
+            <p class="sv-ex">
+              <img
+                class="lg lg-coins"
+                src="/handoff-v2/assets/img/coins/hype.svg"
+                alt=""
+                width="30"
+                height="30"
+                loading="lazy"
+                decoding="async"
+              /><span>TradeMemo</span>
+            </p>
+          </div>
+          <div class="sg">
+            <p class="sk">Wallet, bot, market, and account activity</p>
+            <ul class="logos">
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/btc.svg"
+                  alt="BTC"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/eth.svg"
+                  alt="ETH"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/sol.svg"
+                  alt="SOL"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/hype.svg"
+                  alt="HYPE"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/xrp.svg"
+                  alt="XRP"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/doge.svg"
+                  alt="DOGE"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/bnb.svg"
+                  alt="BNB"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/avax.svg"
+                  alt="AVAX"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/link.svg"
+                  alt="LINK"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-coins"
+                  src="/handoff-v2/assets/img/coins/sui.svg"
+                  alt="SUI"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+            </ul>
+          </div>
+          <div class="sg">
+            <p class="sk">Funding options</p>
+            <ul class="logos">
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/tron.svg"
+                  alt="TRON"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/bsc.svg"
+                  alt="BNB Chain"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/arbitrum.svg"
+                  alt="Arbitrum"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/ethereum.svg"
+                  alt="Ethereum"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/base.svg"
+                  alt="Base"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/optimism.svg"
+                  alt="Optimism"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/polygon.svg"
+                  alt="Polygon"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/solana.svg"
+                  alt="Solana"
+                  width="28"
+                  height="28"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="product" aria-labelledby="bento-h">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="idx"><b>01</b>Product</p>
+            <h2 id="bento-h">
+              Everything in one account.
+              <span class="mut">Trading tools built in.</span>
+            </h2>
+          </div>
+          <div class="bento">
+            <article class="tile t-wallet">
+              <div class="tile-copy">
+                <p class="tile-k">
+                  <span class="i3d i3d-sm"
+                    ><picture aria-hidden="true"
+                      ><source
+                        type="image/avif"
+                        srcset="/assets/img/3d/mobile.avif?v=20261129b" />
+                      <source
+                        type="image/webp"
+                        srcset="/assets/img/3d/mobile.webp?v=20261129b" />
+                      <img
+                        src="/handoff-v2/assets/img/3d/mobile.webp?v=20261129b"
+                        alt=""
+                        width="240"
+                        height="240"
+                        loading="lazy"
+                        decoding="async" /></picture></span
+                  >Wallet
+                </p>
+                <h3>A TradeMemo wallet in Telegram and web</h3>
+                <p>Review balances, deposits, withdrawals, and activity in one place.</p>
+                <ul class="acts">
+                  <li>
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" /></svg
+                    ><span>View available deposit routes</span>
+                  </li>
+                  <li>
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" /></svg
+                    ><span>Manage wallet actions</span>
+                  </li>
+                  <li>
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" /></svg
+                    ><span>Review wallet activity</span>
+                  </li>
+                </ul>
+              </div>
+              <figure class="tile-shot">
+                <picture
+                  ><source
+                    type="image/avif"
+                    srcset="/assets/img/app-wallet-card.avif?v=20261129b" />
+                  <source
+                    type="image/webp"
+                    srcset="/assets/img/app-wallet-card.webp?v=20261129b" />
+                  <img
+                    src="/handoff-v2/assets/img/app-wallet-card.webp?v=20261129b"
+                    alt="Wallet balance with Send, Receive and History"
+                    width="370"
+                    height="437"
+                    loading="lazy"
+                    decoding="async"
+                /></picture>
+              </figure>
+            </article>
+            <article class="tile t-inv">
+              <div class="tile-copy">
+                <p class="tile-k">
+                  <span class="i3d i3d-sm"
+                    ><picture aria-hidden="true"
+                      ><source
+                        type="image/avif"
+                        srcset="/assets/img/3d/money-bag.avif?v=20261129b" />
+                      <source
+                        type="image/webp"
+                        srcset="/assets/img/3d/money-bag.webp?v=20261129b" />
+                      <img
+                        src="/handoff-v2/assets/img/3d/money-bag.webp?v=20261129b"
+                        alt=""
+                        width="240"
+                        height="240"
+                        loading="lazy"
+                        decoding="async" /></picture></span
+                  >Bots and strategies
+                </p>
+                <h3>Bots and trading strategies</h3>
+                <p>
+                  Create bots, set allocations and strategy preferences, then review positions and settled results in your TradeMemo account.
+                </p>
+              </div>
+              <figure class="tile-shot">
+                <picture
+                  ><source
+                    type="image/avif"
+                    srcset="/assets/img/app-invest.avif?v=20261129b" />
+                  <source
+                    type="image/webp"
+                    srcset="/assets/img/app-invest.webp?v=20261129b" />
+                  <img
+                    src="/handoff-v2/assets/img/app-invest.webp?v=20261129b"
+                    alt="TradeMemo bot and strategy controls preview"
+                    width="370"
+                    height="394"
+                    loading="lazy"
+                    decoding="async"
+                /></picture>
+              </figure>
+            </article>
+            <article class="tile t-min">
+              <span class="i3d"
+                ><picture aria-hidden="true"
+                  ><source
+                    type="image/avif"
+                    srcset="/assets/img/3d/dollar.avif?v=20261129b" />
+                  <source
+                    type="image/webp"
+                    srcset="/assets/img/3d/dollar.webp?v=20261129b" />
+                  <img
+                    src="/handoff-v2/assets/img/3d/dollar.webp?v=20261129b"
+                    alt=""
+                    width="240"
+                    height="240"
+                    loading="lazy"
+                    decoding="async" /></picture
+              ></span>
+              <h3>
+                <span class="tile-big num">Fund</span
+                ><span class="tile-lab">your account</span>
+              </h3>
+              <p>Review available routes and funding details in your wallet.</p>
+            </article>
+            <article class="tile t-wd">
+              <span class="i3d"
+                ><picture aria-hidden="true"
+                  ><source
+                    type="image/avif"
+                    srcset="/assets/img/3d/wallet.avif?v=20261129b" />
+                  <source
+                    type="image/webp"
+                    srcset="/assets/img/3d/wallet.webp?v=20261129b" />
+                  <img
+                    src="/handoff-v2/assets/img/3d/wallet.webp?v=20261129b"
+                    alt=""
+                    width="240"
+                    height="240"
+                    loading="lazy"
+                    decoding="async" /></picture
+              ></span>
+              <h3>
+                <span class="tile-big">Track</span
+                ><span class="tile-lab">request status</span>
+              </h3>
+              <p>
+                Submit a withdrawal request and follow its status from your TradeMemo wallet.
+              </p>
+            </article>
+            <article class="tile t-clock">
+              <span class="i3d"
+                ><picture aria-hidden="true"
+                  ><source
+                    type="image/avif"
+                    srcset="/assets/img/3d/clock.avif?v=20261129b" />
+                  <source
+                    type="image/webp"
+                    srcset="/assets/img/3d/clock.webp?v=20261129b" />
+                  <img
+                    src="/handoff-v2/assets/img/3d/clock.webp?v=20261129b"
+                    alt=""
+                    width="240"
+                    height="240"
+                    loading="lazy"
+                    decoding="async" /></picture
+              ></span>
+              <h3>
+                <span class="tile-big num">Bots</span
+                ><span class="tile-lab">wallet and bot tools, in one place</span>
+              </h3>
+              <p>
+                Review bot status and active positions from your account.
+              </p>
+            </article>
+            <article class="tile t-key">
+              <span class="i3d"
+                ><picture aria-hidden="true"
+                  ><source
+                    type="image/avif"
+                    srcset="/assets/img/3d/key.avif?v=20261129b" />
+                  <source
+                    type="image/webp"
+                    srcset="/assets/img/3d/key.webp?v=20261129b" />
+                  <img
+                    src="/handoff-v2/assets/img/3d/key.webp?v=20261129b"
+                    alt=""
+                    width="240"
+                    height="240"
+                    loading="lazy"
+                    decoding="async" /></picture
+              ></span>
+              <h3>Separate account controls</h3>
+              <p>
+                Trading actions and wallet actions follow separate product flows.
+              </p>
+              <p class="tile-more">
+                <a class="more" href="#security"
+                  >Security<svg
+                    class="i i-go"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14M13 6l6 6-6 6" /></svg
+                ></a>
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="how" aria-labelledby="how-h">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="idx"><b>02</b>How it works</p>
+            <h2 id="how-h">
+              Start in three steps.
+              <span class="mut">Sign in, fund, choose a strategy.</span>
+            </h2>
+          </div>
+          <ol class="hsteps">
+            <li class="hstep">
+              <div class="sv sv-open" aria-hidden="true">
+                <span class="sv-glow"></span
+                ><svg
+                  class="mark sv-app"
+                  viewBox="0 0 40 40"
+                  aria-hidden="true"
+                >
+                  <use href="#ll-mark" /></svg
+                ><span class="sv-btn"
+                  >Open TradeMemo<svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" /></svg
+                  ><i class="sv-tap"></i
+                ></span>
+              </div>
+              <div class="hstep-copy">
+                <span class="n num">01</span>
+                <h3 class="t">Open TradeMemo</h3>
+                <p class="d">
+                  Sign in with Telegram or use an email magic link linked to your Telegram account.
+                </p>
+              </div>
+            </li>
+            <li class="hstep">
+              <div class="sv sv-shot">
+                <picture
+                  ><source
+                    type="image/avif"
+                    srcset="/assets/img/app-receive.avif?v=20261129b" />
+                  <source
+                    type="image/webp"
+                    srcset="/assets/img/app-receive.webp?v=20261129b" />
+                  <img
+                    src="/handoff-v2/assets/img/app-receive.webp?v=20261129b"
+                    alt="Receive: your own deposit address with a QR code"
+                    width="390"
+                    height="470"
+                    loading="lazy"
+                    decoding="async"
+                /></picture>
+              </div>
+              <div class="hstep-copy">
+                <span class="n num">02</span>
+                <h3 class="t">Fund your account</h3>
+                <p class="d">
+                  Choose an available asset and network, then follow the deposit instructions shown in TradeMemo.
+                </p>
+              </div>
+            </li>
+            <li class="hstep">
+              <div class="sv sv-shot">
+                <picture
+                  ><source
+                    type="image/avif"
+                    srcset="/assets/img/app-move.avif?v=20261129b" />
+                  <source
+                    type="image/webp"
+                    srcset="/assets/img/app-move.webp?v=20261129b" />
+                  <img
+                    src="/handoff-v2/assets/img/app-move.webp?v=20261129b"
+                    alt="TradeMemo bot allocation preview"
+                    width="390"
+                    height="470"
+                    loading="lazy"
+                    decoding="async"
+                /></picture>
+              </div>
+              <div class="hstep-copy">
+                <span class="n num">03</span>
+                <h3 class="t">Create and fund a bot</h3>
+                <p class="d">
+                  Choose a strategy, set your bot allocation, and review positions and settled results from your TradeMemo account.
+                </p>
+              </div>
+            </li>
+          </ol>
+          <div class="nets-box">
+            <h3 class="h-sm">Funding options</h3>
+            <ul class="nets">
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/tron.svg"
+                  alt=""
+                  width="22"
+                  height="22"
+                  loading="lazy"
+                  decoding="async"
+                /><b>Wallet</b
+                ><span
+                  ><img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdt.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  /><em>Balances · activity</em></span
+                >
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/bsc.svg"
+                  alt=""
+                  width="22"
+                  height="22"
+                  loading="lazy"
+                  decoding="async"
+                /><b>Bots</b
+                ><span
+                  ><img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdt.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdc.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/bnb.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  /><em>Create · allocate</em></span
+                >
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/arbitrum.svg"
+                  alt=""
+                  width="22"
+                  height="22"
+                  loading="lazy"
+                  decoding="async"
+                /><b>Copy Trading</b
+                ><span
+                  ><img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdc.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdt.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/eth.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  /><em>Bots · positions</em></span
+                >
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/ethereum.svg"
+                  alt=""
+                  width="22"
+                  height="22"
+                  loading="lazy"
+                  decoding="async"
+                /><b>Prediction</b
+                ><span
+                  ><img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdc.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdt.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/eth.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  /><em>Markets · settlement</em></span
+                >
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/base.svg"
+                  alt=""
+                  width="22"
+                  height="22"
+                  loading="lazy"
+                  decoding="async"
+                /><b>Synthetic</b
+                ><span
+                  ><img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdc.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdt.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/eth.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  /><em>Bots · positions</em></span
+                >
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/optimism.svg"
+                  alt=""
+                  width="22"
+                  height="22"
+                  loading="lazy"
+                  decoding="async"
+                /><b>Memecoin Auto</b
+                ><span
+                  ><img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdc.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/eth.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  /><em>Core · Trench</em></span
+                >
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/polygon.svg"
+                  alt=""
+                  width="22"
+                  height="22"
+                  loading="lazy"
+                  decoding="async"
+                /><b>Funding</b
+                ><span
+                  ><img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdc.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdt.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  /><em>Deposits · withdrawals</em></span
+                >
+              </li>
+              <li>
+                <img
+                  class="lg lg-networks"
+                  src="/handoff-v2/assets/img/networks/solana.svg"
+                  alt=""
+                  width="22"
+                  height="22"
+                  loading="lazy"
+                  decoding="async"
+                /><b>Account support</b
+                ><span
+                  ><img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdt.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/usdc.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <img
+                    class="lg lg-coins"
+                    src="/handoff-v2/assets/img/coins/sol.svg"
+                    alt=""
+                    width="16"
+                    height="16"
+                    loading="lazy"
+                    decoding="async"
+                  /><em>Help · account</em></span
+                >
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec" id="record" aria-labelledby="rec-h">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="idx"><b>03</b>Account activity</p>
+            <h2 id="rec-h">
+              Wallet and trading activity, in one place.
+              <span class="mut">Review positions and settled results.</span>
+            </h2>
+          </div>
+          <aside class="track" aria-labelledby="term-h">
+            <div class="track-side">
+              <p class="track-title" id="term-h">
+                <span class="live-dot" aria-hidden="true"></span>Wallet and trading activity
+              </p>
+              <div class="track-big">
+                <p class="track-n num up">One account</p>
+                <p class="track-k">Wallet, bots, and activity in one place</p>
+              </div>
+              <div class="track-legend">
+                <span
+                  ><i class="sw sw-channel" aria-hidden="true"></i>Wallet activity</span
+                ><span
+                  ><i class="sw sw-personal" aria-hidden="true"></i>Trading activity</span
+                >
+              </div>
+              <div class="track-foot">
+                <p class="asof">
+                  <span class="live-dot" aria-hidden="true"></span
+                  ><span
+                    >Your signed-in account shows the latest wallet and trading activity.</span
+                  >
+                </p>
+                <a class="more" href="#record"
+                  >Open TradeMemo to review positions and activity<svg
+                    class="i i-go"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14M13 6l6 6-6 6" /></svg
+                ></a>
+              </div>
+            </div>
+            <div class="track-chart">
+              <figure class="ll-chart ll-chart-hero">
+                <div class="ll-chart-plot">
+                  <div class="ll-chart-grid is-zero" style="top: 82.67%">
+                    <span class="ll-chart-ytick">Wallet</span>
+                  </div>
+                  <div class="ll-chart-grid" style="top: 45.36%">
+                    <span class="ll-chart-ytick">Bots</span>
+                  </div>
+                  <div class="ll-chart-grid" style="top: 8.05%">
+                    <span class="ll-chart-ytick">Activity</span>
+                  </div>
+                  <svg
+                    class="ll-chart-svg"
+                    viewBox="0 0 1000 400"
+                    preserveAspectRatio="none"
+                    role="img"
+                    aria-labelledby="hero-t hero-d"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <title id="hero-t">TradeMemo account activity</title>
+                    <desc id="hero-d">Review wallet and trading activity in your TradeMemo account.</desc>
+                    <defs>
+                      <linearGradient
+                        id="hero-fill"
+                        gradientUnits="userSpaceOnUse"
+                        x1="0"
+                        y1="256"
+                        x2="0"
+                        y2="330.7"
+                      >
+                        <stop offset="0" class="ll-chart-stop-a" />
+                        <stop offset="1" class="ll-chart-stop-b" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      class="ll-chart-area"
+                      d="M0 330.7H124.7V330.1H131.4V310.4H136.9V311.4H136.9V308.5H136.9V312.7H149.3V309.1H155.4V318.4H204.7V316.1H216.9V313.8H220.9V305.9H362.3V298H385.9V322.6H392.7V334.1H403.2V333.4H423.1V326.6H440.3V323.2H446.6V318.1H446.9V314.6H451V309.9H458.8V304.2H471.2V300.2H478.2V297.8H513.3V294H532.4V287.9H539V280.8H568V277H585.2V273.9H606.6V268.5H608.2V262.8H622.4V260.1H626.7V256H758.5V305.7H785.6V380.3H1000V330.7H0Z"
+                      fill="url(#hero-fill)"
+                    />
+                    <path
+                      class="ll-chart-line ll-chart-channel"
+                      d="M0 330.7H124.7V330.1H131.4V310.4H136.9V311.4H136.9V308.5H136.9V312.7H149.3V309.1H155.4V318.4H204.7V316.1H216.9V313.8H220.9V305.9H362.3V298H385.9V322.6H392.7V334.1H403.2V333.4H423.1V326.6H440.3V323.2H446.6V318.1H446.9V314.6H451V309.9H458.8V304.2H471.2V300.2H478.2V297.8H513.3V294H532.4V287.9H539V280.8H568V277H585.2V273.9H606.6V268.5H608.2V262.8H622.4V260.1H626.7V256H758.5V305.7H785.6V380.3H1000"
+                    />
+                    <path
+                      class="ll-chart-line ll-chart-personal"
+                      d="M472.2 330.7H472.2V329.9H472.2V329.1H472.5V328.3H473V327.7H473.6V326.4H473.7V325.6H473.7V324.8H473.9V323.9H474.9V322.7H474.9V321.9H474.9V321.1H474.9V320.2H475.7V319.4H475.9V318.6H475.9V317.7H476.4V316.9H476.4V316H476.4V315.2H476.4V314.3H476.6V313.5H476.6V312.2H476.7V309.9H477.6V307.5H478.3V306.1H478.3V305.2H478.4V303.8H478.6V302.5H479.3V301.3H480.6V300.2H481V298.6H481.6V297.3H482.5V296.2H483.5V293.1H492.2V290H492.2V286.9H492.2V283.8H492.3V282.7H492.3V281.6H492.3V280.5H492.3V279.4H492.3V278.3H493.1V275.2H493.2V272.1H493.2V268.9H493.2V265.7H493.2V262.6H493.2V259.4H493.3V258.3H493.3V257.2H493.6V254.1H493.6V253H493.6V251.9H493.7V248.8H493.7V247.7H493.7V244.6H493.7V241.4H493.7V238.3H493.7V235.1H493.7V231.9H493.7V228.7H493.7V225.5H493.7V224.4H493.7V223.3H493.7V222.2H493.7V221.1H493.9V220H493.9V218.9H496.5V215.7H496.6V212.7H496.7V211.6H496.8V210.5H496.9V209.4H497V208.3H497.1V207.2H500.2V207.1H502.8V207H503V206.9H503V206.8H503.2V206.6H503.4V206.5H503.7V203.5H503.7V200.3H504V197.3H504.1V197.2H505.4V196.1H508.2V193H512.1V190H512.7V186.9H518.7V185.1H518.8V183.2H521.3V181.5H522.2V179.8H523.2V177.8H524.6V176.2H526.2V175.4H526.2V173.6H526.8V171.8H529.5V169.9H531.8V167.9H532.4V166H533.5V164H536.3V162H538.1V161.1H540.2V158.7H541.9V156.3H541.9V154.4H543V152.7H543.4V150.8H545.1V148.8H552V147.9H552.5V145.9H552.8V145.1H555.8V143.2H556V141.5H556.5V139.6H558.5V137.8H559V135.5H560.7V133.3H561.4V131.5H564.2V129.4H564.4V128.5H568.1V127.4H570V125.6H570.6V123.4H571.2V121.2H571.3V120.3H571.6V119.5H572.3V117.7H579V116.9H580.6V114.9H592.2V114H592.3V113.2H594.4V110.8H596.7V108.3H596.8V106.2H597.2V126.7H597.6V124.7H597.8V123.1H601.3V120.6H601.7V119.8H602V118H602.1V115.7H603.5V114.1H606.7V112.2H607.8V110.5H608.3V108.7H609.8V106.9H613.2V105H614.3V103.4H620.2V101.1H621V99.3H621.5V97.3H621.8V95.4H622.4V93.8H623.4V92.9H626.4V91.1H626.6V90.1H627.6V87.8H627.6V86.2H631V84.6H633.2V83.8H633.3V81.5H633.5V80.7H634.1V79.8H634.9V78.2H635.7V76.6H637.2V75.9H638.2V74.2H639.2V72.6H639.9V70.8H639.9V69.2H640.6V67.2H644.4V65.6H650.6V64H652.4V62.1H652.5V61H653.7V60.2H653.9V58.6H653.9V57.8H653.9V56.9H656.8V55.3H657.4V54.2H657.5V52.5H657.7V77.5H658V75.9H658V74.4H658V72.8H658.1V71.8H658.6V70.2H658.7V68.6H659.4V67.8H1000"
+                    />
+                  </svg>
+                  <div class="ll-chart-ends" aria-hidden="true">
+                    <div
+                      class="ll-chart-end ll-chart-end-channel"
+                      style="top: 95.08%"
+                    >
+                      <i class="ll-chart-dot"></i><b>Wallet</b>
+                    </div>
+                    <div
+                      class="ll-chart-end ll-chart-end-personal"
+                      style="top: 16.94%"
+                    >
+                      <i class="ll-chart-dot"></i><b>Trading</b>
+                    </div>
+                  </div>
+                </div>
+                <div class="ll-chart-x" aria-hidden="true">
+                  <span class="ll-chart-xtick" style="left: 10.61%">Aug</span
+                  ><span class="ll-chart-xtick is-minor" style="left: 29.68%"
+                    >Sep</span
+                  ><span class="ll-chart-xtick" style="left: 48.13%">Oct</span
+                  ><span class="ll-chart-xtick is-minor" style="left: 67.19%"
+                    >Nov</span
+                  ><span class="ll-chart-xtick" style="left: 85.64%">Dec</span>
+                </div>
+              </figure>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="sec" id="security" aria-labelledby="sec-h">
+        <div class="wrap">
+          <div class="sec-head sec-head-art">
+            <div>
+              <p class="idx"><b>04</b>Security</p>
+              <h2 id="sec-h">
+                Account controls and history
+                <span class="mut">for your wallet and trading activity.</span>
+              </h2>
+            </div>
+            <span class="i3d i3d-xl"
+              ><picture aria-hidden="true"
+                ><source
+                  type="image/avif"
+                  srcset="/assets/img/3d/locker.avif?v=20261129b" />
+                <source
+                  type="image/webp"
+                  srcset="/assets/img/3d/locker.webp?v=20261129b" />
+                <img
+                  src="/handoff-v2/assets/img/3d/locker.webp?v=20261129b"
+                  alt=""
+                  width="240"
+                  height="240"
+                  loading="lazy"
+                  decoding="async" /></picture
+            ></span>
+          </div>
+          <ul class="safe">
+            <li>
+              <span class="ico"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M15.5 7.5 19 4m-2 2 2.5 2.5M14 9l1.8 1.8M10.2 13.8a4.5 4.5 0 1 1-6.4 6.4 4.5 4.5 0 0 1 6.4-6.4Zm0 0L14 10"
+                  /></svg></span
+              ><span class="t">Separate account controls</span
+              ><span class="d"
+                >Trading actions and wallet actions follow separate product flows.</span
+              >
+            </li>
+            <li>
+              <span class="ico"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M5 11h14v10H5zM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2.5"
+                  /></svg></span
+              ><span class="t">A protected signing service</span
+              ><span class="d"
+                >TradeMemo routes transaction signing through its dedicated service.</span
+              >
+            </li>
+            <li>
+              <span class="ico"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M3.5 7.5h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 7.5V6a2 2 0 0 1 2-2H16M16.5 14h.01"
+                  /></svg></span
+              ><span class="t">Withdrawal requests</span
+              ><span class="d"
+                >Choose an available destination and review each request from your wallet.</span
+              >
+            </li>
+            <li>
+              <span class="ico"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="m3.5 6.5 1.75 1.75L8.5 5M3.5 16.5l1.75 1.75L8.5 15M12 7h8.5M12 17h8.5"
+                  /></svg></span
+              ><span class="t">A recorded account history</span
+              ><span class="d"
+                >Wallet changes and trading settlements are tracked in the TradeMemo ledger.</span
+              >
+            </li>
+            <li>
+              <span class="ico"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 21.5s7.5-3.5 7.5-9.5V5.5L12 2.75 4.5 5.5V12c0 6 7.5 9.5 7.5 9.5Z"
+                  /></svg></span
+              ><span class="t">Bot and strategy controls</span
+              ><span class="d"
+                >Review strategy settings, active positions, and settled results from the product workspace.</span
+              >
+            </li>
+            <li>
+              <span class="ico"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M3 3l18 18M10.6 5.1A9.7 9.7 0 0 1 12 5c6 0 9.5 7 9.5 7a16 16 0 0 1-2.6 3.4M6.6 6.6C4 8.3 2.5 12 2.5 12S6 19 12 19c1.7 0 3.2-.5 4.5-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2"
+                  /></svg></span
+              ><span class="t">Your signed-in account</span
+              ><span class="d"
+                >Wallet, bot, and activity details show the TradeMemo account you signed in to.</span
+              >
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="sec" id="faq" aria-labelledby="faq-h">
+        <div class="wrap faq-grid">
+          <div class="faq-side">
+            <p class="idx"><b>05</b>FAQ</p>
+            <h2 id="faq-h">Straight answers.</h2>
+            <p class="p2">Questions? Sign in to reach TradeMemo support.</p>
+            <div class="cta-row">
+              <a
+                class="btn ghost"
+                href="#tradememo-auth"
+                rel="noopener"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M21.5 3.5 10.6 13.4M21.5 3.5 15 21l-4.4-7.6L3 9z"
+                  /></svg
+                >Open TradeMemo</a
+              >
+            </div>
+          </div>
+          <div class="faq">
+            <details>
+              <summary>
+                <span class="q">What is TradeMemo?</span
+                ><span class="pm" aria-hidden="true"></span>
+              </summary>
+              <div class="a">
+                <p>TradeMemo is a wallet and trading workspace across Telegram and web. Sign in with Telegram, or verify an email address and link it to your Telegram account.</p>
+              </div>
+            </details>
+            <details>
+              <summary>
+                <span class="q">How do I deposit?</span
+                ><span class="pm" aria-hidden="true"></span>
+              </summary>
+              <div class="a">
+                <p>Open your TradeMemo wallet and choose from the available assets and networks. Follow the deposit instructions shown for that route; available options can vary.</p>
+              </div>
+            </details>
+            <details>
+              <summary>
+                <span class="q">When can I withdraw?</span
+                ><span class="pm" aria-hidden="true"></span>
+              </summary>
+              <div class="a">
+                <p>Submit a withdrawal request from your wallet and follow its status in TradeMemo. Processing time depends on the selected route and review.</p>
+              </div>
+            </details>
+            <details>
+              <summary>
+                <span class="q">Can I sign in with email?</span
+                ><span class="pm" aria-hidden="true"></span>
+              </summary>
+              <div class="a">
+                <p>Yes. Sign in with a magic link sent to your verified email. New email access is linked to a TradeMemo Telegram account, so verify the email and then confirm the Telegram account.</p>
+              </div>
+            </details>
+            <details>
+              <summary>
+                <span class="q">How are trading results shown?</span
+                ><span class="pm" aria-hidden="true"></span>
+              </summary>
+              <div class="a">
+                <p>TradeMemo shows positions and settled trading results from your account activity. Results depend on your strategy and account settings and can be positive or negative.</p>
+              </div>
+            </details>
+            <details>
+              <summary>
+                <span class="q">How do I contact support?</span
+                ><span class="pm" aria-hidden="true"></span>
+              </summary>
+              <div class="a">
+                <p>Use Help in TradeMemo or the support option in the TradeMemo Telegram bot.</p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section class="final">
+        <div class="final-bg" aria-hidden="true"></div>
+        <div class="wrap final-in">
+          <div class="final-copy">
+            <svg class="mark mark-lg" viewBox="0 0 40 40" aria-hidden="true">
+              <use href="#ll-mark" />
+            </svg>
+            <h2>
+              Open TradeMemo.
+              <span class="mut">Manage your account and trading tools.</span>
+            </h2>
+            <div class="cta-row">
+              <a
+                class="btn pri"
+                href="#tradememo-auth"
+                data-cta="final-open"
+                data-web
+                ><span data-web-label data-again="Open your wallet"
+                  >Open TradeMemo</span
+                ><svg class="i i-go" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" /></svg></a
+              ><a
+                class="btn ghost"
+                href="#tradememo-auth"
+                data-cta="final-bot"
+                rel="noopener"
+                ><svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M21.5 3.5 10.6 13.4M21.5 3.5 15 21l-4.4-7.6L3 9z"
+                  /></svg
+                >Continue with Telegram →</a
+              >
+            </div>
+          </div>
+          <div class="final-vis">
+            <div class="phone phone-final">
+              <div class="phone-scr">
+                <div class="phone-bar" aria-hidden="true">
+                  <span class="num">9:41</span
+                  ><span class="phone-ic"
+                    ><svg viewBox="0 0 18 12" aria-hidden="true">
+                      <rect x="0" y="7.5" width="3.2" height="4.5" rx="1" />
+                      <rect x="4.9" y="5" width="3.2" height="7" rx="1" />
+                      <rect x="9.8" y="2.5" width="3.2" height="9.5" rx="1" />
+                      <rect
+                        x="14.7"
+                        y="0"
+                        width="3.2"
+                        height="12"
+                        rx="1"
+                      /></svg
+                    ><svg viewBox="0 0 16 12" aria-hidden="true">
+                      <path
+                        d="M8 2.4c2.4 0 4.6.9 6.2 2.5l1.3-1.3A10.4 10.4 0 0 0 8 .6 10.4 10.4 0 0 0 .5 3.6l1.3 1.3A8.6 8.6 0 0 1 8 2.4Zm0 3.6c1.4 0 2.7.5 3.7 1.4L13 6.1A7.2 7.2 0 0 0 8 4.2c-1.9 0-3.7.7-5 1.9l1.3 1.3C5.3 6.5 6.6 6 8 6Zm0 3.5c.6 0 1.2.2 1.6.6L8 11.8 6.4 10.1c.4-.4 1-.6 1.6-.6Z"
+                      /></svg
+                    ><svg viewBox="0 0 27 13" aria-hidden="true">
+                      <rect
+                        x=".6"
+                        y=".6"
+                        width="22.8"
+                        height="11.8"
+                        rx="3.6"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-opacity=".4"
+                        stroke-width="1.2"
+                      />
+                      <rect x="2.4" y="2.4" width="19.2" height="8.2" rx="2" />
+                      <path
+                        d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z"
+                        fill-opacity=".45"
+                      /></svg
+                  ></span>
+                </div>
+                <picture
+                  ><source
+                    type="image/avif"
+                    srcset="
+                      /handoff-v2/assets/img/app-receive-full-420.avif?v=20261129b 420w,
+                      /handoff-v2/assets/img/app-receive-full-780.avif?v=20261129b 780w
+                    "
+                    sizes="(min-width: 1040px) 330px, 290px" />
+                  <source
+                    type="image/webp"
+                    srcset="
+                      /handoff-v2/assets/img/app-receive-full-420.webp?v=20261129b 420w,
+                      /handoff-v2/assets/img/app-receive-full-780.webp?v=20261129b 780w
+                    "
+                    sizes="(min-width: 1040px) 330px, 290px" />
+                  <img
+                    src="/handoff-v2/assets/img/app-receive-full-780.webp?v=20261129b"
+                    alt="Receive: your own deposit address with a QR code"
+                    width="390"
+                    height="797"
+                    loading="lazy"
+                    decoding="async" /></picture
+                ><i class="phone-island" aria-hidden="true"></i
+                ><i class="phone-home" aria-hidden="true"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">
+      <div class="wrap">
+        <div class="foot-top">
+          <div class="foot-brand">
+            <a class="brand" href="#top"
+              ><svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+                <use href="#ll-mark" /></svg
+              ><span>TradeMemo</span></a
+            >
+            <p class="foot-about">
+              Wallet and trading tools in Telegram and web.
+            </p>
+            <p class="foot-about">
+              Support:
+              <a href="#faq" rel="noopener" dir="ltr"
+                >Support information</a
+              ><br />Product:
+              <a href="#product" rel="noopener" dir="ltr"
+                >TradeMemo tools</a
+              >
+            </p>
+          </div>
+          <nav class="foot-links" aria-label="TradeMemo">
+            <div class="foot-col">
+              <a href="#record">Account activity</a><a href="#product">Products</a
+              ><a href="#security">Account</a
+              ><a href="#how">How it works</a
+              ><a href="#faq">FAQ</a>
+            </div>
+            <div class="foot-col">
+              <a href="#faq" rel="noopener">Help</a
+              ><a href="#tradememo-auth" rel="noopener">Telegram access</a
+              ><a href="#tradememo-auth">Web access</a>
+            </div>
+            <div class="foot-col">
+              <a href="#faq">Access help</a><a href="#security">Account security</a
+              ><a href="#product">About TradeMemo</a>
+            </div>
+          </nav>
+        </div>
+        <div class="foot-bottom"><small>© TradeMemo</small></div>
+      </div>
+    </footer>
+    <script defer src="/handoff-v2/assets/site.js"></script>
+    <script>
+(function () {
+  "use strict";
+  document.addEventListener("click", function (event) {
+    var node = event.target;
+    var link = node && node.closest ? node.closest('a[href="#tradememo-auth"]') : null;
+    if (!link) return;
+    event.preventDefault();
+    window.parent.postMessage({ type: "tradememo:open-auth", source: "handoff-v2" }, location.origin);
+  }, true);
+})();
+</script>
+</body>
+</html>

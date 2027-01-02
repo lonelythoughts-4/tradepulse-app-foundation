@@ -1,0 +1,14 @@
+TradeMemo landing page V2 asset record
+
+Source material
+- The landing page, styles, fonts, and artwork were copied from the user supplied laolong.pro folder.
+- Source site: https://laolong.pro/
+- The project owner confirmed production-use rights for the supplied assets.
+- The page wording and product links were adapted for TradeMemo; source artwork was retained.
+
+Third-party attributions carried in the supplied source credits
+- 3dicons artwork: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+- Cryptocurrency artwork: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+- @web3icons artwork: MIT License, https://github.com/0xa3k5/web3icons/blob/main/LICENSE
+
+This record applies only to the files under public/handoff-v2 and does not change the licence of other project assets.

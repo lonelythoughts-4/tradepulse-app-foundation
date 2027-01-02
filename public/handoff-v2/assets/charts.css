@@ -1,0 +1,285 @@
+/* Server-rendered charts (api/app/site/charts.py). Colors and fonts only through the
+   site's tokens; the fallbacks keep a chart readable if a token is missing. */
+
+.ll-chart {
+  --ll-c-accent: var(--accent, #22c382);
+  --ll-c-member: var(--text-2, #a1a8b3);
+  --ll-c-line: var(--line, rgba(255, 255, 255, 0.08));
+  --ll-c-text-2: var(--text-2, #a1a8b3);
+  --ll-c-text-3: var(--text-3, #7a828e);
+  --ll-c-num: var(
+    --font-num,
+    var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace)
+  );
+  margin: 0;
+  min-width: 0;
+  color: var(--ll-c-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.ll-chart-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ── hero: running sum over time ─────────────────────────────────────────── */
+.ll-chart-hero {
+  position: relative;
+  width: 100%;
+}
+.ll-chart-plot {
+  position: relative;
+  height: var(--ll-chart-h, clamp(168px, 22vw, 232px));
+  margin-right: 4.75rem; /* room for the end values */
+}
+.ll-chart-grid {
+  position: absolute;
+  left: 0;
+  right: -4.75rem;
+  height: 0;
+  border-top: 1px solid var(--ll-c-line);
+}
+.ll-chart-grid.is-zero {
+  border-top-color: color-mix(in srgb, var(--ll-c-text-3) 45%, transparent);
+}
+.ll-chart-ytick {
+  position: absolute;
+  left: 0;
+  bottom: 3px;
+  font: 500 10.5px/1 var(--ll-c-num);
+  letter-spacing: 0.01em;
+  color: var(--ll-c-text-3);
+}
+.ll-chart-hero .ll-chart-svg {
+  position: absolute;
+  inset: 0;
+}
+
+.ll-chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.ll-chart-channel {
+  stroke: var(--ll-c-accent);
+}
+.ll-chart-personal {
+  stroke: var(--ll-c-member);
+  stroke-width: 1.5;
+}
+.ll-chart-stop-a {
+  stop-color: var(--ll-c-accent);
+  stop-opacity: 0.26;
+}
+.ll-chart-stop-b {
+  stop-color: var(--ll-c-accent);
+  stop-opacity: 0;
+}
+
+.ll-chart-ends {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ll-chart-end {
+  position: absolute;
+  left: 100%;
+  height: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ll-chart-end b {
+  font: 600 12.5px/1 var(--ll-c-num);
+  letter-spacing: -0.01em;
+  color: var(--text, #f2f4f7);
+  white-space: nowrap;
+  padding-left: 10px;
+}
+.ll-chart-end-personal b {
+  color: var(--ll-c-text-2);
+  font-weight: 500;
+}
+.ll-chart-dot {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ll-c-accent);
+  box-shadow: 0 0 0 2px var(--surface, #14161b);
+}
+.ll-chart-end-personal .ll-chart-dot {
+  background: var(--ll-c-member);
+}
+.ll-chart-end-channel .ll-chart-dot::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1px solid var(--ll-c-accent);
+  opacity: 0;
+}
+
+.ll-chart-x {
+  position: relative;
+  height: 22px;
+  margin-right: 4.75rem;
+}
+.ll-chart-xtick {
+  position: absolute;
+  top: 9px;
+  transform: translateX(-50%);
+  font: 500 10.5px/1 var(--ll-c-num);
+  color: var(--ll-c-text-3);
+  white-space: nowrap;
+}
+.ll-chart-xtick::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  height: 4px;
+  width: 1px;
+  background: var(--ll-c-line);
+}
+@media (max-width: 420px) {
+  .ll-chart-xtick.is-minor {
+    display: none;
+  }
+}
+
+/* ── spark: every closed signal as a bar ─────────────────────────────────── */
+.ll-chart-spark {
+  height: var(--ll-spark-h, 40px);
+  width: 100%;
+}
+.ll-chart-bar {
+  shape-rendering: crispEdges;
+}
+.ll-chart-bar.is-win {
+  fill: var(--ll-c-accent);
+}
+.ll-chart-bar.is-loss {
+  fill: var(--ll-c-text-3);
+}
+.ll-chart-base {
+  stroke: var(--ll-c-line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* ── win ring ────────────────────────────────────────────────────────────── */
+.ll-chart-ring {
+  width: var(--ll-ring-size, 132px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.ll-chart-ring .ll-chart-svg {
+  aspect-ratio: 1;
+  height: auto;
+}
+.ll-chart-ring-track {
+  fill: none;
+  stroke: var(--ll-c-line);
+  stroke-width: 8;
+}
+.ll-chart-ring-arc {
+  fill: none;
+  stroke: var(--ll-c-accent);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.ll-chart-ring-v {
+  fill: var(--text, #f2f4f7);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font: 600 25px/1 var(--ll-c-num);
+  letter-spacing: -0.02em;
+}
+.ll-chart-ring-k {
+  font: 500 12px/1.3 var(--sans, sans-serif);
+  color: var(--ll-c-text-2);
+  text-align: center;
+}
+
+/* ── draw-in (only when motion is welcome) ───────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .ll-chart-hero .ll-chart-svg {
+    animation: ll-chart-reveal 0.9s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  }
+  .ll-chart-end {
+    animation: ll-chart-fade 0.4s ease-out 0.7s both;
+  }
+  .ll-chart-end-channel .ll-chart-dot::after {
+    animation: ll-chart-pulse 2.8s ease-out 1.1s infinite;
+  }
+  .ll-chart-spark .ll-chart-svg {
+    animation: ll-chart-reveal 0.7s cubic-bezier(0.22, 0.7, 0.2, 1) 0.05s both;
+  }
+  .ll-chart-ring-arc {
+    animation: ll-chart-ring 0.8s cubic-bezier(0.22, 0.7, 0.2, 1) 0.05s both;
+  }
+}
+@keyframes ll-chart-reveal {
+  from {
+    clip-path: inset(-12px 100% -12px 0);
+  }
+  to {
+    clip-path: inset(-12px -12px -12px 0);
+  }
+}
+@keyframes ll-chart-fade {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ll-chart-pulse {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.6);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes ll-chart-ring {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@media (forced-colors: active) {
+  .ll-chart-channel,
+  .ll-chart-ring-arc {
+    stroke: Highlight;
+  }
+  .ll-chart-personal {
+    stroke: CanvasText;
+  }
+  .ll-chart-bar.is-win {
+    fill: Highlight;
+  }
+  .ll-chart-bar.is-loss {
+    fill: GrayText;
+  }
+}
+
+/* time runs left to right in every language (Arabic pages included): the plot, its ticks and end
+   values keep their physical sides */
+.ll-chart-hero,
+.ll-chart-spark {
+  direction: ltr;
+}

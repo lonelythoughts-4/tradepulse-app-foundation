@@ -1,0 +1,58 @@
+Images of the public site (laolong.pro home page), served from /assets/img/.
+
+app-*.avif / app-*.webp — screenshots of our own LaoLong app (deploy/app-stub), 2x. Our own work.
+  Wallet and Investments screens, captured 29.11.2026 offline on the demo data of
+  scripts/onboarding_shots/fixtures.js (no real account, address or client data), 390x797 / 390x844:
+    app-wallet-{420,780}        wallet home: balance, Send / Receive / History, Investments (hero phone)
+    app-receive-full-{420,780}  Receive USDT on TRON: own address with QR (closing phone)
+    app-wallet-card             wallet balance card (Wallet tile)
+    app-invest                  Investments tab: invested, income a day, AI Trading Bot (Investments tile)
+    app-receive                 Receive screen, top (step 02)
+    app-move                    moving money from the wallet into Investments (step 03)
+  Encoded with Pillow (AVIF q58, WebP q80).
+
+3d/*.avif / 3d/*.webp — 3dicons by realvjy, "premium" style, dynamic angle
+  (dollar, wallet, clock, key, locker).
+  https://3dicons.co · https://github.com/realvjy/3dicons
+  License: CC0 1.0 Universal — free for personal and commercial use, no
+  attribution required (stated on 3dicons.co and in the repository LICENSE).
+  Resized from the 400 px PNGs to 240 px.
+  present (3dicons "gift") — Invite & earn block on the home page (14.11.2026): the app's
+  /coins/3d/present.webp (same set and style, 240 px), re-encoded to AVIF q58 / WebP q80.
+  mobile and money-bag — the Wallet and Investments tiles of the home page (29.11.2026): the
+  app's /coins/3d/mobile.webp and money-bag.webp (same set and style, 240 px), re-encoded the same way.
+
+coins/*.svg — copied unchanged from deploy/app-stub/coins (per-file sources in its
+  LICENSE.txt): btc, eth, sol, xrp, doge, bnb, link, usdt, usdc, ... from
+  cryptocurrency-icons 0.18.1 (CC0 1.0, https://github.com/spothq/cryptocurrency-icons);
+  coins it lacks (hype, avax, sui) from @web3icons/core 4.0.56 (MIT, Copyright (c) 0xa3k5).
+
+networks/*.svg — copied unchanged from deploy/app-stub/coins/networks:
+  @web3icons/core 4.0.56, networks/background (MIT License, Copyright (c) 0xa3k5,
+  https://github.com/0xa3k5/web3icons); notice below.
+
+The phone frame, status bar, grids, glows and film grain are drawn in CSS/SVG
+(site.css) — no third-party artwork.
+
+--- @web3icons/core, Copyright (c) 0xa3k5 ---
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Network names and logos are trademarks of their respective projects.

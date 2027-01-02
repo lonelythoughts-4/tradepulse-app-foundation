@@ -1,0 +1,81 @@
+.page {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 24px;
+  color: #f4efe3;
+  background: #08090b;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.card {
+  width: min(100%, 460px);
+  padding: clamp(24px, 6vw, 36px);
+  border: 1px solid rgba(148, 163, 184, .2);
+  border-radius: 18px;
+  background: #0c1017;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, .42);
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: #e8b650;
+  font: 600 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .12em;
+}
+
+.card h1 {
+  margin: 0;
+  font-size: clamp(24px, 6vw, 32px);
+  line-height: 1.15;
+}
+
+.message {
+  min-height: 46px;
+  margin: 14px 0 20px;
+  color: #aeb7c5;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.action {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+  border: 1px solid #d4a442;
+  border-radius: 9px;
+  color: #14100a;
+  background: #e8b650;
+  cursor: pointer;
+  font: 700 14px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
+  text-decoration: none;
+}
+
+.action:hover:not(:disabled) {
+  background: #f1c66d;
+}
+
+.action:focus-visible,
+.homeLink:focus-visible {
+  outline: 2px solid #e8b650;
+  outline-offset: 4px;
+}
+
+.action:disabled {
+  cursor: progress;
+  opacity: .7;
+}
+
+.redirectStatus {
+  color: #cbd2dd;
+  font-size: 13px;
+}
+
+.homeLink {
+  color: #e8b650;
+  font-size: 13px;
+  text-underline-offset: 4px;
+}

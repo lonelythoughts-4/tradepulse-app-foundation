@@ -9,7 +9,6 @@ import { fundingFeedback, type FundingOutcome } from "../../lib/admin-funding-fe
 import { getIdempotencyKeyForPayload } from "../../lib/idempotency-key";
 import { useResourcePoller } from "./use-resource-poller";
 import { TelegramAuthPageV2 } from "../auth-entry-v2";
-import type { DeskTheme } from "../../lib/theme-preference";
 import previewStyles from "./handoff-preview.module.css";
 
 const AUTOUSER_DISPLAY_TIMEZONE = "Africa/Lagos";
@@ -385,8 +384,6 @@ export function AdminWorkspace({
   onNotice,
   onLiveDeskEnabledChange,
   handoffV2Content,
-  handoffV2Theme,
-  onHandoffV2ThemeChange,
 }: {
   admin: NonNullable<AdminOverview>;
   environment: "mainnet" | "testnet";
@@ -401,8 +398,6 @@ export function AdminWorkspace({
   onNotice: (message: string) => void;
   onLiveDeskEnabledChange: (enabled: boolean) => void;
   handoffV2Content: ReactNode;
-  handoffV2Theme: DeskTheme;
-  onHandoffV2ThemeChange: () => void;
 }) {
   const environmentRef = useRef(environment);
   environmentRef.current = environment;
@@ -1679,8 +1674,6 @@ export function AdminWorkspace({
     return (
       <DeskLocalized>
         <TelegramAuthPageV2
-          theme={handoffV2Theme}
-          onThemeChange={onHandoffV2ThemeChange}
           onBack={() => setHandoffV2Open(false)}
         >
           {handoffV2Content}
@@ -1970,7 +1963,7 @@ export function AdminWorkspace({
           <div>
             <span className="eyebrow">SIGN-IN PAGE PREVIEW</span>
             <h2>Handoff page V2</h2>
-            <p>Review the TradeMemo copy and try the Telegram browser handoff. The current sign-in page remains the customer entry.</p>
+            <p>Preview the TradeMemo landing page and try Telegram or email access. The current sign-in page remains the customer entry.</p>
           </div>
           <div className={previewStyles.previewCardActions}>
             <button className="small-action" type="button" onClick={() => setHandoffV2Open(true)}>View V2</button>
