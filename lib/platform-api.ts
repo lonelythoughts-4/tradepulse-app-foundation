@@ -24,7 +24,16 @@ export async function proxyPlatformRequest(request: NextRequest, upstreamPath: s
   url.search = request.nextUrl.search
 
   const headers = new Headers()
-  for (const name of ['accept', 'content-type', 'cookie', 'idempotency-key', 'x-telegram-init-data', 'x-tradepulse-environment']) {
+  for (const name of [
+    'accept',
+    'content-type',
+    'cookie',
+    'idempotency-key',
+    'x-telegram-init-data',
+    'x-tradepulse-environment',
+    'x-liamfi-event',
+    'x-liamfi-signature',
+  ]) {
     const value = request.headers.get(name)
     if (value) headers.set(name, value)
   }
